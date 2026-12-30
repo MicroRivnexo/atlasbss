@@ -202,6 +202,41 @@ Manager.Add("crab", function(context)
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	const field_center = State.FieldPosition or State.Root.Position
+	const claw_parts: { BasePart } = {}
+	for _, desc in crab:GetDescendants() do
+		if desc:IsA("BasePart") then
+			const name = string.lower(desc.Name)
+			if string.find(name, "claw", 1, true) or string.find(name, "pincer", 1, true) or string.find(name, "arm", 1, true) then
+				table.insert(claw_parts, desc)
+			end
+		end
+	end
+
+	local last_cancel = 0
+	const claw_watch = RunService.Heartbeat:Connect(function()
+		if not Manager.EnabledTasks.avoidcrab or not crab.Parent or not StateConfig.autofarm or not StateConfig.crab then
+			return
+		end
+		const now = os.clock()
+		if now - last_cancel < 0.25 then
+			return
+		end
+
+		const rp = State.Root.Position
+		for _, claw in claw_parts do
+			if claw.Parent then
+				const cp = claw.Position
+				const dx = cp.X - rp.X
+				const dz = cp.Z - rp.Z
+				if dx * dx + dz * dz < 22 * 22 then
+					last_cancel = now
+					Context.Cancelled2 = true
+					return
+				end
+			end
+		end
+	end)
+
 	Manager.EnabledTasks.avoidcrab = true
 
 	while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and RunService.Heartbeat:Wait() do
@@ -217,6 +252,7 @@ Manager.Add("crab", function(context)
 		Farm()
 	end
 
+	claw_watch:Disconnect()
 	Manager.EnabledTasks.avoidcrab = nil
 	if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
