@@ -15,6 +15,8 @@ const Movement = require("@s/movement")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 
 const SPAWN_POS = Vector3.new(182, 9, 150)
+const LOOT_CENTER = Vector3.new(178, 5, 188)
+const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 300
@@ -40,8 +42,11 @@ const function find_boss(): Model?
 	for _, child in workspace.Monsters:GetChildren() do
 		if child:IsA("Model") and string.find(child.Name, "King Beetle", 1, true) then
 			const target = child:FindFirstChild("Target")
-			if target and target:IsA("ObjectValue") and target.Value == Player then
-				return child
+			if target and target:IsA("ObjectValue") then
+				const val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				end
 			end
 		end
 	end
@@ -59,7 +64,6 @@ const function walk_to_spawn(pos: Vector3): boolean
 		return false
 	end
 
-	-- Walk the final studs directly onto the trigger spot in case Pathfind stopped short
 	const walk_end = os.clock() + 4
 	while
 		(State.Root.Position - pos).Magnitude > 6
@@ -72,6 +76,56 @@ const function walk_to_spawn(pos: Vector3): boolean
 	end
 
 	return not Context.Cancelled
+end
+
+const function find_nearest_loot(center: Vector3): BasePart?
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	if not collectibles then
+		return nil
+	end
+
+	const root_pos = State.Root.Position
+	local best: BasePart?
+	local best_dist = math.huge
+
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.8 then
+			continue
+		end
+
+		if (item.Position - center).Magnitude > LOOT_RADIUS then
+			continue
+		end
+
+		const dist = (item.Position - root_pos).Magnitude
+		if dist < best_dist then
+			best = item
+			best_dist = dist
+		end
+	end
+
+	return best
+end
+
+const function collect_loot(center: Vector3)
+	const console = assert(State.Console)
+	console.Status(true, "Collecting King Beetle loot")
+
+	const start = os.clock()
+	local last_loot = start
+
+	while not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 10 do
+		const token = find_nearest_loot(center)
+		if token then
+			last_loot = os.clock()
+			const target = Vector3.new(token.Position.X, State.Root.Position.Y, token.Position.Z)
+			State.Humanoid:MoveTo(target)
+		elseif os.clock() - last_loot > 2.5 then
+			break
+		end
+
+		RunService.Heartbeat:Wait()
+	end
 end
 
 Manager.Add("king_beetle", function()
@@ -107,27 +161,36 @@ Manager.Add("king_beetle", function()
 	end
 
 	if not boss then
+		console.Log("King Beetle did not spawn (retrying in 30s)")
 		retry_at = os.clock() + FAIL_RETRY
 		return true
 	end
 
+	console.Status(true, "King Beetle engaged — dodging")
+
 	local index = 1
+	local step_started = os.clock()
 	const deadline = os.clock() + FIGHT_TIMEOUT
+
 	while boss.Parent and State.Humanoid.Health > 0 and not Context.Cancelled and os.clock() < deadline do
 		const target = PATROL_POINTS[index]
-		index = (index % #PATROL_POINTS) + 1
+		const dist = (Vector3.new(target.X, 0, target.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude
 
-		State.Humanoid:MoveTo(target)
-		const step_end = os.clock() + 1.2
-		while
-			boss.Parent
-			and State.Humanoid.Health > 0
-			and not Context.Cancelled
-			and os.clock() < step_end
-			and (State.Root.Position - target).Magnitude > 8
-		do
-			RunService.Heartbeat:Wait()
+		if dist <= 10 or os.clock() - step_started > 1.8 then
+			index = (index % #PATROL_POINTS) + 1
+			step_started = os.clock()
 		end
+
+		State.Humanoid:MoveTo(PATROL_POINTS[index])
+		RunService.Heartbeat:Wait()
+	end
+
+	if Context.Cancelled then
+		return false
+	end
+
+	if State.Humanoid.Health > 0 and not boss.Parent then
+		collect_loot(LOOT_CENTER)
 	end
 
 	retry_at = os.clock() + KILL_COOLDOWN

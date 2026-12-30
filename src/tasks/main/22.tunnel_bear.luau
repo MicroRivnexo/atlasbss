@@ -15,6 +15,7 @@ const Movement = require("@s/movement")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 
 const SPAWN_POS = Vector3.new(403, 7, -37)
+const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 300
@@ -30,8 +31,11 @@ const function find_boss(): Model?
 	for _, child in workspace.Monsters:GetChildren() do
 		if child:IsA("Model") and string.find(child.Name, "Tunnel Bear", 1, true) then
 			const target = child:FindFirstChild("Target")
-			if target and target:IsA("ObjectValue") and target.Value == Player then
-				return child
+			if target and target:IsA("ObjectValue") then
+				const val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				end
 			end
 		end
 	end
@@ -49,7 +53,6 @@ const function walk_to_spawn(pos: Vector3): boolean
 		return false
 	end
 
-	-- Walk the final studs directly onto the trigger spot in case Pathfind stopped short
 	const walk_end = os.clock() + 4
 	while
 		(State.Root.Position - pos).Magnitude > 6
@@ -62,6 +65,56 @@ const function walk_to_spawn(pos: Vector3): boolean
 	end
 
 	return not Context.Cancelled
+end
+
+const function find_nearest_loot(center: Vector3): BasePart?
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	if not collectibles then
+		return nil
+	end
+
+	const root_pos = State.Root.Position
+	local best: BasePart?
+	local best_dist = math.huge
+
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.8 then
+			continue
+		end
+
+		if (item.Position - center).Magnitude > LOOT_RADIUS then
+			continue
+		end
+
+		const dist = (item.Position - root_pos).Magnitude
+		if dist < best_dist then
+			best = item
+			best_dist = dist
+		end
+	end
+
+	return best
+end
+
+const function collect_loot(center: Vector3)
+	const console = assert(State.Console)
+	console.Status(true, "Collecting Tunnel Bear loot")
+
+	const start = os.clock()
+	local last_loot = start
+
+	while not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 10 do
+		const token = find_nearest_loot(center)
+		if token then
+			last_loot = os.clock()
+			const target = Vector3.new(token.Position.X, State.Root.Position.Y, token.Position.Z)
+			State.Humanoid:MoveTo(target)
+		elseif os.clock() - last_loot > 2.5 then
+			break
+		end
+
+		RunService.Heartbeat:Wait()
+	end
 end
 
 Manager.Add("tunnel_bear", function()
@@ -98,11 +151,16 @@ Manager.Add("tunnel_bear", function()
 
 	const boss_root = if boss then boss:FindFirstChild("HumanoidRootPart") else nil
 	if not boss or not boss_root or not boss_root:IsA("BasePart") then
+		console.Log("Tunnel Bear did not spawn (retrying in 30s)")
 		retry_at = os.clock() + FAIL_RETRY
 		return true
 	end
 
+	console.Status(true, "Tunnel Bear engaged — kiting")
+
+	local last_boss_pos = boss_root.Position
 	const deadline = os.clock() + FIGHT_TIMEOUT
+
 	while
 		boss.Parent
 		and boss_root.Parent
@@ -110,13 +168,22 @@ Manager.Add("tunnel_bear", function()
 		and not Context.Cancelled
 		and os.clock() < deadline
 	do
-		const dist = (State.Root.Position - boss_root.Position).Magnitude
+		last_boss_pos = boss_root.Position
+		const dist = (State.Root.Position - last_boss_pos).Magnitude
 		if dist < SAFE_DISTANCE then
 			const away = Vector3.new(math.max(State.Root.Position.X - 18, 290), State.Root.Position.Y, -37)
 			State.Humanoid:MoveTo(away)
 		end
 
 		RunService.Heartbeat:Wait()
+	end
+
+	if Context.Cancelled then
+		return false
+	end
+
+	if State.Humanoid.Health > 0 and not boss.Parent then
+		collect_loot(last_boss_pos)
 	end
 
 	retry_at = os.clock() + KILL_COOLDOWN
