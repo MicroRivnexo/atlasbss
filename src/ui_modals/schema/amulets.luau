@@ -7,6 +7,7 @@ const function build_kb_custom_folders(preset_id: string): { Types.SchemaFolder 
 
 	return {
 		UI.Folder("Slot 1: Convert Rate (Guaranteed)", {
+			UI.Label("— Slot 1: Convert Rate (Guaranteed) —"),
 			UI.Switch("Check Convert Rate %", "amulet_kb_stat_convert_rate", false),
 			UI.Slider("Min %", "amulet_kb_stat_convert_rate_min", 25, 100, 75, {
 				Scale = true,
@@ -21,13 +22,16 @@ const function build_kb_custom_folders(preset_id: string): { Types.SchemaFolder 
 		}, { ShowIf = show_custom }),
 
 		UI.Folder("Slot 2: Attack (pick 1)", {
+			UI.Label("— Slot 2: Attack (pick 1) —"),
 			UI.Dropdown("Attack Stat", "amulet_kb_slot_attack", Amulets.KBAttacks, "Any"),
 			UI.Slider("Min Attack", "amulet_kb_slot_attack_min", 0, 1, 1, {
+				Scale = true,
 				Indent = true,
 			}),
 		}, { ShowIf = show_custom }),
 
 		UI.Folder("Slot 3: Field 1 (pick 1)", {
+			UI.Label("— Slot 3: Field 1 (pick 1) —"),
 			UI.Dropdown("Field", "amulet_kb_slot_field1", Amulets.KBFields, "Any"),
 			UI.Slider("Min %", "amulet_kb_slot_field1_min", 20, 100, 75, {
 				Scale = true,
@@ -36,6 +40,7 @@ const function build_kb_custom_folders(preset_id: string): { Types.SchemaFolder 
 		}, { ShowIf = show_custom }),
 
 		UI.Folder("Slot 4: Field 2 (pick 1)", {
+			UI.Label("— Slot 4: Field 2 (pick 1) —"),
 			UI.Dropdown("Field", "amulet_kb_slot_field2", Amulets.KBFields, "Any"),
 			UI.Slider("Min %", "amulet_kb_slot_field2_min", 20, 100, 75, {
 				Scale = true,
@@ -86,7 +91,9 @@ const function build_grouped_custom_folders(def: Amulets.AmuletDef, preset_id: s
 	end
 
 	for _, group_name in group_order do
-		table.insert(folders, UI.Folder(group_name, groups[group_name], { ShowIf = show_custom }))
+		const items = groups[group_name]
+		table.insert(items, 1, UI.Label(`— {group_name} —`))
+		table.insert(folders, UI.Folder(group_name, items, { ShowIf = show_custom }))
 	end
 
 	return folders

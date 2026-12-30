@@ -4,6 +4,7 @@ const Config = require("@s/core/config")
 const CreateModal = require("@s/library/elements/modal")
 const CreateSlider = require("@s/library/elements/slider")
 const CreateSwitch = require("@s/library/elements/switch")
+const CreateDropdown = require("@s/library/elements/dropdown")
 const CreateLabel = require("@s/library/elements/label")
 
 const ShowIf = require("@s/library/show_if")
@@ -57,7 +58,7 @@ return function(schema: Types.SchemaTab, note: string?)
 			for _, item in children do
 				const kind = item.Kind
 
-				if kind == "switch" or kind == "slider" then
+				if kind == "switch" or kind == "slider" or kind == "dropdown" then
 					const id = item.ID
 					const saved = Config.Values[id]
 					local instance: GuiObject
@@ -69,9 +70,16 @@ return function(schema: Types.SchemaTab, note: string?)
 						-- stylua: ignore start
 						const initial = if type(saved) == "number" then saved else item.Default or item.Min
 						instance = CreateSlider(group, item.Title, id, item.Min, item.Max, initial, set_value, item.Options)
+					elseif kind == "dropdown" then
+						const initial = if saved ~= nil then saved else item.Default
+						instance = CreateDropdown(group, item.Title, id, item.Values, initial, set_value, item.Options)
 					end
 
-					instance.Size = UDim2.new(1, 0, 0, 20)
+					if kind ~= "dropdown" then
+						instance.Size = UDim2.new(1, 0, 0, 20)
+					end
+				elseif kind == "label" then
+					CreateLabel(group, item.Text, item.ID, item.Options)
 				end
 			end
 
@@ -94,6 +102,9 @@ return function(schema: Types.SchemaTab, note: string?)
 			end
 
 			apply_pending = ShowIf.Track(group, refresh_group).ApplyPending
+			if folder.Options and folder.Options.ShowIf then
+				ShowIf.Bind(group, folder.Options.ShowIf)
+			end
 		end
 
 		modal.Instance.Destroying:Once(function()
