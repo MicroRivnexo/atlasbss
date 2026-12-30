@@ -66,17 +66,18 @@ const function collect_stat_lines(frame: Instance): { string }
 end
 
 const function extract_number(line: string): number?
-	const num_str = string.match(line, "[+-]?%d+%.?%d*")
+	const clean = string.gsub(line, ",", "")
+	const num_str = string.match(clean, "[+-]?%d+%.?%d*")
 	if not num_str then
 		return nil
 	end
 	return math.abs(tonumber(num_str) or 0)
 end
 
-const function find_stat_value(lines: { string }, needle: string): number?
+const function find_stat_value(lines: { string }, needle: string, expect_percent: boolean?): number?
 	for _, line in lines do
 		if string.find(line, needle, 1, true) then
-			-- Avoid matching "blue pollen" when searching generic "pollen"
+			-- Distinguish generic "pollen" from specific colored/field/tool/ability pollen
 			if
 				needle == "pollen"
 				and (
@@ -92,9 +93,9 @@ const function find_stat_value(lines: { string }, needle: string): number?
 				continue
 			end
 
-			-- Avoid matching "blue/red/colorless bee attack" when searching generic "attack"
+			-- Distinguish generic "bee attack" from colored bee attack
 			if
-				needle == "attack"
+				needle == "bee attack"
 				and (
 					string.find(line, "blue bee attack", 1, true)
 					or string.find(line, "red bee attack", 1, true)
@@ -102,6 +103,19 @@ const function find_stat_value(lines: { string }, needle: string): number?
 				)
 			then
 				continue
+			end
+
+			-- Distinguish generic "goo" from "instant goo conversion"
+			if needle == "goo" and string.find(line, "instant goo", 1, true) then
+				continue
+			end
+
+			-- Distinguish "% Bee Attack" vs flat "+1 Bee Attack" on Cog Amulet
+			if expect_percent ~= nil then
+				const has_pct = string.find(line, "%", 1, true) ~= nil
+				if has_pct ~= expect_percent then
+					continue
+				end
 			end
 
 			const val = extract_number(line)
@@ -135,9 +149,14 @@ const function evaluate_amulet(def: AmuletDefs.AmuletDef, frame: Instance): (boo
 			lines = collect_stat_lines(frame)
 		end
 
+		const expect_pct = if stat.Key == "bee_attack_pct"
+			then true
+			elseif stat.Key == "bee_attack" then false
+			else nil
+
 		const min_val = tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min
 		const max_val = tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max
-		const found = find_stat_value(assert(lines), stat.Needle)
+		const found = find_stat_value(assert(lines), stat.Needle, expect_pct)
 		const ok = found ~= nil and found >= min_val and found <= max_val
 
 		if ok then

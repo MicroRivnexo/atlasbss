@@ -20,10 +20,10 @@ return {
 		"Will always collect if smiley expires in less than 6 seconds"
 	),
 
-	AmuletKB = CreateSettings(AmuletSchemas.kb),
-	AmuletSnail = CreateSettings(AmuletSchemas.snail),
-	AmuletAnt = CreateSettings(AmuletSchemas.ant),
-	AmuletCog = CreateSettings(AmuletSchemas.cog),
+	AmuletKB = CreateSettings(AmuletSchemas.kb, "Accept amulet only if selected stats fall in Min-Max."),
+	AmuletSnail = CreateSettings(AmuletSchemas.snail, "Accept amulet only if selected stats fall in Min-Max."),
+	AmuletAnt = CreateSettings(AmuletSchemas.ant, "Accept amulet only if selected stats fall in Min-Max."),
+	AmuletCog = CreateSettings(AmuletSchemas.cog, "Accept amulet only if selected stats fall in Min-Max."),
 
 	Schemas = {
 		AmuletSchemas.kb,

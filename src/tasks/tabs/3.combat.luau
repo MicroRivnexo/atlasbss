@@ -9,7 +9,7 @@ const BOSSES = {
 	{ Id = "timer_commando", Label = "Commando Chick", Spawner = "Commando Chick" },
 	{ Id = "timer_crab", Label = "Coconut Crab", Spawner = "CoconutCrab" },
 	{ Id = "timer_tunnel_bear", Label = "Tunnel Bear", Spawner = "TunnelBear" },
-	{ Id = "timer_king_beetle", Label = "King Beetle", Spawner = "KingBeetle" },
+	{ Id = "timer_king_beetle", Label = "King Beetle", Spawner = "King Beetle Cave" },
 	{ Id = "timer_stump_snail", Label = "Stump Snail", Spawner = "StumpSnail" },
 }
 

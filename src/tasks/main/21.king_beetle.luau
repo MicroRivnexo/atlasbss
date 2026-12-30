@@ -80,7 +80,7 @@ Manager.Add("king_beetle", function()
 		return true
 	end
 
-	if os.clock() < retry_at or not Remotes.IsMobReady("KingBeetle") then
+	if os.clock() < retry_at or not Remotes.IsMobReady("King Beetle Cave") then
 		return true
 	end
 
