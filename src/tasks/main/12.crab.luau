@@ -48,6 +48,7 @@ Manager.Add("crab", function(context)
 
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
+	Manager.EnabledTasks.avoidcrab = true
 
 	while crab.Parent and State.Humanoid.Health > 0 and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		if stingers or starsaw or StateConfig.crab_oil then
@@ -62,6 +63,7 @@ Manager.Add("crab", function(context)
 		Farm()
 	end
 
+	Manager.EnabledTasks.avoidcrab = nil
 	if Context.Cancelled then
 		return false
 	end

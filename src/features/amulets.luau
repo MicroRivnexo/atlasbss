@@ -1,52 +1,10 @@
 const State = require("@s/state")
-const StateConfig = require("@s/core/config").State
+const Config = require("@s/core/config")
+const StateConfig = Config.State
+const ConfigValues = Config.Values
 const Player = require("@s/services").LocalPlayer
 const SecureCall = require("@s/remotes/secure_call")
-
-type AmuletRule = {
-	Title: string,
-	Enabled: () -> boolean,
-	KeepOld: () -> boolean,
-}
-
-const RULES: { AmuletRule } = {
-	{
-		Title = "King Beetle Amulet",
-		Enabled = function()
-			return StateConfig.amulet_kb
-		end,
-		KeepOld = function()
-			return StateConfig.amulet_kb_old
-		end,
-	},
-	{
-		Title = "Shell Amulet",
-		Enabled = function()
-			return StateConfig.amulet_snail
-		end,
-		KeepOld = function()
-			return StateConfig.amulet_snail_old
-		end,
-	},
-	{
-		Title = "Ant Amulet",
-		Enabled = function()
-			return StateConfig.amulet_ant
-		end,
-		KeepOld = function()
-			return StateConfig.amulet_ant_old
-		end,
-	},
-	{
-		Title = "Cog Amulet",
-		Enabled = function()
-			return StateConfig.amulet_cog
-		end,
-		KeepOld = function()
-			return StateConfig.amulet_cog_old
-		end,
-	},
-}
+const AmuletDefs = require("@s/utils/constants/amulets")
 
 const function click_button(button: Instance?, mask: Instance)
 	if not button or not button:IsA("GuiButton") then
@@ -62,13 +20,138 @@ const function click_button(button: Instance?, mask: Instance)
 	end
 end
 
-const function match_rule(title: string): AmuletRule?
-	for _, rule in RULES do
-		if rule.Enabled() and string.find(title, rule.Title, 1, true) then
-			return rule
+const function is_enabled(id: string): boolean
+	if id == "kb" then
+		return StateConfig.amulet_kb
+	elseif id == "snail" then
+		return StateConfig.amulet_snail
+	elseif id == "ant" then
+		return StateConfig.amulet_ant
+	elseif id == "cog" then
+		return StateConfig.amulet_cog
+	end
+	return false
+end
+
+const function keep_old(id: string): boolean
+	if id == "kb" then
+		return StateConfig.amulet_kb_old
+	elseif id == "snail" then
+		return StateConfig.amulet_snail_old
+	elseif id == "ant" then
+		return StateConfig.amulet_ant_old
+	elseif id == "cog" then
+		return StateConfig.amulet_cog_old
+	end
+	return false
+end
+
+const function match_def(title: string): AmuletDefs.AmuletDef?
+	for _, def in AmuletDefs do
+		if is_enabled(def.Id) and string.find(title, def.Title, 1, true) then
+			return def
 		end
 	end
 	return nil
+end
+
+const function collect_stat_lines(frame: Instance): { string }
+	const lines: { string } = {}
+	for _, child in frame:GetDescendants() do
+		if child:IsA("TextLabel") and child.Text ~= "" then
+			table.insert(lines, string.lower(child.Text))
+		end
+	end
+	return lines
+end
+
+const function extract_number(line: string): number?
+	const num_str = string.match(line, "[+-]?%d+%.?%d*")
+	if not num_str then
+		return nil
+	end
+	return math.abs(tonumber(num_str) or 0)
+end
+
+const function find_stat_value(lines: { string }, needle: string): number?
+	for _, line in lines do
+		if string.find(line, needle, 1, true) then
+			-- Avoid matching "blue pollen" when searching generic "pollen"
+			if
+				needle == "pollen"
+				and (
+					string.find(line, "blue pollen", 1, true)
+					or string.find(line, "red pollen", 1, true)
+					or string.find(line, "white pollen", 1, true)
+					or string.find(line, "field pollen", 1, true)
+					or string.find(line, "patch pollen", 1, true)
+					or string.find(line, "from tools", 1, true)
+					or string.find(line, "ability pollen", 1, true)
+				)
+			then
+				continue
+			end
+
+			-- Avoid matching "blue/red/colorless bee attack" when searching generic "attack"
+			if
+				needle == "attack"
+				and (
+					string.find(line, "blue bee attack", 1, true)
+					or string.find(line, "red bee attack", 1, true)
+					or string.find(line, "colorless bee attack", 1, true)
+				)
+			then
+				continue
+			end
+
+			const val = extract_number(line)
+			if val ~= nil then
+				return val
+			end
+		end
+	end
+	return nil
+end
+
+-- Returns (should_accept, used_filter)
+const function evaluate_amulet(def: AmuletDefs.AmuletDef, frame: Instance): (boolean, boolean)
+	const prefix = `amulet_{def.Id}_stat_`
+	const mode = ConfigValues[`amulet_{def.Id}_mode`]
+	const match_any = mode == "Any Selected"
+
+	local any_enabled = false
+	local any_matched = false
+	local all_matched = true
+	local lines: { string }?
+
+	for _, stat in def.Stats do
+		const switch_id = prefix .. stat.Key
+		if ConfigValues[switch_id] ~= true then
+			continue
+		end
+
+		any_enabled = true
+		if not lines then
+			lines = collect_stat_lines(frame)
+		end
+
+		const min_val = tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min
+		const max_val = tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max
+		const found = find_stat_value(assert(lines), stat.Needle)
+		const ok = found ~= nil and found >= min_val and found <= max_val
+
+		if ok then
+			any_matched = true
+		else
+			all_matched = false
+		end
+	end
+
+	if not any_enabled then
+		return not keep_old(def.Id), false
+	end
+
+	return if match_any then any_matched else all_matched, true
 end
 
 const function HandlePopup(): boolean
@@ -80,18 +163,20 @@ const function HandlePopup(): boolean
 
 	const frame = popup:FindFirstChild("AmuletFrame")
 	const title_obj = if frame then frame:FindFirstChild("Title") else nil
-	if not title_obj or not title_obj:IsA("TextLabel") then
+	if not frame or not title_obj or not title_obj:IsA("TextLabel") then
 		return false
 	end
 
-	const rule = match_rule(title_obj.Text)
-	if not rule then
+	const def = match_def(title_obj.Text)
+	if not def then
 		return false
 	end
 
 	const console = assert(State.Console)
-	if rule.KeepOld() then
-		console.Log(`Keeping old {rule.Title}`)
+	const accept, filtered = evaluate_amulet(def, frame)
+
+	if not accept then
+		console.Log(if filtered then `Rejecting {def.Title} (did not match filter)` else `Keeping old {def.Title}`)
 		const no_btn = popup:FindFirstChild("NoButton")
 		const deadline = os.clock() + 2
 		while popup.Visible and os.clock() < deadline do
@@ -101,7 +186,7 @@ const function HandlePopup(): boolean
 		return true
 	end
 
-	console.Log(`Equipping new {rule.Title}`)
+	console.Log(if filtered then `Accepting {def.Title} (matched filter)` else `Equipping new {def.Title}`)
 	const yes_btn = popup:FindFirstChild("YesButton")
 	const qbox = if screen then screen:FindFirstChild("QuestionBox") else nil
 	const deadline = os.clock() + 2

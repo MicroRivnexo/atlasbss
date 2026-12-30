@@ -67,4 +67,20 @@ return function(library: Types.UI)
 	OnChange("changelogs_open", function()
 		Modals.Changelogs(library)
 	end)
+
+	OnChange("amulet_kb_open", function()
+		Modals.AmuletKB(library)
+	end)
+
+	OnChange("amulet_snail_open", function()
+		Modals.AmuletSnail(library)
+	end)
+
+	OnChange("amulet_ant_open", function()
+		Modals.AmuletAnt(library)
+	end)
+
+	OnChange("amulet_cog_open", function()
+		Modals.AmuletCog(library)
+	end)
 end

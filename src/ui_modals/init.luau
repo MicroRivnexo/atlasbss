@@ -1,4 +1,5 @@
 const CreateSettings = require("@s/ui_modals/settings")
+const AmuletSchemas = require("@s/ui_modals/schema/amulets")
 
 return {
 	--no ui schema
@@ -19,7 +20,16 @@ return {
 		"Will always collect if smiley expires in less than 6 seconds"
 	),
 
+	AmuletKB = CreateSettings(AmuletSchemas.kb),
+	AmuletSnail = CreateSettings(AmuletSchemas.snail),
+	AmuletAnt = CreateSettings(AmuletSchemas.ant),
+	AmuletCog = CreateSettings(AmuletSchemas.cog),
+
 	Schemas = {
+		AmuletSchemas.kb,
+		AmuletSchemas.snail,
+		AmuletSchemas.ant,
+		AmuletSchemas.cog,
 		require("@s/ui_modals/schema/blooms"),
 		require("@s/ui_modals/schema/duped_tokens"),
 		require("@s/ui_modals/schema/lobs"),
