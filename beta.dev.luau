@@ -57510,18 +57510,21 @@ local Player = Services.LocalPlayer
 
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
+local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 
-local SPAWN_POS = Vector3.new(403, 7, -37)
-local TUNNEL_START_X = 403
-local TUNNEL_END_X = 560
+local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
+local TUNNEL_MIN_X = 320
+local TUNNEL_END_X = 558
 local TUNNEL_Z_MAIN = -37
 local TUNNEL_Z_ALT = -58
 local LOOT_RADIUS = 65
 local FAIL_RETRY = 30
 local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
-local SAFE_DISTANCE = 28
+local SAFE_DISTANCE = 32
+local GLIDE_OPEN_DELAY = 0.24
+local GLIDE_RUNWAY_MIN = 55
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -57552,6 +57555,14 @@ local function remove_ramp()
 	end
 end
 
+local function has_glider(): boolean
+	return Remotes.Cache().EquippedParachute == "Glider"
+end
+
+local function is_in_tunnel(pos: Vector3): boolean
+	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -75 and pos.Z <= -15
+end
+
 local function close_glider_if_open()
 	local root = State.Root
 	local humanoid = State.Humanoid
@@ -57565,6 +57576,68 @@ local deadline = os.clock() + 0.6
 		RunService.PreRender:Wait()
 	end
 	humanoid.Jump = false
+end
+
+local function rush_tunnel_straight(target_x: number, target_z: number, timeout: number, use_glider: boolean, stop_on_dead: Model?): boolean
+	local humanoid = State.Humanoid
+	local root = State.Root
+	local started = os.clock()
+	local deadline = started + timeout
+	local dir_sign = if target_x >= root.Position.X then 1 else -1
+
+local jump_started: number?
+local last_x = root.Position.X
+	local stuck_time = 0
+
+while active() and humanoid.Health > 0 and os.clock() < deadline do
+		if stop_on_dead and not stop_on_dead.Parent then
+			break
+		end
+
+local pos = root.Position
+		local rem_x = (target_x - pos.X) * dir_sign
+		if rem_x <= 8 then
+			break
+		end
+
+local dx = target_x - pos.X
+
+local dz = (target_z - pos.Z) * 3
+		local move_dir = Vector3.new(dx, 0, dz).Unit
+		humanoid:Move(move_dir, false)
+
+local gliding = root:FindFirstChild"SteeringVelocity"~= nil
+		if use_glider then
+			local on_ground = humanoid.FloorMaterial ~= Enum.Material.Air
+			if gliding then
+				humanoid.Jump = false
+				jump_started = nil
+			elseif on_ground then
+				Walk.Jump()
+				jump_started = os.clock()
+			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
+				humanoid.Jump = not humanoid.Jump
+			elseif not jump_started then
+				jump_started = os.clock()
+			end
+		end
+
+local dt = RunService.PreRender:Wait()
+		local progress = (root.Position.X - last_x) * dir_sign
+		if progress < 0.08 then
+			stuck_time += dt
+			if stuck_time >= 0.55 then
+				break
+			end
+		else
+			stuck_time = 0
+			last_x = root.Position.X
+		end
+	end
+
+close_glider_if_open()
+	humanoid:Move(Vector3.zero, false)
+	return active()
 end
 
 local function find_boss(): Model?
@@ -57621,7 +57694,7 @@ while
 return active()
 end
 
-local function walk_to_spawn(pos: Vector3): boolean
+local function walk_to_spawn(): boolean
 	ensure_ramp()
 	close_glider_if_open()
 
@@ -57629,39 +57702,20 @@ if not Movement.GummyLeave() then
 		return false
 	end
 
-Pathfind(pos, "Tunnel Bear", nil, true)
-	close_glider_if_open()
-	if not active() then
-		return false
-	end
-
-local last_pos = State.Root.Position
-	local stuck_timer = 0
-	local deadline = os.clock() + 5
-	while
-		not find_boss()
-		and (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 6
-		and active()
-		and State.Humanoid.Health > 0
-		and os.clock() < deadline
-	do
+if not is_in_tunnel(State.Root.Position) then
+		Pathfind(TUNNEL_ENTRY, "Tunnel Bear", nil, true)
 		close_glider_if_open()
-		State.Humanoid:MoveTo(pos)
-		local dt = RunService.Heartbeat:Wait()
-		local cur_pos = State.Root.Position
-		if (cur_pos - last_pos).Magnitude < 0.15 then
-			stuck_timer += dt
-			if stuck_timer > 0.35 then
-				State.Humanoid.Jump = true
-				stuck_timer = 0
-			end
-		else
-			stuck_timer = 0
+		if not active() then
+			return false
 		end
-		last_pos = cur_pos
+		if not is_in_tunnel(State.Root.Position) then
+			return false
+		end
 	end
 
-return active()
+local console = assert(State.Console)
+	console.Status(true, "Tunnel Bear — gliding straight down tunnel")
+	return rush_tunnel_straight(TUNNEL_END_X, TUNNEL_Z_MAIN, 7, has_glider())
 end
 
 local function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
@@ -57756,7 +57810,7 @@ if StateConfig.baby_love and not Remotes.GetBuffInfo"Baby Love"then
 local console = assert(State.Console)
 	console.Status(nil, "Killing Tunnel Bear")
 
-if not walk_to_spawn(SPAWN_POS) then
+if not walk_to_spawn() then
 		remove_ramp()
 		if StateConfig.autofarm and StateConfig.tunnel_bear then
 			retry_at = os.clock() + FAIL_RETRY
@@ -57765,11 +57819,10 @@ if not walk_to_spawn(SPAWN_POS) then
 	end
 
 local boss: Model?
-	local wait_end = os.clock() + 6
-	while not boss and active() and os.clock() < wait_end do
+	local wait_end = os.clock() + 5
+	while not boss and active() and State.Humanoid.Health > 0 and os.clock() < wait_end do
 		boss = find_boss()
 		if not boss then
-			State.Humanoid:MoveTo(SPAWN_POS)
 			RunService.Heartbeat:Wait()
 		end
 	end
@@ -57778,21 +57831,22 @@ local boss_root = if boss then boss:FindFirstChild"HumanoidRootPart"else nil
 	if not boss or not boss_root or not boss_root:IsA"BasePart"then
 		remove_ramp()
 		if active() then
-			console.Log"Tunnel Bear did not spawn (retrying in 30s)"
-retry_at = os.clock() + FAIL_RETRY
+			console.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
+			retry_at = os.clock() + FAIL_RETRY
 		end
 		return true
 	end
 
-console.Status(true, "Tunnel Bear engaged — straight kite")
+console.Status(true, "Tunnel Bear engaged — full-speed kite")
 
 local last_boss_pos = boss_root.Position
-	local direction = 1
-	local lane_z = TUNNEL_Z_MAIN
+
+local direction = -1
+local lane_z = TUNNEL_Z_ALT
 	local deadline = os.clock() + FIGHT_TIMEOUT
+	local use_glider = has_glider()
 
 while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
-		close_glider_if_open()
 		last_boss_pos = boss_root.Position
 
 local root_pos = State.Root.Position
@@ -57802,22 +57856,27 @@ local root_pos = State.Root.Position
 		).Magnitude
 
 if dist <= SAFE_DISTANCE then
-
-if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
+			if direction == 1 and root_pos.X >= TUNNEL_END_X - 12 then
 				direction = -1
 lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
 				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
-			elseif direction == -1 and root_pos.X <= TUNNEL_START_X + 10 then
+			elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 12 then
 				direction = 1
 				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
 				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
 			else
-				local target_x = math.clamp(root_pos.X + direction * 25, TUNNEL_START_X, TUNNEL_END_X)
-				State.Humanoid:MoveTo(Vector3.new(target_x, root_pos.Y, lane_z))
+				local target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
+				local runway = (target_x - root_pos.X) * direction
+				if use_glider and runway >= GLIDE_RUNWAY_MIN then
+					rush_tunnel_straight(target_x, lane_z, 5, true, boss)
+				else
+					rush_tunnel_straight(target_x, lane_z, 4, false, boss)
+				end
 			end
 		else
+			close_glider_if_open()
 
-State.Humanoid:MoveTo(root_pos)
+State.Humanoid:Move(Vector3.zero, false)
 		end
 
 RunService.Heartbeat:Wait()
