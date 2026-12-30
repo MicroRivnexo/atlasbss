@@ -72,6 +72,15 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] Полный автомат RBC: автостарт раундов, покупка пассов, выбор квестов/апгрейдов/пчёл, рероллы, `amulet_cog*`, выбор красного/белого поля и инструментов.
 - [ ] `quest_treats` (автопокупка тритов за мёд) и `quest_rj_bee_bl` / `quest_bear_priority`.
 
-## Этап 5 — Вебхуки и настройки UI *(в плане)*
-- [ ] `webhook_*`
-- [ ] `auto_rejoin`, `anonymous`, `mobile_toggle`, `start_minimized`, `dashboard_key`
+## Этап 5 — Вебхуки и настройки UI
+### Реализовано (`integrations/webhook.luau`, `33.webhook.luau`, `integrations/init.luau`)
+- [ ] `webhook` + `webhook_url` + `webhook_interval`: периодическая отправка Discord embed со статусом (игрок, поле, мёд, пыльца/вместимость).
+- [ ] `webhook_test`: кнопка **Send Test** отправляет тестовый embed и показывает уведомление об успехе/ошибке.
+- [ ] `webhook_nectars`, `webhook_planters`, `webhook_items`, `webhook_drives`: включение/выключение соответствующих секций в embed.
+- [ ] `anonymous`: скрывает ник в вебхуке (`Anonymous`).
+- [ ] `auto_rejoin`: в `beta` перезапускает именно `builds/beta.luau` (проверить вместе с `auto_rejoin_public_fallback`).
+- [ ] Уже работало из коробки (проверить): `webhook_disconnect` + `webhook_disconnect_id`, `mobile_toggle`, `start_minimized`.
+
+### Осталось в Этапе 5
+- [ ] `webhook_balloon`, `webhook_console`, `webhook_quest_done`, `webhook_stickers`, `webhook_beequips`, `webhook_dappershop`, `webhook_graph`.
+- [ ] `dashboard` / `dashboard_key` (помечено `--todo dashboard` в `disconnect.luau`).
