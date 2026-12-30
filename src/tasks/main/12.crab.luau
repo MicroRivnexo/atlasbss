@@ -20,7 +20,7 @@ const COCONUT_FIELD = "Coconut Field"
 const LOOT_RADIUS = 75
 const FAIL_RETRY = 10
 const KILL_COOLDOWN = 60
-const HIT_ESCAPE_COOLDOWN = 1.8
+const COCO_SAFE_RADIUS = 21
 const DANGER_TTL = 3.2
 const DANGER_RADIUS = 28
 
@@ -139,7 +139,7 @@ const function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vecto
 	table.insert(points, { Pos = Vector3.new(min_x, y, max_z), IsCorner = true })
 	table.insert(points, { Pos = Vector3.new(max_x, y, max_z), IsCorner = true })
 
-	const step = 10
+	const step = 6
 	local x = min_x + step
 	while x < max_x - 2 do
 		table.insert(points, { Pos = Vector3.new(x, y, min_z), IsCorner = false })
@@ -154,13 +154,23 @@ const function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vecto
 		z += step
 	end
 
-	-- Inner safe lane points so we can sidestep around palm trees / obstacles
+	-- Inner safe lane points so we can stand cleanly between two falling coconuts or dodge palm trees
 	const inner_hx = math.max(half_x - 10, 6)
 	const inner_hz = math.max(half_z - 10, 6)
-	table.insert(points, { Pos = Vector3.new(center.X - inner_hx, y, center.Z - inner_hz), IsCorner = false })
-	table.insert(points, { Pos = Vector3.new(center.X + inner_hx, y, center.Z - inner_hz), IsCorner = false })
-	table.insert(points, { Pos = Vector3.new(center.X - inner_hx, y, center.Z + inner_hz), IsCorner = false })
-	table.insert(points, { Pos = Vector3.new(center.X + inner_hx, y, center.Z + inner_hz), IsCorner = false })
+	const ix_min, ix_max = center.X - inner_hx, center.X + inner_hx
+	const iz_min, iz_max = center.Z - inner_hz, center.Z + inner_hz
+	local ix = ix_min
+	while ix <= ix_max + 1 do
+		table.insert(points, { Pos = Vector3.new(ix, y, iz_min), IsCorner = false })
+		table.insert(points, { Pos = Vector3.new(ix, y, iz_max), IsCorner = false })
+		ix += 12
+	end
+	local iz = iz_min + 12
+	while iz < iz_max - 2 do
+		table.insert(points, { Pos = Vector3.new(ix_min, y, iz), IsCorner = false })
+		table.insert(points, { Pos = Vector3.new(ix_max, y, iz), IsCorner = false })
+		iz += 12
+	end
 
 	return points
 end
@@ -229,9 +239,9 @@ const function is_point_safe(
 		end
 	end
 
-	const safe_coco = min_coco_sq >= 24 * 24
-	const safe_part = min_part_dist >= 20
-	const safe_crab = crab_dist >= 44
+	const safe_coco = min_coco_sq >= COCO_SAFE_RADIUS * COCO_SAFE_RADIUS
+	const safe_part = min_part_dist >= 28
+	const safe_crab = crab_dist >= 48
 	const safe_xband = not crab_pos or math.abs(p.Z - crab_pos.Z) >= 24
 
 	return (safe_coco and safe_part and safe_crab and safe_xband and safe_danger), crab_dist, min_part_dist
@@ -244,13 +254,16 @@ const function pick_safe_spot(
 	crab_parts: { BasePart },
 	coconuts: { Vector3 },
 	danger_spots: { DangerSpot },
-	now: number
+	now: number,
+	min_move: number?
 ): Vector3
 	local best_pos = points[1].Pos
 	local best_score = -math.huge
+	const req_dist = min_move or 0
 
 	for _, entry in points do
 		const p = entry.Pos
+		const move_dist = math.sqrt((p.X - rp.X) * (p.X - rp.X) + (p.Z - rp.Z) * (p.Z - rp.Z))
 		const safe, crab_dist, part_dist = is_point_safe(p, crab_pos, crab_parts, coconuts, danger_spots, now)
 
 		local min_coco_dist = 999
@@ -263,14 +276,29 @@ const function pick_safe_spot(
 			end
 		end
 
-		const move_dist = math.sqrt((p.X - rp.X) * (p.X - rp.X) + (p.Z - rp.Z) * (p.Z - rp.Z))
-
 		local score = (if safe then 1000 else 0)
-			+ math.min(crab_dist, 90) * 1.6
-			+ math.min(part_dist, 60) * 2.0
-			+ math.min(min_coco_dist, 40) * 2.5
-			- move_dist * 0.45
-			+ (if entry.IsCorner then 10 else 0)
+			+ math.min(crab_dist, 95) * 1.6
+			+ math.min(part_dist, 65) * 2.2
+			+ math.min(min_coco_dist, 42) * 3.0
+			+ (if entry.IsCorner then 12 else 0)
+
+		-- Hard penalty: NEVER choose a spot inside a falling coconut's landing circle
+		if min_coco_dist < COCO_SAFE_RADIUS then
+			score -= 1000
+		end
+
+		-- Enforce continuous strafing when already safe, without forcing bad jumps when escaping
+		if req_dist > 0 then
+			if move_dist < req_dist then
+				score -= 220
+			elseif move_dist <= 55 then
+				score += 45
+			else
+				score -= (move_dist - 55) * 0.4
+			end
+		else
+			score -= move_dist * 0.8
+		end
 
 		for _, spot in danger_spots do
 			if now < spot.Until then
@@ -283,19 +311,21 @@ const function pick_safe_spot(
 			end
 		end
 
-		-- Strongly discourage crossing in front of the crab/claws/coconuts to switch sides
-		if crab_pos and dist_to_segment_sq(crab_pos, rp, p) < 40 * 40 then
+		-- Strongly discourage crossing in front of the crab/claws
+		if crab_pos and dist_to_segment_sq(crab_pos, rp, p) < 42 * 42 then
 			score -= 350
 		end
 		for _, part in crab_parts do
-			if part.Parent and dist_to_segment_sq(part.Position, rp, p) < 22 * 22 then
-				score -= 180
+			if part.Parent and dist_to_segment_sq(part.Position, rp, p) < 24 * 24 then
+				score -= 200
 				break
 			end
 		end
+		-- Never run THROUGH a falling coconut (unless we're already inside it escaping outward)
 		for _, cpos in coconuts do
-			if dist_to_segment_sq(cpos, rp, p) < 20 * 20 then
-				score -= 200
+			const start_dsq = (cpos.X - rp.X) * (cpos.X - rp.X) + (cpos.Z - rp.Z) * (cpos.Z - rp.Z)
+			if start_dsq > COCO_SAFE_RADIUS * COCO_SAFE_RADIUS and dist_to_segment_sq(cpos, rp, p) < COCO_SAFE_RADIUS * COCO_SAFE_RADIUS then
+				score -= 800
 				break
 			end
 		end
@@ -406,7 +436,7 @@ Manager.Add("crab", function(context)
 		return true
 	end
 
-	console.Status(true, "Coconut Crab engaged — corner dodge")
+	console.Status(true, "Coconut Crab engaged — edge strafe")
 
 	if crab and crab.Parent then
 		Items.CocoCrab = crab
@@ -480,45 +510,56 @@ Manager.Add("crab", function(context)
 		last_hp = hp
 
 		const crab_pos = get_crab_body(crab)
-		const on_edge = math.abs(rp.X - field_center.X) >= half_x - 10 or math.abs(rp.Z - field_center.Z) >= half_z - 10
-		const safe_here = on_edge
-			and (now - last_hit_at >= HIT_ESCAPE_COOLDOWN)
-			and is_point_safe(rp, crab_pos, crab_parts, coconuts, danger_spots, now)
+		const here_safe = is_point_safe(rp, crab_pos, crab_parts, coconuts, danger_spots, now)
+		const target_invalid = if anchor_target
+			then not is_point_safe(anchor_target, crab_pos, crab_parts, coconuts, danger_spots, now)
+			else true
 
-		if safe_here then
-			anchor_target = nil
-			stuck_time = 0
-			State.Humanoid:Move(Vector3.zero, false)
-		else
-			const target_invalid = if anchor_target
-				then not is_point_safe(anchor_target, crab_pos, crab_parts, coconuts, danger_spots, now)
-				else true
-
-			if target_invalid then
-				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now)
-			end
-
-			const target = anchor_target
-			if target then
-				const dx = target.X - rp.X
-				const dz = target.Z - rp.Z
-				const dist = math.sqrt(dx * dx + dz * dz)
-				if dist <= 3.5 then
-					if now - last_hit_at < HIT_ESCAPE_COOLDOWN then
-						-- Still recovering from a hit: don't freeze at this spot, pick another
-						table.insert(danger_spots, { Pos = rp, Radius = 18, Until = now + 2.0 })
-						anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now)
-					else
-						State.Humanoid:Move(Vector3.zero, false)
-					end
-				else
-					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+		-- Also abandon current target immediately if a coconut (we're not already inside) or crab blocks the path
+		local path_blocked = false
+		if anchor_target and not target_invalid then
+			for _, cpos in coconuts do
+				const start_dsq = (cpos.X - rp.X) * (cpos.X - rp.X) + (cpos.Z - rp.Z) * (cpos.Z - rp.Z)
+				if start_dsq > COCO_SAFE_RADIUS * COCO_SAFE_RADIUS and dist_to_segment_sq(cpos, rp, anchor_target) < COCO_SAFE_RADIUS * COCO_SAFE_RADIUS then
+					path_blocked = true
+					break
 				end
+			end
+			if not path_blocked and crab_pos and dist_to_segment_sq(crab_pos, rp, anchor_target) < 42 * 42 then
+				path_blocked = true
+			end
+		end
+
+		if target_invalid or path_blocked or not here_safe then
+			-- When escaping danger (coconut/hit/claw), take the NEAREST safe pocket (including gaps between coconuts)
+			const req = if not here_safe then 0 else 16
+			anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now, req)
+		end
+
+		-- NEVER stand completely still waiting for a claw/coconut hit: keep smoothly strafing along safe edge
+		const target = anchor_target
+		if target then
+			const dx = target.X - rp.X
+			const dz = target.Z - rp.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+			if dist <= 5 then
+				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now, 20)
+				const next_t = anchor_target
+				if next_t then
+					const ndx = next_t.X - rp.X
+					const ndz = next_t.Z - rp.Z
+					const ndist = math.sqrt(ndx * ndx + ndz * ndz)
+					if ndist > 0.5 then
+						State.Humanoid:Move(Vector3.new(ndx / ndist, 0, ndz / ndist), false)
+					end
+				end
+			else
+				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
 			end
 		end
 
 		const dt = RunService.PreRender:Wait()
-		if not safe_here and anchor_target then
+		if anchor_target then
 			const new_pos = State.Root.Position
 			const moved = Vector3.new(new_pos.X - last_pos.X, 0, new_pos.Z - last_pos.Z).Magnitude
 			if moved < 0.15 then
