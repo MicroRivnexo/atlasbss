@@ -18,8 +18,20 @@ const SPAWN_POS = Vector3.new(403, 7, -37)
 const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
-const FIGHT_TIMEOUT = 300
+const FIGHT_TIMEOUT = 150
 const SAFE_DISTANCE = 25
+
+-- Exact rectangular tunnel kite route from atlas v1.lua:57827-57849
+const KITE_POINTS = {
+	SPAWN_POS,
+	SPAWN_POS + Vector3.new(50, 0, 0),
+	SPAWN_POS + Vector3.new(100, 0, 0),
+	SPAWN_POS + Vector3.new(150, 0, 0),
+	SPAWN_POS + Vector3.new(150, 0, -22),
+	SPAWN_POS + Vector3.new(100, 0, -22),
+	SPAWN_POS + Vector3.new(50, 0, -22),
+	SPAWN_POS + Vector3.new(0, 0, -22),
+}
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -70,25 +82,20 @@ const function find_boss(): Model?
 	return nil
 end
 
-const function walk_to_spawn(pos: Vector3): boolean
-	ensure_ramp()
-	if not Movement.GummyLeave() then
-		return false
-	end
+const function active(): boolean
+	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
+end
 
-	Pathfind(pos, "Tunnel Bear")
-	if Context.Cancelled then
-		return false
-	end
-
+const function walk_to(pos: Vector3, timeout: number): boolean
 	local last_pos = State.Root.Position
 	local stuck_timer = 0
-	const walk_end = os.clock() + 5
+	const deadline = os.clock() + timeout
+
 	while
-		(State.Root.Position - pos).Magnitude > 6
-		and not Context.Cancelled
+		(Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 8
+		and active()
 		and State.Humanoid.Health > 0
-		and os.clock() < walk_end
+		and os.clock() < deadline
 	do
 		State.Humanoid:MoveTo(pos)
 		const dt = RunService.Heartbeat:Wait()
@@ -105,7 +112,21 @@ const function walk_to_spawn(pos: Vector3): boolean
 		last_pos = cur_pos
 	end
 
-	return not Context.Cancelled
+	return active()
+end
+
+const function walk_to_spawn(pos: Vector3): boolean
+	ensure_ramp()
+	if not Movement.GummyLeave() then
+		return false
+	end
+
+	Pathfind(pos, "Tunnel Bear")
+	if not active() then
+		return false
+	end
+
+	return walk_to(pos, 5)
 end
 
 const function find_nearest_loot(center: Vector3): BasePart?
@@ -144,7 +165,7 @@ const function collect_loot(center: Vector3)
 	const start = os.clock()
 	local last_loot = start
 
-	while not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 10 do
+	while active() and State.Humanoid.Health > 0 and os.clock() - start < 10 do
 		const token = find_nearest_loot(center)
 		if token then
 			last_loot = os.clock()
@@ -159,7 +180,8 @@ const function collect_loot(center: Vector3)
 end
 
 Manager.Add("tunnel_bear", function()
-	if not StateConfig.tunnel_bear then
+	if not StateConfig.autofarm or not StateConfig.tunnel_bear then
+		remove_ramp()
 		Manager.EnabledTasks.tunnel_bear = nil
 		return true
 	end
@@ -176,13 +198,16 @@ Manager.Add("tunnel_bear", function()
 	console.Status(nil, "Killing Tunnel Bear")
 
 	if not walk_to_spawn(SPAWN_POS) then
-		retry_at = os.clock() + FAIL_RETRY
+		remove_ramp()
+		if StateConfig.autofarm and StateConfig.tunnel_bear then
+			retry_at = os.clock() + FAIL_RETRY
+		end
 		return false
 	end
 
 	local boss: Model?
 	const wait_end = os.clock() + 6
-	while not boss and not Context.Cancelled and os.clock() < wait_end do
+	while not boss and active() and os.clock() < wait_end do
 		boss = find_boss()
 		if not boss then
 			State.Humanoid:MoveTo(SPAWN_POS)
@@ -192,35 +217,48 @@ Manager.Add("tunnel_bear", function()
 
 	const boss_root = if boss then boss:FindFirstChild("HumanoidRootPart") else nil
 	if not boss or not boss_root or not boss_root:IsA("BasePart") then
-		console.Log("Tunnel Bear did not spawn (retrying in 30s)")
 		remove_ramp()
-		retry_at = os.clock() + FAIL_RETRY
+		if active() then
+			console.Log("Tunnel Bear did not spawn (retrying in 30s)")
+			retry_at = os.clock() + FAIL_RETRY
+		end
 		return true
 	end
 
 	console.Status(true, "Tunnel Bear engaged — kiting")
 
 	local last_boss_pos = boss_root.Position
+	local index = 2 -- bear spawns at KITE_POINTS[1], move forward to +50 immediately
 	const deadline = os.clock() + FIGHT_TIMEOUT
 
-	while
-		boss.Parent
-		and boss_root.Parent
-		and State.Humanoid.Health > 0
-		and not Context.Cancelled
-		and os.clock() < deadline
-	do
+	while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
 		last_boss_pos = boss_root.Position
-		const dist = (State.Root.Position - last_boss_pos).Magnitude
-		if dist < SAFE_DISTANCE then
-			const away = Vector3.new(math.max(State.Root.Position.X - 18, 290), State.Root.Position.Y, -37)
-			State.Humanoid:MoveTo(away)
+		const wp = KITE_POINTS[index]
+		walk_to(wp, 3.5)
+
+		-- Hold position safely while bear is more than SAFE_DISTANCE studs away
+		while
+			boss.Parent
+			and boss_root.Parent
+			and State.Humanoid.Health > 0
+			and active()
+			and os.clock() < deadline
+		do
+			last_boss_pos = boss_root.Position
+			const dist = (
+				Vector3.new(last_boss_pos.X, 0, last_boss_pos.Z)
+				- Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)
+			).Magnitude
+			if dist <= SAFE_DISTANCE then
+				break
+			end
+			RunService.Heartbeat:Wait()
 		end
 
-		RunService.Heartbeat:Wait()
+		index = (index % #KITE_POINTS) + 1
 	end
 
-	if Context.Cancelled then
+	if not active() then
 		remove_ramp()
 		return false
 	end
@@ -231,23 +269,19 @@ Manager.Add("tunnel_bear", function()
 
 	remove_ramp()
 	retry_at = os.clock() + KILL_COOLDOWN
-	return not Context.Cancelled
+	return true
 end)
 
 const function refresh()
 	retry_at = 0
-	if not StateConfig.tunnel_bear then
+	const enabled = StateConfig.autofarm and StateConfig.tunnel_bear
+	if not enabled then
 		remove_ramp()
 	end
-	Manager.Cancel("tunnel_bear", StateConfig.tunnel_bear, State.Task1, "Cancelled", true)
+	Manager.Cancel("tunnel_bear", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("tunnel_bear", refresh)
-Config.OnChange("autofarm", function(value)
-	if value == true and StateConfig.tunnel_bear then
-		retry_at = 0
-		Manager.EnabledTasks.tunnel_bear = true
-	end
-end)
+Config.OnChange("autofarm", refresh)
 return nil

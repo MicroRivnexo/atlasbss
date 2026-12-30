@@ -111,7 +111,7 @@ const function collect_loot()
 end
 
 Manager.Add("mondo", function()
-	if not StateConfig.mondo then
+	if not StateConfig.autofarm or not StateConfig.mondo then
 		Manager.EnabledTasks.mondo = nil
 		return true
 	end
@@ -161,7 +161,7 @@ Manager.Add("mondo", function()
 		return false
 	end
 
-	while mondo.Parent and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while mondo.Parent and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		Farm()
 	end
 
@@ -177,14 +177,11 @@ Manager.Add("mondo", function()
 end)
 
 const function refresh()
-	Manager.Cancel("mondo", StateConfig.mondo, State.Task1, "Cancelled", true)
+	const enabled = StateConfig.autofarm and StateConfig.mondo
+	Manager.Cancel("mondo", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("mondo", refresh)
-Config.OnChange("autofarm", function(value)
-	if value == true and StateConfig.mondo then
-		Manager.EnabledTasks.mondo = true
-	end
-end)
+Config.OnChange("autofarm", refresh)
 return nil

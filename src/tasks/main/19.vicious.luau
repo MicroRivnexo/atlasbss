@@ -33,7 +33,7 @@ end
 
 Manager.Add("vicious", function()
 	const data = Items.Vicious
-	if not StateConfig.vicious or not data or not data.Instance.Parent then
+	if not StateConfig.autofarm or not StateConfig.vicious or not data or not data.Instance.Parent then
 		Manager.EnabledTasks.vicious = nil
 		return true
 	end
@@ -57,7 +57,7 @@ Manager.Add("vicious", function()
 		return false
 	end
 
-	while data.Instance.Parent and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while data.Instance.Parent and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		Farm()
 	end
 
@@ -69,15 +69,11 @@ Manager.Add("vicious", function()
 end)
 
 const function refresh()
-	const enabled = StateConfig.vicious and Items.Vicious ~= nil
+	const enabled = StateConfig.autofarm and StateConfig.vicious and Items.Vicious ~= nil
 	Manager.Cancel("vicious", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("vicious", refresh)
-Config.OnChange("autofarm", function(value)
-	if value == true and StateConfig.vicious and Items.Vicious ~= nil then
-		Manager.EnabledTasks.vicious = true
-	end
-end)
+Config.OnChange("autofarm", refresh)
 return nil

@@ -129,7 +129,7 @@ const function collect_loot(center: Vector3)
 end
 
 Manager.Add("king_beetle", function()
-	if not StateConfig.king_beetle then
+	if not StateConfig.autofarm or not StateConfig.king_beetle then
 		Manager.EnabledTasks.king_beetle = nil
 		return true
 	end
@@ -172,7 +172,7 @@ Manager.Add("king_beetle", function()
 	local step_started = os.clock()
 	const deadline = os.clock() + FIGHT_TIMEOUT
 
-	while boss.Parent and State.Humanoid.Health > 0 and not Context.Cancelled and os.clock() < deadline do
+	while boss.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and not Context.Cancelled and os.clock() < deadline do
 		const target = PATROL_POINTS[index]
 		const dist = (Vector3.new(target.X, 0, target.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude
 
@@ -199,15 +199,11 @@ end)
 
 const function refresh()
 	retry_at = 0
-	Manager.Cancel("king_beetle", StateConfig.king_beetle, State.Task1, "Cancelled", true)
+	const enabled = StateConfig.autofarm and StateConfig.king_beetle
+	Manager.Cancel("king_beetle", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("king_beetle", refresh)
-Config.OnChange("autofarm", function(value)
-	if value == true and StateConfig.king_beetle then
-		retry_at = 0
-		Manager.EnabledTasks.king_beetle = true
-	end
-end)
+Config.OnChange("autofarm", refresh)
 return nil

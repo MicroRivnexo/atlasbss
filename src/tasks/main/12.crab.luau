@@ -21,8 +21,9 @@ const KILL_COOLDOWN = 60
 local retry_at = 0
 
 Manager.Add("crab", function(context)
-	if not StateConfig.crab then
+	if not StateConfig.autofarm or not StateConfig.crab then
 		Manager.EnabledTasks.crab = nil
+		Manager.EnabledTasks.avoidcrab = nil
 		return true
 	end
 
@@ -83,7 +84,7 @@ Manager.Add("crab", function(context)
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	Manager.EnabledTasks.avoidcrab = true
 
-	while crab.Parent and State.Humanoid.Health > 0 and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		if stingers or starsaw or StateConfig.crab_oil then
 			Materials(context, {
 				Skip = true,
@@ -107,15 +108,14 @@ end)
 
 const function refresh()
 	retry_at = 0
-	Manager.Cancel("crab", StateConfig.crab, State.Task1, "Cancelled", true)
+	const enabled = StateConfig.autofarm and StateConfig.crab
+	if not enabled then
+		Manager.EnabledTasks.avoidcrab = nil
+	end
+	Manager.Cancel("crab", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("crab", refresh)
-Config.OnChange("autofarm", function(value)
-	if value == true and StateConfig.crab then
-		retry_at = 0
-		Manager.EnabledTasks.crab = true
-	end
-end)
+Config.OnChange("autofarm", refresh)
 return nil
