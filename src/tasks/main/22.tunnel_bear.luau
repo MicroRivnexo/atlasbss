@@ -115,72 +115,6 @@ const function walk_to(pos: Vector3, timeout: number): boolean
 	return active()
 end
 
-const function has_glider(): boolean
-	const eq = (Remotes.Cache() :: any).EquippedParachute
-	return eq == "Glider" or eq == "Parachute"
-end
-
-const function toggle_glider(humanoid: Humanoid, root: BasePart, opened: boolean): boolean
-	if (root:FindFirstChild("SteeringVelocity") ~= nil) == opened then
-		humanoid.Jump = false
-		return true
-	end
-	humanoid.Jump = not humanoid.Jump
-	return false
-end
-
-const function glide_to(pos: Vector3, timeout: number): boolean
-	const humanoid = State.Humanoid
-	const root = State.Root
-	const deadline = os.clock() + timeout
-
-	if not has_glider() then
-		return walk_to(pos, timeout)
-	end
-
-	-- Jump to take off, then open glider
-	humanoid.Jump = true
-	const open_deadline = os.clock() + 1.0
-	local opened = false
-
-	while active() and humanoid.Health > 0 and os.clock() < open_deadline do
-		const offset = Vector3.new(pos.X - root.Position.X, 0, pos.Z - root.Position.Z)
-		if offset.Magnitude <= 12 then
-			return active()
-		end
-		humanoid:Move(offset.Unit, false)
-		if toggle_glider(humanoid, root, true) then
-			opened = true
-			break
-		end
-		RunService.PreRender:Wait()
-	end
-
-	-- Steer straight down the tunnel while gliding
-	while active() and humanoid.Health > 0 and os.clock() < deadline do
-		const offset = Vector3.new(pos.X - root.Position.X, 0, pos.Z - root.Position.Z)
-		if offset.Magnitude <= 12 then
-			break
-		end
-		humanoid:Move(offset.Unit, false)
-		if opened and root:FindFirstChild("SteeringVelocity") == nil then
-			-- Landed before reaching target; finish on foot
-			return walk_to(pos, math.max(deadline - os.clock(), 0.5))
-		end
-		RunService.PreRender:Wait()
-	end
-
-	-- Close glider cleanly upon arrival
-	if root:FindFirstChild("SteeringVelocity") ~= nil then
-		const close_end = os.clock() + 0.5
-		while os.clock() < close_end and not toggle_glider(humanoid, root, false) do
-			RunService.PreRender:Wait()
-		end
-	end
-
-	return active()
-end
-
 const function walk_to_spawn(pos: Vector3): boolean
 	ensure_ramp()
 	if not Movement.GummyLeave() then
@@ -294,13 +228,13 @@ Manager.Add("tunnel_bear", function()
 	console.Status(true, "Tunnel Bear engaged — kiting")
 
 	local last_boss_pos = boss_root.Position
-	local index = 3 -- glide straight past the spawn toward +100 immediately so bear cannot catch up
+	local index = 3 -- run straight past the spawn toward +100 on foot (no glider in corridor)
 	const deadline = os.clock() + FIGHT_TIMEOUT
 
 	while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
 		last_boss_pos = boss_root.Position
 		const wp = KITE_POINTS[index]
-		glide_to(wp, 3.5)
+		walk_to(wp, 3.5)
 
 		-- Hold position safely while bear is more than SAFE_DISTANCE studs away
 		while
