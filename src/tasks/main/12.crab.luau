@@ -12,13 +12,17 @@ const Player = Services.LocalPlayer
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const Movement = require("@s/movement")
+const Walk = require("@s/movement/walk")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 const Materials = require("@s/features/materials").Run
 
 const COCONUT_FIELD = "Coconut Field"
 const LOOT_RADIUS = 75
-const FAIL_RETRY = 30
+const FAIL_RETRY = 10
 const KILL_COOLDOWN = 60
+const HIT_ESCAPE_COOLDOWN = 1.8
+const DANGER_TTL = 3.2
+const DANGER_RADIUS = 28
 
 local retry_at = 0
 
@@ -111,9 +115,18 @@ const function dist_to_segment_sq(p: Vector3, a: Vector3, b: Vector3): number
 	return cx * cx + cz * cz
 end
 
+const function dist_to_part_xz(rp: Vector3, part: BasePart): number
+	const local_p = part.CFrame:PointToObjectSpace(rp)
+	const half = part.Size * 0.5
+	const dx = math.max(math.abs(local_p.X) - half.X, 0)
+	const dz = math.max(math.abs(local_p.Z) - half.Z, 0)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
 const function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vector3, IsCorner: boolean } }
-	const half_x = math.max(size.X * 0.5 - 4, 10)
-	const half_z = math.max(size.Z * 0.5 - 4, 10)
+	-- Inset by 8 studs to stay clear of the field edge cliffs and palm tree trunks
+	const half_x = math.max(size.X * 0.5 - 8, 10)
+	const half_z = math.max(size.Z * 0.5 - 8, 10)
 	const min_x = center.X - half_x
 	const max_x = center.X + half_x
 	const min_z = center.Z - half_z
@@ -121,13 +134,11 @@ const function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vecto
 	const y = center.Y
 
 	const points: { { Pos: Vector3, IsCorner: boolean } } = {}
-	-- Corners first (safest anchor spots)
 	table.insert(points, { Pos = Vector3.new(min_x, y, min_z), IsCorner = true })
 	table.insert(points, { Pos = Vector3.new(max_x, y, min_z), IsCorner = true })
 	table.insert(points, { Pos = Vector3.new(min_x, y, max_z), IsCorner = true })
 	table.insert(points, { Pos = Vector3.new(max_x, y, max_z), IsCorner = true })
 
-	-- Perimeter edge points (step 10 studs) for dodging coconuts without leaving the edge
 	const step = 10
 	local x = min_x + step
 	while x < max_x - 2 do
@@ -143,6 +154,14 @@ const function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vecto
 		z += step
 	end
 
+	-- Inner safe lane points so we can sidestep around palm trees / obstacles
+	const inner_hx = math.max(half_x - 10, 6)
+	const inner_hz = math.max(half_z - 10, 6)
+	table.insert(points, { Pos = Vector3.new(center.X - inner_hx, y, center.Z - inner_hz), IsCorner = false })
+	table.insert(points, { Pos = Vector3.new(center.X + inner_hx, y, center.Z - inner_hz), IsCorner = false })
+	table.insert(points, { Pos = Vector3.new(center.X - inner_hx, y, center.Z + inner_hz), IsCorner = false })
+	table.insert(points, { Pos = Vector3.new(center.X + inner_hx, y, center.Z + inner_hz), IsCorner = false })
+
 	return points
 end
 
@@ -157,11 +176,19 @@ const function get_crab_body(crab: Model): Vector3?
 	return nil
 end
 
+type DangerSpot = {
+	Pos: Vector3,
+	Radius: number,
+	Until: number,
+}
+
 const function is_point_safe(
 	p: Vector3,
 	crab_pos: Vector3?,
-	claw_parts: { BasePart },
-	coconuts: { Vector3 }
+	crab_parts: { BasePart },
+	coconuts: { Vector3 },
+	danger_spots: { DangerSpot },
+	now: number
 ): (boolean, number, number)
 	local min_coco_sq = math.huge
 	for _, cpos in coconuts do
@@ -173,15 +200,12 @@ const function is_point_safe(
 		end
 	end
 
-	local min_claw_sq = math.huge
-	for _, claw in claw_parts do
-		if claw.Parent then
-			const cp = claw.Position
-			const dx = p.X - cp.X
-			const dz = p.Z - cp.Z
-			const dsq = dx * dx + dz * dz
-			if dsq < min_claw_sq then
-				min_claw_sq = dsq
+	local min_part_dist = math.huge
+	for _, part in crab_parts do
+		if part.Parent then
+			const d = dist_to_part_xz(p, part)
+			if d < min_part_dist then
+				min_part_dist = d
 			end
 		end
 	end
@@ -193,27 +217,41 @@ const function is_point_safe(
 		crab_dist = math.sqrt(dx * dx + dz * dz)
 	end
 
+	local safe_danger = true
+	for _, spot in danger_spots do
+		if now < spot.Until then
+			const dx = p.X - spot.Pos.X
+			const dz = p.Z - spot.Pos.Z
+			if dx * dx + dz * dz < spot.Radius * spot.Radius then
+				safe_danger = false
+				break
+			end
+		end
+	end
+
 	const safe_coco = min_coco_sq >= 24 * 24
-	const safe_claw = min_claw_sq >= 24 * 24
+	const safe_part = min_part_dist >= 20
 	const safe_crab = crab_dist >= 44
 	const safe_xband = not crab_pos or math.abs(p.Z - crab_pos.Z) >= 24
 
-	return (safe_coco and safe_claw and safe_crab and safe_xband), crab_dist, math.sqrt(min_claw_sq)
+	return (safe_coco and safe_part and safe_crab and safe_xband and safe_danger), crab_dist, min_part_dist
 end
 
 const function pick_safe_spot(
 	rp: Vector3,
 	points: { { Pos: Vector3, IsCorner: boolean } },
 	crab_pos: Vector3?,
-	claw_parts: { BasePart },
-	coconuts: { Vector3 }
+	crab_parts: { BasePart },
+	coconuts: { Vector3 },
+	danger_spots: { DangerSpot },
+	now: number
 ): Vector3
 	local best_pos = points[1].Pos
 	local best_score = -math.huge
 
 	for _, entry in points do
 		const p = entry.Pos
-		const safe, crab_dist, claw_dist = is_point_safe(p, crab_pos, claw_parts, coconuts)
+		const safe, crab_dist, part_dist = is_point_safe(p, crab_pos, crab_parts, coconuts, danger_spots, now)
 
 		local min_coco_dist = 999
 		for _, cpos in coconuts do
@@ -229,18 +267,29 @@ const function pick_safe_spot(
 
 		local score = (if safe then 1000 else 0)
 			+ math.min(crab_dist, 90) * 1.6
-			+ math.min(claw_dist, 90) * 1.2
+			+ math.min(part_dist, 60) * 2.0
 			+ math.min(min_coco_dist, 40) * 2.5
 			- move_dist * 0.45
-			+ (if entry.IsCorner then 14 else 0)
+			+ (if entry.IsCorner then 10 else 0)
+
+		for _, spot in danger_spots do
+			if now < spot.Until then
+				const dx = p.X - spot.Pos.X
+				const dz = p.Z - spot.Pos.Z
+				const d = math.sqrt(dx * dx + dz * dz)
+				if d < spot.Radius then
+					score -= 400
+				end
+			end
+		end
 
 		-- Strongly discourage crossing in front of the crab/claws/coconuts to switch sides
 		if crab_pos and dist_to_segment_sq(crab_pos, rp, p) < 40 * 40 then
 			score -= 350
 		end
-		for _, claw in claw_parts do
-			if claw.Parent and dist_to_segment_sq(claw.Position, rp, p) < 22 * 22 then
-				score -= 220
+		for _, part in crab_parts do
+			if part.Parent and dist_to_segment_sq(part.Position, rp, p) < 22 * 22 then
+				score -= 180
 				break
 			end
 		end
@@ -367,22 +416,33 @@ Manager.Add("crab", function(context)
 	const field_center = State.FieldPosition or State.Root.Position
 	const field_size = State.FieldSize or Vector3.new(108, 4, 76)
 	const edge_points = build_edge_points(field_center, field_size)
-	const half_x = math.max(field_size.X * 0.5 - 4, 10)
-	const half_z = math.max(field_size.Z * 0.5 - 4, 10)
+	const half_x = math.max(field_size.X * 0.5 - 8, 10)
+	const half_z = math.max(field_size.Z * 0.5 - 8, 10)
 
-	const claw_parts: { BasePart } = {}
+	-- Track all significant crab BaseParts (claws, arms, legs, shell) using true OBB surface distance
+	const crab_parts: { BasePart } = {}
 	for _, desc in crab:GetDescendants() do
-		if desc:IsA("BasePart") then
-			const name = string.lower(desc.Name)
-			if string.find(name, "claw", 1, true) or string.find(name, "pincer", 1, true) or string.find(name, "arm", 1, true) then
-				table.insert(claw_parts, desc)
+		if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" then
+			const lname = string.lower(desc.Name)
+			if
+				desc.Size.Magnitude >= 4
+				or string.find(lname, "claw", 1, true)
+				or string.find(lname, "pincer", 1, true)
+				or string.find(lname, "arm", 1, true)
+			then
+				table.insert(crab_parts, desc)
 			end
 		end
 	end
 
 	local anchor_target: Vector3? = nil
 	local last_mat_check = 0
+	local last_hp = State.Humanoid.Health
+	local last_hit_at = -99
+	local last_pos = State.Root.Position
+	local stuck_time = 0
 	const coconuts: { Vector3 } = {}
+	const danger_spots: { DangerSpot } = {}
 
 	while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled do
 		const now = os.clock()
@@ -396,27 +456,46 @@ Manager.Add("crab", function(context)
 			})
 		end
 
+		-- Prune expired danger spots
+		for i = #danger_spots, 1, -1 do
+			if now >= danger_spots[i].Until then
+				table.remove(danger_spots, i)
+			end
+		end
+
 		table.clear(coconuts)
 		for pos in Items.CrabCoconut do
 			table.insert(coconuts, pos)
 		end
 
 		const rp = State.Root.Position
+		const hp = State.Humanoid.Health
+		-- Taking ANY damage immediately marks this spot dangerous and forces an escape
+		if hp < last_hp then
+			last_hit_at = now
+			table.insert(danger_spots, { Pos = rp, Radius = DANGER_RADIUS, Until = now + DANGER_TTL })
+			anchor_target = nil
+			stuck_time = 0
+		end
+		last_hp = hp
+
 		const crab_pos = get_crab_body(crab)
-		const on_edge = math.abs(rp.X - field_center.X) >= half_x - 8 or math.abs(rp.Z - field_center.Z) >= half_z - 8
-		const safe_here = on_edge and is_point_safe(rp, crab_pos, claw_parts, coconuts)
+		const on_edge = math.abs(rp.X - field_center.X) >= half_x - 10 or math.abs(rp.Z - field_center.Z) >= half_z - 10
+		const safe_here = on_edge
+			and (now - last_hit_at >= HIT_ESCAPE_COOLDOWN)
+			and is_point_safe(rp, crab_pos, crab_parts, coconuts, danger_spots, now)
 
 		if safe_here then
-			-- Already safe on the outer corner/edge: HOLD position so we don't turn back into the claws
 			anchor_target = nil
+			stuck_time = 0
 			State.Humanoid:Move(Vector3.zero, false)
 		else
 			const target_invalid = if anchor_target
-				then not is_point_safe(anchor_target, crab_pos, claw_parts, coconuts)
+				then not is_point_safe(anchor_target, crab_pos, crab_parts, coconuts, danger_spots, now)
 				else true
 
 			if target_invalid then
-				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, claw_parts, coconuts)
+				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now)
 			end
 
 			const target = anchor_target
@@ -425,14 +504,40 @@ Manager.Add("crab", function(context)
 				const dz = target.Z - rp.Z
 				const dist = math.sqrt(dx * dx + dz * dz)
 				if dist <= 3.5 then
-					State.Humanoid:Move(Vector3.zero, false)
+					if now - last_hit_at < HIT_ESCAPE_COOLDOWN then
+						-- Still recovering from a hit: don't freeze at this spot, pick another
+						table.insert(danger_spots, { Pos = rp, Radius = 18, Until = now + 2.0 })
+						anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now)
+					else
+						State.Humanoid:Move(Vector3.zero, false)
+					end
 				else
 					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
 				end
 			end
 		end
 
-		RunService.PreRender:Wait()
+		const dt = RunService.PreRender:Wait()
+		if not safe_here and anchor_target then
+			const new_pos = State.Root.Position
+			const moved = Vector3.new(new_pos.X - last_pos.X, 0, new_pos.Z - last_pos.Z).Magnitude
+			if moved < 0.15 then
+				stuck_time += dt
+				if stuck_time >= 0.35 then
+					-- Blacklist blocked tree/wall spot, jump over snag, and re-pick
+					table.insert(danger_spots, { Pos = anchor_target, Radius = 16, Until = os.clock() + 4.0 })
+					Walk.Jump()
+					anchor_target = nil
+					stuck_time = 0
+				end
+			else
+				stuck_time = 0
+			end
+			last_pos = new_pos
+		else
+			stuck_time = 0
+			last_pos = State.Root.Position
+		end
 	end
 
 	State.Humanoid:Move(Vector3.zero, false)
@@ -443,9 +548,11 @@ Manager.Add("crab", function(context)
 
 	if State.Humanoid.Health > 0 and not crab.Parent then
 		collect_loot(field_center)
+		retry_at = os.clock() + KILL_COOLDOWN
+	else
+		-- Player died or crab still alive: retry right after respawn instead of going off to farm
+		retry_at = os.clock() + 2
 	end
-
-	retry_at = os.clock() + KILL_COOLDOWN
 	return true
 end)
 

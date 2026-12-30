@@ -216,9 +216,11 @@ Manager.Add("king_beetle", function()
 
 	if State.Humanoid.Health > 0 and not boss.Parent then
 		collect_loot(LOOT_CENTER)
+		retry_at = os.clock() + KILL_COOLDOWN
+	else
+		retry_at = os.clock() + 2
 	end
 
-	retry_at = os.clock() + KILL_COOLDOWN
 	return not Context.Cancelled
 end)
 
