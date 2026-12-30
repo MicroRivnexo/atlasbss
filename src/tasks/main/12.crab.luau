@@ -217,9 +217,11 @@ Manager.Add("crab", function(context)
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	const field_center = State.FieldPosition or State.Root.Position
-	const field_size = State.FieldSize or Vector3.new(108, 4, 76)
-	const half_x = math.max(field_size.X * 0.5 - 9, 10)
-	const half_z = math.max(field_size.Z * 0.5 - 9, 10)
+	-- State.FieldSize already subtracts (-10, 0, -10) for Coconut Field!
+	-- Use the real FlowerZone Part.Size so the perimeter orbit isn't shrunk by 28 studs into the crab.
+	const raw_size = if State.Field then State.Field.Size else Vector3.new(118, 4, 86)
+	const half_x = math.max(raw_size.X * 0.5 - 3.5, 10)
+	const half_z = math.max(raw_size.Z * 0.5 - 3.5, 10)
 
 	const corners = {
 		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z - half_z),
@@ -232,7 +234,7 @@ Manager.Add("crab", function(context)
 		return ((idx - 1 + dir) % 4) + 1
 	end
 
-	-- Start by heading to the corner farthest from Coconut Crab
+	-- Start by heading to the corner farthest from Coconut Crab, orbiting away from it
 	const init_crab = get_crab_body(crab) or field_center
 	local corner_idx = 1
 	local best_cd = -1
@@ -245,7 +247,11 @@ Manager.Add("crab", function(context)
 			corner_idx = i
 		end
 	end
-	local lap_dir = 1
+	const cw_c = corners[step_corner(corner_idx, 1)]
+	const ccw_c = corners[step_corner(corner_idx, -1)]
+	const cw_d = (cw_c.X - init_crab.X) * (cw_c.X - init_crab.X) + (cw_c.Z - init_crab.Z) * (cw_c.Z - init_crab.Z)
+	const ccw_d = (ccw_c.X - init_crab.X) * (ccw_c.X - init_crab.X) + (ccw_c.Z - init_crab.Z) * (ccw_c.Z - init_crab.Z)
+	local lap_dir = if cw_d >= ccw_d then 1 else -1
 	local flip_lock = os.clock() + 1.2
 	local last_hit_flip = -99
 	local unstuck_until = 0
@@ -297,7 +303,9 @@ Manager.Add("crab", function(context)
 		end
 
 		-- Only reverse if the crab is IN FRONT of us blocking our path (never flip into a crab behind us)
-		if crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock then
+		-- Emergency flip (ignores lock) if the crab is dangerously close right ahead (< 28 studs)
+		const emergency_block = crab_dist < 28 and crab_dot > 0.2
+		if (emergency_block or (crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock)) then
 			lap_dir = -lap_dir
 			corner_idx = step_corner(corner_idx, lap_dir)
 			flip_lock = now + 2.0
