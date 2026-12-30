@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - beta
 
 permissions:
   contents: read
@@ -51,7 +52,11 @@ jobs:
           id=${SHA:0:7}
           echo "artifact=${PR_NUM:+pr-$PR_NUM-}$id" >> "$GITHUB_OUTPUT"
 
-          printf 'return "Atlas #%s"' "$id" > src/build_title.luau
+          if [ "${{ github.ref_name }}" = "beta" ]; then
+            printf 'return "Atlas Beta #%s"' "$id" > src/build_title.luau
+          else
+            printf 'return "Atlas #%s"' "$id" > src/build_title.luau
+          fi
           lune run .vscode/build.luau
           test -s dist/dev.luau && test -s dist/script.luau
 
@@ -64,7 +69,7 @@ jobs:
           if-no-files-found: error
 
   update-prerelease:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_name == 'main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -84,3 +89,34 @@ jobs:
           if [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true ]; then
             gh release upload "$TAG" dist/script.luau dist/dev.luau --clobber
           fi
+
+  publish-beta:
+    if: github.event_name == 'push' && github.ref_name == 'beta'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+
+      - name: Publish beta build to builds branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          mkdir -p /tmp/builds
+          cp dist/script.luau /tmp/builds/beta.luau
+          cp dist/dev.luau /tmp/builds/beta.dev.luau
+          cd /tmp/builds
+
+          git init -b builds
+          git add beta.luau beta.dev.luau
+          git commit -m "build: beta ${SHA:0:7}"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+          git push --force origin builds
