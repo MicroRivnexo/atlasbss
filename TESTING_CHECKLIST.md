@@ -46,7 +46,10 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ### Реализовано (`amulets.luau`, `12.crab.luau`, `10.crab.luau`)
 - [ ] `amulet_kb` / `amulet_snail` / `amulet_ant` / `amulet_cog` + `*_old`: автовыбор амулетов в `RewardsPopUp` через `2.menus.luau`.
-- [ ] **Configure Amulet** модалки (`amulet_kb_open`, `amulet_snail_open`, `amulet_ant_open`, `amulet_cog_open`): галочки на статы (`Blue Pollen %`, `Red Pollen %`, `Convert Rate %`, `Attack`, `Crit` и т.д.), ползунки `Min`/`Max` и режим `All Selected` / `Any Selected`.
+- [ ] **Configure Amulet** модалки (`amulet_kb_open`, `amulet_snail_open`, `amulet_ant_open`, `amulet_cog_open`):
+  - пресеты (`Custom`, `Blue Hive`, `Red Hive`, `White Hive`, `Attack`) + качество (`Any` / `Good` / `Godroll`);
+  - в `Custom` для King Beetle — **4 реальных слота** (`Convert Rate`, `Attack 1 из 3`, `Field 1`, `Field 2`);
+  - для `Ant` / `Shell` / `Cog` — сгруппированные секции статов (официальная Wiki) + `All Selected` / `Any Selected`.
 - [ ] `crab` + `crab_oil` + `avoidcrab` (`10.crab.luau`): полный цикл убийства Coconut Crab — избегание тела краба (радиус 50), падающих кокосов (`Items.CrabCoconut`), горизонтальных ударов клешнями (X) и периодических свайпов клешней (Z), плюс Stingers/Star Saw/Oil и `baby_love`.
 
 ### Осталось в Этапе 2

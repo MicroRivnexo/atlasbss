@@ -4,7 +4,7 @@ const StateConfig = Config.State
 const ConfigValues = Config.Values
 const Player = require("@s/services").LocalPlayer
 const SecureCall = require("@s/remotes/secure_call")
-const AmuletDefs = require("@s/utils/constants/amulets")
+const Amulets = require("@s/utils/constants/amulets")
 
 const function click_button(button: Instance?, mask: Instance)
 	if not button or not button:IsA("GuiButton") then
@@ -46,8 +46,8 @@ const function keep_old(id: string): boolean
 	return false
 end
 
-const function match_def(title: string): AmuletDefs.AmuletDef?
-	for _, def in AmuletDefs do
+const function match_def(title: string): Amulets.AmuletDef?
+	for _, def in Amulets.List do
 		if is_enabled(def.Id) and string.find(title, def.Title, 1, true) then
 			return def
 		end
@@ -127,8 +127,129 @@ const function find_stat_value(lines: { string }, needle: string, expect_percent
 	return nil
 end
 
+const function check_stat(lines: { string }, stat: Amulets.AmuletStat, min_val: number, max_val: number): boolean
+	const expect_pct = if stat.Key == "bee_attack_pct"
+		then true
+		elseif stat.Key == "bee_attack" then false
+		else nil
+
+	const found = find_stat_value(lines, stat.Needle, expect_pct)
+	return found ~= nil and found >= min_val and found <= max_val
+end
+
+const function evaluate_preset(def: Amulets.AmuletDef, preset: string, frame: Instance): boolean
+	const rules = def.PresetRules[preset]
+	if not rules then
+		return not keep_old(def.Id)
+	end
+
+	const quality = tostring(ConfigValues[`amulet_{def.Id}_quality`] or "Good")
+	const lines = collect_stat_lines(frame)
+
+	for _, rule in rules do
+		if rule.AnyOf then
+			local matched_any = false
+			for _, key in rule.AnyOf do
+				const s = def.ByKey[key]
+				if s and check_stat(lines, s, Amulets.Threshold(s, quality), s.Max) then
+					matched_any = true
+					break
+				end
+			end
+			if not matched_any then
+				return false
+			end
+		else
+			const s = def.ByKey[rule.Key]
+			if s and not check_stat(lines, s, Amulets.Threshold(s, quality), s.Max) then
+				return false
+			end
+		end
+	end
+
+	return true
+end
+
+const function evaluate_kb_custom(def: Amulets.AmuletDef, frame: Instance): (boolean, boolean)
+	const lines = collect_stat_lines(frame)
+	local any_enabled = false
+
+	-- Slot 1: Convert Rate % (Guaranteed)
+	if ConfigValues.amulet_kb_stat_convert_rate == true then
+		any_enabled = true
+		const s = def.ByKey.convert_rate
+		const min_val = tonumber(ConfigValues.amulet_kb_stat_convert_rate_min) or s.Min
+		const max_val = tonumber(ConfigValues.amulet_kb_stat_convert_rate_max) or s.Max
+		if not check_stat(lines, s, min_val, max_val) then
+			return false, true
+		end
+	end
+
+	-- Slot 2: Attack (pick 1)
+	const attack_choice = ConfigValues.amulet_kb_slot_attack
+	if type(attack_choice) == "string" and attack_choice ~= "Any" then
+		any_enabled = true
+		const min_val = tonumber(ConfigValues.amulet_kb_slot_attack_min) or 1
+		const key = if attack_choice == "Blue Bee Attack"
+			then "blue_bee_attack"
+			elseif attack_choice == "Red Bee Attack" then "red_bee_attack"
+			else "bee_attack"
+		const s = def.ByKey[key]
+		if not check_stat(lines, s, min_val, s.Max) then
+			return false, true
+		end
+	end
+
+	-- Slots 3 & 4: Fields (pick up to 2 distinct fields)
+	const field1 = ConfigValues.amulet_kb_slot_field1
+	const field2 = ConfigValues.amulet_kb_slot_field2
+	const field_min1 = tonumber(ConfigValues.amulet_kb_slot_field1_min) or 20
+	const field_min2 = tonumber(ConfigValues.amulet_kb_slot_field2_min) or 20
+
+	const field_map: { [string]: string } = {
+		["Mushroom Field"] = "mushroom",
+		["Blue Flower Field"] = "blue_flower",
+		["Clover Field"] = "clover",
+		["Strawberry Field"] = "strawberry",
+		["Bamboo Field"] = "bamboo",
+	}
+
+	if type(field1) == "string" and field1 ~= "Any" then
+		any_enabled = true
+		const key = field_map[field1]
+		const s = if key then def.ByKey[key] else nil
+		if not s or not check_stat(lines, s, field_min1, s.Max) then
+			return false, true
+		end
+	end
+
+	if type(field2) == "string" and field2 ~= "Any" and field2 ~= field1 then
+		any_enabled = true
+		const key = field_map[field2]
+		const s = if key then def.ByKey[key] else nil
+		if not s or not check_stat(lines, s, field_min2, s.Max) then
+			return false, true
+		end
+	end
+
+	if not any_enabled then
+		return not keep_old("kb"), false
+	end
+
+	return true, true
+end
+
 -- Returns (should_accept, used_filter)
-const function evaluate_amulet(def: AmuletDefs.AmuletDef, frame: Instance): (boolean, boolean)
+const function evaluate_amulet(def: Amulets.AmuletDef, frame: Instance): (boolean, boolean)
+	const preset = ConfigValues[`amulet_{def.Id}_preset`]
+	if type(preset) == "string" and preset ~= "Custom" then
+		return evaluate_preset(def, preset, frame), true
+	end
+
+	if def.Id == "kb" then
+		return evaluate_kb_custom(def, frame)
+	end
+
 	const prefix = `amulet_{def.Id}_stat_`
 	const mode = ConfigValues[`amulet_{def.Id}_mode`]
 	const match_any = mode == "Any Selected"
@@ -149,15 +270,9 @@ const function evaluate_amulet(def: AmuletDefs.AmuletDef, frame: Instance): (boo
 			lines = collect_stat_lines(frame)
 		end
 
-		const expect_pct = if stat.Key == "bee_attack_pct"
-			then true
-			elseif stat.Key == "bee_attack" then false
-			else nil
-
 		const min_val = tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min
 		const max_val = tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max
-		const found = find_stat_value(assert(lines), stat.Needle, expect_pct)
-		const ok = found ~= nil and found >= min_val and found <= max_val
+		const ok = check_stat(assert(lines), stat, min_val, max_val)
 
 		if ok then
 			any_matched = true
