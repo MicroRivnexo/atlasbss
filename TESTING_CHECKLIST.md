@@ -18,8 +18,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 ---
 
 ## Этап 1 — `combococonutfield` и мелкие заглушки
-- [ ] В заголовке окна отображается `Atlas Beta #<sha>`.
-- [ ] При включённых `Combo Coconuts` + `Change Field (Alt)` (`combo_field`) бот переходит на поле с активным комбо-кокосом.
+- [x] В заголовке окна отображается `Atlas Beta #<sha>`.
+- [x] При включённых `Combo Coconuts` + `Change Field (Alt)` (`combo_field`) бот переходит на поле с активным комбо-кокосом *(исправлен пинг-понг между полями: добавлен lock на 8 сек)*.
 - [ ] Приоритет выбора поля: сначала более высокий `Points`, при равенстве — текущее поле, затем ближайший по времени `End`.
 - [ ] При достижении целевого значения `combo_amount` (если `< 100`) задача `combococonutfield` отключается.
 - [ ] При выключении `combo` или `combo_field` в UI задача сразу останавливается.
@@ -27,11 +27,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ## Этап 2 — Боссы и мобы
 ### Реализовано (`19.vicious.luau`, `20.mondo.luau`)
-- [ ] `mondo`: при спавне Mondo Chick бот переходит на Mountain Top Field и убивает его (с учётом `avoidmondo`).
+- [x] `mondo`: при спавне Mondo Chick бот переходит на Mountain Top Field и убивает его (с учётом `avoidmondo`).
 - [ ] `mondo_time`: при значении `< 15` бот ждёт, пока оставшееся время на баре Mondo опустится до указанного лимита.
 - [ ] `mondo_prep` + `mondo_prep_time`: бот заранее приходит на Mountain Top Field по таймеру `workspace.Clock`.
 - [ ] `mondo_loot`: после убийства Mondo собираются дропнутые токены и стикеры.
-- [ ] `vicious`: при спавне Vicious Bee бот переходит на его поле и убивает его (с учётом `avoidvicious` и `WaitingThorn`).
+- [x] `vicious`: при спавне Vicious Bee бот переходит на его поле и убивает его (с учётом `avoidvicious` и `WaitingThorn`).
+- [ ] **Boss Timers** (`3.combat.luau`): добавлено обновление таймеров `Commando Chick`, `Coconut Crab`, `Tunnel Bear`, `King Beetle`, `Stump Snail` раз в 1 сек (`Ready` или время кд).
 - [ ] `vicious_min` / `vicious_max` / `vicious_gifted`: корректно фильтруются по уровню и gifted-статусу.
 - [ ] `baby_love` / `baby_love_farm`: перед началом боя бот дожидается бафа Baby Love (при необходимости фармит его до 20 сек).
 - [ ] Проверить `vicious_daily` / `vicious_ignore` (пока оставлено с `-- TODO`: нужен точный ключ дневного бонуса в `ClientStatCache`).

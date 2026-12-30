@@ -21,10 +21,17 @@ const function has_target_combo(): boolean
 		and combo >= StateConfig.combo_amount
 end
 
+const FIELD_LOCK_SECONDS = 8
+
+local locked_field: string?
+local locked_until = 0
+
 const function pick_field(): string?
 	const current_field = State.FieldName
 	const now = os.clock()
 
+	local locked_has_coconut = false
+	local locked_points = -1
 	local best_field: string?
 	local best_points = -1
 	local best_end = math.huge
@@ -41,6 +48,13 @@ const function pick_field(): string?
 		end
 
 		const points = data.Points or 0
+		if field == locked_field then
+			locked_has_coconut = true
+			if points > locked_points then
+				locked_points = points
+			end
+		end
+
 		if
 			not best_field
 			or points > best_points
@@ -51,6 +65,21 @@ const function pick_field(): string?
 			best_points = points
 			best_end = data.End
 		end
+	end
+
+	-- Keep the current target field sticky to prevent ping-ponging when multiple players spawn combo coconuts
+	if locked_field and locked_has_coconut then
+		if now < locked_until or best_points <= locked_points then
+			return locked_field
+		end
+	end
+
+	if best_field and best_field ~= locked_field then
+		locked_field = best_field
+		locked_until = now + FIELD_LOCK_SECONDS
+	elseif not best_field then
+		locked_field = nil
+		locked_until = 0
 	end
 
 	return best_field
