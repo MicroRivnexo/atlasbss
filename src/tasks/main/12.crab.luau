@@ -209,52 +209,32 @@ Manager.Add("crab", function(context)
 		return true
 	end
 
-	console.Status(true, "Coconut Crab engaged — perimeter orbit")
+	console.Status(true, "Coconut Crab engaged — safe X-lane")
 
 	if crab and crab.Parent then
 		Items.CocoCrab = crab
 	end
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
-	const field_center = State.FieldPosition or State.Root.Position
-	-- State.FieldSize already subtracts (-10, 0, -10) for Coconut Field!
-	-- Use the real FlowerZone Part.Size so the perimeter orbit isn't shrunk by 28 studs into the crab.
-	const raw_size = if State.Field then State.Field.Size else Vector3.new(118, 4, 86)
-	const half_x = math.max(raw_size.X * 0.5 - 3.5, 10)
-	const half_z = math.max(raw_size.Z * 0.5 - 3.5, 10)
+	const field_center = State.FieldPosition or Vector3.new(-254.48, 68.97, 469.46)
+	-- Use real FlowerZone.Size (State.FieldSize subtracts -10/-10)
+	-- Measured Coconut Field: Center=(-254.48, 68.97, 469.46), Size=(120.31, 1, 84.33), Rot=(0,0,0)
+	const raw_size = if State.Field then State.Field.Size else Vector3.new(120.31, 1, 84.33)
+	const half_x = math.max(raw_size.X * 0.5 - 4, 10)
+	const half_z = math.max(raw_size.Z * 0.5 - 4, 10)
+	const min_x = field_center.X - half_x
+	const max_x = field_center.X + half_x
+	const min_z = field_center.Z - half_z
+	const max_z = field_center.Z + half_z
 
-	const corners = {
-		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z - half_z),
-		Vector3.new(field_center.X + half_x, field_center.Y, field_center.Z - half_z),
-		Vector3.new(field_center.X + half_x, field_center.Y, field_center.Z + half_z),
-		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z + half_z),
-	}
-
-	const function step_corner(idx: number, dir: number): number
-		return ((idx - 1 + dir) % 4) + 1
-	end
-
-	-- Start by heading to the corner farthest from Coconut Crab, orbiting away from it
+	-- The crab model only contains Torso/Head/HumanoidRootPart (no Claw parts).
+	-- Always run the long 112-stud X strip on the Z edge OPPOSITE the crab.
 	const init_crab = get_crab_body(crab) or field_center
-	local corner_idx = 1
-	local best_cd = -1
-	for i, c in corners do
-		const dx = c.X - init_crab.X
-		const dz = c.Z - init_crab.Z
-		const d = dx * dx + dz * dz
-		if d > best_cd then
-			best_cd = d
-			corner_idx = i
-		end
-	end
-	const cw_c = corners[step_corner(corner_idx, 1)]
-	const ccw_c = corners[step_corner(corner_idx, -1)]
-	const cw_d = (cw_c.X - init_crab.X) * (cw_c.X - init_crab.X) + (cw_c.Z - init_crab.Z) * (cw_c.Z - init_crab.Z)
-	const ccw_d = (ccw_c.X - init_crab.X) * (ccw_c.X - init_crab.X) + (ccw_c.Z - init_crab.Z) * (ccw_c.Z - init_crab.Z)
-	local lap_dir = if cw_d >= ccw_d then 1 else -1
-	local flip_lock = os.clock() + 1.2
+	local lane_z = if init_crab.Z >= field_center.Z then min_z else max_z
+	local direction = if init_crab.X >= State.Root.Position.X then -1 else 1
+	local flip_lock = os.clock() + 1.5
+	local lane_lock = os.clock() + 3.0
 	local last_hit_flip = -99
-	local unstuck_until = 0
 	local last_mat_check = 0
 	local last_hp = State.Humanoid.Health
 	local last_pos = State.Root.Position
@@ -280,51 +260,49 @@ Manager.Add("crab", function(context)
 
 		const rp = State.Root.Position
 		const hp = State.Humanoid.Health
-
-		-- Advance corner cleanly as we orbit around the outer rectangle
-		local goal = corners[corner_idx]
-		local to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		if to_goal.Magnitude <= 6 then
-			corner_idx = step_corner(corner_idx, lap_dir)
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		end
-
-		const fwd = if to_goal.Magnitude > 0.1 then to_goal.Unit else Vector3.new(1, 0, 0)
 		const crab_pos = get_crab_body(crab)
+
 		local crab_dist = math.huge
-		local crab_dot = -1
+		local crab_dx = 0
 		if crab_pos then
-			const to_crab = Vector3.new(crab_pos.X - rp.X, 0, crab_pos.Z - rp.Z)
-			crab_dist = to_crab.Magnitude
-			if crab_dist > 0.1 then
-				crab_dot = (to_crab.X * fwd.X + to_crab.Z * fwd.Z) / crab_dist
+			crab_dx = crab_pos.X - rp.X
+			const dz = crab_pos.Z - rp.Z
+			crab_dist = math.sqrt(crab_dx * crab_dx + dz * dz)
+
+			-- If the crab has chased us onto our current Z edge, swap cleanly to the opposite Z edge
+			-- and angle AWAY from crab_pos.X (never cut straight through the crab).
+			if math.abs(crab_pos.Z - lane_z) < 28 and crab_dist < 44 and now >= lane_lock then
+				lane_z = if lane_z == min_z then max_z else min_z
+				direction = if crab_pos.X >= rp.X then -1 else 1
+				lane_lock = now + 3.5
+				flip_lock = now + 1.5
+			elseif crab_dist < 44 and (crab_dx * direction) > 6 and now >= flip_lock then
+				-- Crab is ahead of us along the X lane: reverse away from it
+				direction = -direction
+				flip_lock = now + 1.6
 			end
 		end
 
-		-- Only reverse if the crab is IN FRONT of us blocking our path (never flip into a crab behind us)
-		-- Emergency flip (ignores lock) if the crab is dangerously close right ahead (< 28 studs)
-		const emergency_block = crab_dist < 28 and crab_dot > 0.2
-		if (emergency_block or (crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock)) then
-			lap_dir = -lap_dir
-			corner_idx = step_corner(corner_idx, lap_dir)
-			flip_lock = now + 2.0
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		elseif hp < last_hp and now - last_hit_flip >= 1.5 and crab_dot > 0.15 then
+		-- Hit reaction: only reverse if the crab is ahead of us (never flip into a crab behind us)
+		if hp < last_hp and now - last_hit_flip >= 1.5 then
 			last_hit_flip = now
-			lap_dir = -lap_dir
-			corner_idx = step_corner(corner_idx, lap_dir)
-			flip_lock = now + 2.0
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
+			if crab_pos and math.abs(crab_pos.Z - lane_z) < 32 and now >= lane_lock then
+				lane_z = if lane_z == min_z then max_z else min_z
+				direction = if crab_pos.X >= rp.X then -1 else 1
+				lane_lock = now + 3.5
+				flip_lock = now + 1.5
+			elseif crab_pos and (crab_dx * direction) > 0 then
+				direction = -direction
+				flip_lock = now + 1.6
+			end
 		end
 		last_hp = hp
 
-		const move_fwd = if to_goal.Magnitude > 0.1 then to_goal.Unit else fwd
+		-- Inspect falling coconuts along our active X lane
 		local inside_coco: Vector3? = nil
 		local inside_dsq = math.huge
-		local coco_ahead = false
+		local blocked_ahead = false
+		local blocked_behind = false
 
 		for _, cpos in coconuts do
 			const dx = cpos.X - rp.X
@@ -335,45 +313,51 @@ Manager.Add("crab", function(context)
 				inside_coco = cpos
 			end
 
-			const proj = dx * move_fwd.X + dz * move_fwd.Z
-			const perp = math.abs(-dx * move_fwd.Z + dz * move_fwd.X)
-			if proj > 0 and proj <= COCO_LOOKAHEAD and perp < COCO_SAFE_RADIUS then
-				coco_ahead = true
+			if math.abs(cpos.Z - lane_z) < COCO_SAFE_RADIUS then
+				const ahead = (cpos.X - rp.X) * direction
+				if ahead > 0 and ahead <= COCO_LOOKAHEAD then
+					blocked_ahead = true
+				elseif ahead < 0 and -ahead <= COCO_LOOKAHEAD then
+					blocked_behind = true
+				end
 			end
 		end
 
-		local move_vec = move_fwd
+		local move_vec = Vector3.zero
 		local should_move = true
 
 		if inside_coco then
-			-- Exit directly away from the coconut we're inside
+			-- Exit directly outside the falling coconut
 			const ex = rp.X - inside_coco.X
 			const ez = rp.Z - inside_coco.Z
 			const ed = math.sqrt(ex * ex + ez * ez)
 			if ed > 0.1 then
 				move_vec = Vector3.new(ex / ed, 0, ez / ed)
 			end
-		elseif coco_ahead then
-			if now >= flip_lock and crab_dot > -0.25 then
-				-- Flip only when safe (won't run straight backward into the crab)
-				lap_dir = -lap_dir
-				corner_idx = step_corner(corner_idx, lap_dir)
-				flip_lock = now + 1.8
-				const ng = corners[corner_idx]
-				const nv = Vector3.new(ng.X - rp.X, 0, ng.Z - rp.Z)
-				if nv.Magnitude > 0.1 then
-					move_vec = nv.Unit
+		else
+			const target_x = if direction == 1 then max_x else min_x
+			if (target_x - rp.X) * direction <= 5 then
+				direction = -direction
+				flip_lock = now + 1.6
+			elseif blocked_ahead then
+				const crab_behind = crab_pos ~= nil and crab_dist < 46 and (crab_dx * -direction) > 0
+				if now >= flip_lock and not blocked_behind and not crab_behind then
+					direction = -direction
+					flip_lock = now + 1.6
+				else
+					-- Wait safely right outside the coconut until it drops
+					should_move = false
 				end
-			else
-				-- Hold outside the coconut until it lands
-				should_move = false
-				move_vec = Vector3.zero
 			end
-		elseif now < unstuck_until then
-			-- Slide gently inward past palm tree / giant coconut snag on the corner
-			const to_c = Vector3.new(field_center.X - rp.X, 0, field_center.Z - rp.Z)
-			if to_c.Magnitude > 0.1 then
-				move_vec = (move_fwd + to_c.Unit * 0.45).Unit
+
+			if should_move then
+				const tx = if direction == 1 then max_x else min_x
+				const dx = tx - rp.X
+				const dz = lane_z - rp.Z
+				const d = math.sqrt(dx * dx + dz * dz)
+				if d > 0.2 then
+					move_vec = Vector3.new(dx / d, 0, dz / d)
+				end
 			end
 		end
 
@@ -387,7 +371,11 @@ Manager.Add("crab", function(context)
 				stuck_time += dt
 				if stuck_time >= 0.35 then
 					Walk.Jump()
-					unstuck_until = os.clock() + 0.55
+					const end_x = if direction == 1 then max_x else min_x
+					if math.abs(end_x - new_pos.X) <= 18 then
+						direction = -direction
+						flip_lock = os.clock() + 1.6
+					end
 					stuck_time = 0
 				end
 			else
