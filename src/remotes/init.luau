@@ -105,7 +105,45 @@ const function IsGateOpen(gate_name: string, data: Types.ClientStatCache): boole
 	return false
 end
 
+const function parse_timer_text(text: string): number?
+	const h, m, s = string.match(text, "(%d+):(%d+):(%d+)")
+	if h and m and s then
+		return (tonumber(h) or 0) * 3600 + (tonumber(m) or 0) * 60 + (tonumber(s) or 0)
+	end
+
+	const m2, s2 = string.match(text, "(%d+):(%d+)")
+	if m2 and s2 then
+		return (tonumber(m2) or 0) * 60 + (tonumber(s2) or 0)
+	end
+
+	return nil
+end
+
+const function get_spawner_gui_cooldown(mob: string): number?
+	const spawners = workspace:FindFirstChild("MonsterSpawners")
+	const spawner = if spawners then spawners:FindFirstChild(mob) else nil
+	if not spawner then
+		return nil
+	end
+
+	for _, desc in spawner:GetDescendants() do
+		if desc:IsA("TextLabel") and desc.Visible then
+			const parsed = parse_timer_text(desc.Text)
+			if parsed and parsed > 0 then
+				return parsed
+			end
+		end
+	end
+
+	return nil
+end
+
 const function GetMobCooldown(mob: string): number?
+	const gui_cd = get_spawner_gui_cooldown(mob)
+	if gui_cd then
+		return gui_cd
+	end
+
 	const cooldown = SecureCall(
 		ClientMonsterTools.GetSpawnerCooldown,
 		ReplicatedStorage.ClientScripts.Listeners.MonsterListener,
