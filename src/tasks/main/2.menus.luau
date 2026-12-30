@@ -12,6 +12,7 @@ const RunService = Services.RunService
 const Player = Services.LocalPlayer
 
 const MemoryMatch = require("@s/features/memory_match")
+const Amulets = require("@s/features/amulets")
 const MinigameLayer = Player.PlayerGui.ScreenGui.MinigameLayer
 
 const Dialog = Player.PlayerGui.ScreenGui.NPC
@@ -142,6 +143,10 @@ Manager.Add("menus", function(context)
 		end
 	else
 		next_dialog = 0
+	end
+
+	if Amulets.HandlePopup() then
+		return false
 	end
 
 	if MinigameLayer.Visible then

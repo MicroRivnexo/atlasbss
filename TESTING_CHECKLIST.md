@@ -44,9 +44,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] `windy`: фильтрация по `windy_min` / `windy_max`, суточный лимит `windy_max_kills`, преследование Windy Bee при смене поля.
 - [ ] `vials_donate` + `vials_min`: донат 1 `CloudVial` в Wind Shrine при готовности кд и достаточном количестве.
 
+### Реализовано (`amulets.luau`, `12.crab.luau`)
+- [ ] `amulet_kb` / `amulet_snail` / `amulet_ant` / `amulet_cog` + `*_old`: автовыбор амулетов в `RewardsPopUp` через `2.menus.luau` (портация из `v1.lua` под `v1.3`).
+- [ ] `crab` + `crab_oil`: убийство Coconut Crab с использованием Stingers/Star Saw/Oil (поддержка `baby_love`).
+
 ### Осталось в Этапе 2
-- [ ] `amulet_kb` / `amulet_kb_old` и `amulet_snail` / `amulet_snail_old` (файл `src/features/amulets.luau` сейчас пустой)
-- [ ] `crab_oil` (вместе с авто-убийством `Coconut Crab`)
 - [ ] `windy_degrade` (остановка фарма при деградации лута)
 - [ ] `vicious_daily` / `vicious_ignore` (точный ключ дневного бонуса в `ClientStatCache`)
 

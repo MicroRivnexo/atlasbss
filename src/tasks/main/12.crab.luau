@@ -1,0 +1,80 @@
+const Manager = require("@s/core/manager")
+const State = require("@s/state")
+const Context = State.Context
+
+const Config = require("@s/core/config")
+const StateConfig = Config.State
+const Items = require("@s/listeners/state").Items
+
+const RunService = require("@s/services").RunService
+const Remotes = require("@s/remotes")
+const Field = require("@s/movement/field")
+const Materials = require("@s/features/materials").Run
+const Farm = require("@s/tasks").Farm
+
+const COCONUT_FIELD = "Coconut Field"
+const RETRY_COOLDOWN = 600
+
+local retry_at = 0
+
+Manager.Add("crab", function(context)
+	if not StateConfig.crab then
+		Manager.EnabledTasks.crab = nil
+		return true
+	end
+
+	if not Items.CocoCrab and (os.clock() < retry_at or not Remotes.IsMobReady("CoconutCrab")) then
+		return true
+	end
+
+	if StateConfig.baby_love and not Remotes.GetBuffInfo("Baby Love") then
+		return true
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Killing Coconut Crab")
+	Field.Set(COCONUT_FIELD, true)
+
+	const wait_end = os.clock() + 4
+	while not Items.CocoCrab and not Context.Cancelled and os.clock() < wait_end do
+		RunService.Heartbeat:Wait()
+	end
+
+	const crab = Items.CocoCrab
+	if not crab then
+		retry_at = os.clock() + RETRY_COOLDOWN
+		return true
+	end
+
+	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
+	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
+
+	while crab.Parent and State.Humanoid.Health > 0 and not Context.Cancelled and RunService.Heartbeat:Wait() do
+		if stingers or starsaw or StateConfig.crab_oil then
+			Materials(context, {
+				Skip = true,
+				Stingers = stingers,
+				StarSaw = starsaw,
+				Oil = StateConfig.crab_oil,
+			})
+		end
+
+		Farm()
+	end
+
+	if Context.Cancelled then
+		return false
+	end
+
+	retry_at = os.clock() + RETRY_COOLDOWN
+	return true
+end)
+
+const function refresh()
+	retry_at = 0
+	Manager.Cancel("crab", StateConfig.crab, State.Task1, "Cancelled", true)
+end
+
+refresh()
+Config.OnChange("crab", refresh)
+return nil
