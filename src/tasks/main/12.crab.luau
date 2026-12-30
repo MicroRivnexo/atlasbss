@@ -112,4 +112,10 @@ end
 
 refresh()
 Config.OnChange("crab", refresh)
+Config.OnChange("autofarm", function(value)
+	if value == true and StateConfig.crab then
+		retry_at = 0
+		Manager.EnabledTasks.crab = true
+	end
+end)
 return nil

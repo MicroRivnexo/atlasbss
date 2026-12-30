@@ -75,4 +75,9 @@ end
 
 refresh()
 Config.OnChange("vicious", refresh)
+Config.OnChange("autofarm", function(value)
+	if value == true and StateConfig.vicious and Items.Vicious ~= nil then
+		Manager.EnabledTasks.vicious = true
+	end
+end)
 return nil

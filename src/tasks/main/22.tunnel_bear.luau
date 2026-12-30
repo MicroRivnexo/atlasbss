@@ -22,6 +22,33 @@ const FIGHT_TIMEOUT = 300
 const SAFE_DISTANCE = 25
 
 local retry_at = 0
+local tunnel_ramp: Part?
+
+const function ensure_ramp()
+	if not tunnel_ramp or not tunnel_ramp.Parent then
+		const part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = true
+		part.Transparency = 1
+		part.Position = Vector3.new(284.25, 75, -61)
+		part.Orientation = Vector3.new(135, 0, 0)
+		part.Size = Vector3.new(10, 1, 30)
+		part.Name = "AtlasTunnelRamp"
+		part.Parent = workspace
+		tunnel_ramp = part
+	else
+		tunnel_ramp.Position = Vector3.new(284.25, 75, -61)
+		tunnel_ramp.Orientation = Vector3.new(135, 0, 0)
+		tunnel_ramp.Size = Vector3.new(10, 1, 30)
+	end
+end
+
+const function remove_ramp()
+	if tunnel_ramp then
+		tunnel_ramp:Destroy()
+		tunnel_ramp = nil
+	end
+end
 
 const function find_boss(): Model?
 	if Items.TunnelBear and Items.TunnelBear.Parent then
@@ -44,6 +71,7 @@ const function find_boss(): Model?
 end
 
 const function walk_to_spawn(pos: Vector3): boolean
+	ensure_ramp()
 	if not Movement.GummyLeave() then
 		return false
 	end
@@ -53,7 +81,9 @@ const function walk_to_spawn(pos: Vector3): boolean
 		return false
 	end
 
-	const walk_end = os.clock() + 4
+	local last_pos = State.Root.Position
+	local stuck_timer = 0
+	const walk_end = os.clock() + 5
 	while
 		(State.Root.Position - pos).Magnitude > 6
 		and not Context.Cancelled
@@ -61,7 +91,18 @@ const function walk_to_spawn(pos: Vector3): boolean
 		and os.clock() < walk_end
 	do
 		State.Humanoid:MoveTo(pos)
-		RunService.Heartbeat:Wait()
+		const dt = RunService.Heartbeat:Wait()
+		const cur_pos = State.Root.Position
+		if (cur_pos - last_pos).Magnitude < 0.15 then
+			stuck_timer += dt
+			if stuck_timer > 0.35 then
+				State.Humanoid.Jump = true
+				stuck_timer = 0
+			end
+		else
+			stuck_timer = 0
+		end
+		last_pos = cur_pos
 	end
 
 	return not Context.Cancelled
@@ -152,6 +193,7 @@ Manager.Add("tunnel_bear", function()
 	const boss_root = if boss then boss:FindFirstChild("HumanoidRootPart") else nil
 	if not boss or not boss_root or not boss_root:IsA("BasePart") then
 		console.Log("Tunnel Bear did not spawn (retrying in 30s)")
+		remove_ramp()
 		retry_at = os.clock() + FAIL_RETRY
 		return true
 	end
@@ -179,6 +221,7 @@ Manager.Add("tunnel_bear", function()
 	end
 
 	if Context.Cancelled then
+		remove_ramp()
 		return false
 	end
 
@@ -186,15 +229,25 @@ Manager.Add("tunnel_bear", function()
 		collect_loot(last_boss_pos)
 	end
 
+	remove_ramp()
 	retry_at = os.clock() + KILL_COOLDOWN
 	return not Context.Cancelled
 end)
 
 const function refresh()
 	retry_at = 0
+	if not StateConfig.tunnel_bear then
+		remove_ramp()
+	end
 	Manager.Cancel("tunnel_bear", StateConfig.tunnel_bear, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("tunnel_bear", refresh)
+Config.OnChange("autofarm", function(value)
+	if value == true and StateConfig.tunnel_bear then
+		retry_at = 0
+		Manager.EnabledTasks.tunnel_bear = true
+	end
+end)
 return nil

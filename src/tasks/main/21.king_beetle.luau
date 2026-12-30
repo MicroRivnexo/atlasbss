@@ -204,4 +204,10 @@ end
 
 refresh()
 Config.OnChange("king_beetle", refresh)
+Config.OnChange("autofarm", function(value)
+	if value == true and StateConfig.king_beetle then
+		retry_at = 0
+		Manager.EnabledTasks.king_beetle = true
+	end
+end)
 return nil

@@ -182,4 +182,9 @@ end
 
 refresh()
 Config.OnChange("mondo", refresh)
+Config.OnChange("autofarm", function(value)
+	if value == true and StateConfig.mondo then
+		Manager.EnabledTasks.mondo = true
+	end
+end)
 return nil
