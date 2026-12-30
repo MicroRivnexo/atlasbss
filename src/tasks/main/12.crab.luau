@@ -9,11 +9,14 @@ const Items = require("@s/listeners/state").Items
 const RunService = require("@s/services").RunService
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
+const Movement = require("@s/movement")
+const Pathfind = require("@s/movement/pathfinding").Pathfind
 const Materials = require("@s/features/materials").Run
 const Farm = require("@s/tasks").Farm
 
 const COCONUT_FIELD = "Coconut Field"
-const RETRY_COOLDOWN = 600
+const FAIL_RETRY = 30
+const KILL_COOLDOWN = 60
 
 local retry_at = 0
 
@@ -35,14 +38,44 @@ Manager.Add("crab", function(context)
 	console.Status(nil, "Killing Coconut Crab")
 	Field.Set(COCONUT_FIELD, true)
 
-	const wait_end = os.clock() + 4
+	-- Actually pathfind onto Coconut Field before waiting for the crab to spawn
+	if Field.Find(State.Root.Position) ~= COCONUT_FIELD then
+		if not Movement.GummyLeave() then
+			retry_at = os.clock() + FAIL_RETRY
+			return false
+		end
+
+		const target_pos = assert(State.FieldPosition) + Vector3.new(0, 0, -10)
+		Pathfind(target_pos, COCONUT_FIELD)
+		if Context.Cancelled then
+			return false
+		end
+
+		if Field.Find(State.Root.Position) ~= COCONUT_FIELD then
+			State.Humanoid:MoveTo(target_pos)
+			const walk_end = os.clock() + 4
+			while
+				Field.Find(State.Root.Position) ~= COCONUT_FIELD
+				and not Context.Cancelled
+				and os.clock() < walk_end
+			do
+				RunService.Heartbeat:Wait()
+			end
+		end
+	end
+
+	if Context.Cancelled then
+		return false
+	end
+
+	const wait_end = os.clock() + 6
 	while not Items.CocoCrab and not Context.Cancelled and os.clock() < wait_end do
 		RunService.Heartbeat:Wait()
 	end
 
 	const crab = Items.CocoCrab
 	if not crab then
-		retry_at = os.clock() + RETRY_COOLDOWN
+		retry_at = os.clock() + FAIL_RETRY
 		return true
 	end
 
@@ -68,7 +101,7 @@ Manager.Add("crab", function(context)
 		return false
 	end
 
-	retry_at = os.clock() + RETRY_COOLDOWN
+	retry_at = os.clock() + KILL_COOLDOWN
 	return true
 end)
 
