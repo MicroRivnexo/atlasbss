@@ -25,8 +25,17 @@ export type Events = {
 	PlanterModelCollect: (actor_id: number) -> (),
 	WindShrineTrigger: () -> (),
 	BadgeEvent: (action: "Collect", badge_name: string) -> (),
+	StickerStackActivate: (target: unknown) -> (),
+	StickerDiscard: (sticker: unknown) -> (),
 
 	-- RemoteFunctions
 	WindShrineDonation: (item: string, amount: number) -> (),
 	ItemPackageEvent: (action: string, data: EquipData) -> boolean,
+	ConstructHiveCellFromEgg: (
+		col: number,
+		row: number,
+		egg_type: string,
+		amount: number,
+		allow_gifted: boolean
+	) -> (number?, boolean?, unknown, unknown, unknown),
 }

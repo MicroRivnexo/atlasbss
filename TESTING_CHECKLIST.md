@@ -61,9 +61,16 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] `amulet_ant` / `amulet_ant_old` (зависит от реализации `src/features/amulets.luau`)
 - [ ] `gummy_beacon` + `gummy_beacon_fields_bl` (автофарм буст-поля после активации)
 
-## Этап 4 — Крупные системы *(в плане)*
-- [ ] `rbc` (`rbc_*`, `amulet_cog*`)
-- [ ] `quest_feed_bees`, `quest_treats`, `stacker_stickers`, `discard_stickers`
+## Этап 4 — Крупные системы
+### Реализовано (`stickers.luau`, `29.stickers.luau`, `31.quest_feed.luau`, `32.rbc.luau`)
+- [ ] `stacker` + `stacker_stickers` + `stacker_tickets`: активация Sticker Stacker раз в 60 сек при `Bees >= 15` и отсутствии бафа (защита `Star Sign` и `Cub Skin`; fallback на 25 тикетов).
+- [ ] `stacker_discard` + `discard_stickers`: удаление выбранных стикеров раз в 120 сек (защита `Star Sign` и `Cub Skin`; автоотключение при пустом списке).
+- [ ] `quest_feed_bees`: выполнение приоритетных квестов `Feed` на минимальной по bond пчеле в своём улье (`ConstructHiveCellFromEgg`), разрешены только безопасные корма (`Treat`, `Strawberry`, `Blueberry`, `SunflowerSeed`, `Pineapple`, `Bitterberry`, `MoonCharm`).
+- [ ] `rbc` (`32.rbc.luau`): базовое подключение к `EnabledTasks.rbc` (слушатели `RoboBearRoundStart`/`RoboBearRoundEnd`), переход на `rbc_best_blue_field` / `StateConfig.field`, надевание маски при `rbc_mask` и фарм активного раунда.
+
+### Осталось в Этапе 4
+- [ ] Полный автомат RBC: автостарт раундов, покупка пассов, выбор квестов/апгрейдов/пчёл, рероллы, `amulet_cog*`, выбор красного/белого поля и инструментов.
+- [ ] `quest_treats` (автопокупка тритов за мёд) и `quest_rj_bee_bl` / `quest_bear_priority`.
 
 ## Этап 5 — Вебхуки и настройки UI *(в плане)*
 - [ ] `webhook_*`
