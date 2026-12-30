@@ -57591,6 +57591,10 @@ local function remove_ramp()
 	end
 end
 
+local function active(): boolean
+	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
+end
+
 local function has_glider(): boolean
 	return Remotes.Cache().EquippedParachute == "Glider"
 end
@@ -57694,10 +57698,6 @@ if target and target:IsA"ObjectValue"then
 	end
 
 return nil
-end
-
-local function active(): boolean
-	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
 end
 
 local function walk_to(pos: Vector3, timeout: number): boolean
