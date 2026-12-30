@@ -15,10 +15,85 @@ const Materials = require("@s/features/materials").Run
 const Farm = require("@s/tasks").Farm
 
 const COCONUT_FIELD = "Coconut Field"
+const LOOT_RADIUS = 75
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 
 local retry_at = 0
+
+const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	if not collectibles then
+		return nil
+	end
+
+	const now = os.clock()
+	const root_pos = State.Root.Position
+	local best: BasePart?
+	local best_dist = math.huge
+
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
+			continue
+		end
+
+		const skip_until = skip[item]
+		if skip_until and now < skip_until then
+			continue
+		end
+
+		const cdx = item.Position.X - center.X
+		const cdz = item.Position.Z - center.Z
+		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
+			continue
+		end
+
+		const dx = item.Position.X - root_pos.X
+		const dz = item.Position.Z - root_pos.Z
+		const dist_sq = dx * dx + dz * dz
+		if dist_sq < best_dist then
+			best = item
+			best_dist = dist_sq
+		end
+	end
+
+	return best
+end
+
+const function collect_loot(center: Vector3)
+	const console = assert(State.Console)
+	console.Status(true, "Collecting Coconut Crab loot")
+
+	const start = os.clock()
+	local last_loot = start
+	const skip: { [Instance]: number } = {}
+
+	while StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 15 do
+		const token = find_nearest_loot(center, skip)
+		if token then
+			last_loot = os.clock()
+			const root_pos = State.Root.Position
+			const dx = token.Position.X - root_pos.X
+			const dz = token.Position.Z - root_pos.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+
+			if dist <= 4 then
+				skip[token] = os.clock() + 1.5
+			else
+				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+			end
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+			if os.clock() - last_loot > 2.0 then
+				break
+			end
+		end
+
+		RunService.PreRender:Wait()
+	end
+
+	State.Humanoid:Move(Vector3.zero, false)
+end
 
 Manager.Add("crab", function(context)
 	if not StateConfig.autofarm or not StateConfig.crab then
@@ -39,7 +114,6 @@ Manager.Add("crab", function(context)
 	console.Status(nil, "Killing Coconut Crab")
 	Field.Set(COCONUT_FIELD, true)
 
-	-- Actually pathfind onto Coconut Field before waiting for the crab to spawn
 	if Field.Find(State.Root.Position) ~= COCONUT_FIELD then
 		if not Movement.GummyLeave() then
 			retry_at = os.clock() + FAIL_RETRY
@@ -48,7 +122,7 @@ Manager.Add("crab", function(context)
 
 		const target_pos = assert(State.FieldPosition) + Vector3.new(0, 0, -10)
 		Pathfind(target_pos, COCONUT_FIELD)
-		if Context.Cancelled then
+		if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 			return false
 		end
 
@@ -57,6 +131,8 @@ Manager.Add("crab", function(context)
 			const walk_end = os.clock() + 4
 			while
 				Field.Find(State.Root.Position) ~= COCONUT_FIELD
+				and StateConfig.autofarm
+				and StateConfig.crab
 				and not Context.Cancelled
 				and os.clock() < walk_end
 			do
@@ -65,26 +141,32 @@ Manager.Add("crab", function(context)
 		end
 	end
 
-	if Context.Cancelled then
+	if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
 	end
 
 	const wait_end = os.clock() + 6
-	while not Items.CocoCrab and not Context.Cancelled and os.clock() < wait_end do
+	while not Items.CocoCrab and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and os.clock() < wait_end do
 		RunService.Heartbeat:Wait()
 	end
 
 	const crab = Items.CocoCrab
 	if not crab then
-		retry_at = os.clock() + FAIL_RETRY
+		if StateConfig.autofarm and StateConfig.crab then
+			console.Log("Coconut Crab did not spawn (retrying in 30s)")
+			retry_at = os.clock() + FAIL_RETRY
+		end
 		return true
 	end
 
+	console.Status(true, "Coconut Crab engaged — dodging")
+
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
+	const field_center = State.FieldPosition or State.Root.Position
 	Manager.EnabledTasks.avoidcrab = true
 
-	while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		if stingers or starsaw or StateConfig.crab_oil then
 			Materials(context, {
 				Skip = true,
@@ -98,8 +180,12 @@ Manager.Add("crab", function(context)
 	end
 
 	Manager.EnabledTasks.avoidcrab = nil
-	if Context.Cancelled then
+	if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
+	end
+
+	if State.Humanoid.Health > 0 and not crab.Parent then
+		collect_loot(field_center)
 	end
 
 	retry_at = os.clock() + KILL_COOLDOWN

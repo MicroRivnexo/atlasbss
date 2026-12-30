@@ -5,6 +5,7 @@ const AvoidContext = require("@s/tasks/farm/avoid/settings")
 
 local last_coconut_count = 0
 local z_sweep_counter = 0
+local z_sweep_until = 0
 
 Manager.Add("avoidcrab", function(context)
 	if State.FieldName ~= "Coconut Field" then
@@ -14,6 +15,9 @@ Manager.Add("avoidcrab", function(context)
 	const crab = Items.CocoCrab
 	if not crab or not crab.Parent then
 		Manager.EnabledTasks.avoidcrab = nil
+		last_coconut_count = 0
+		z_sweep_counter = 0
+		z_sweep_until = 0
 		return true
 	end
 
@@ -24,36 +28,38 @@ Manager.Add("avoidcrab", function(context)
 
 	const avoid = AvoidContext(context)
 	const crab_pos = body.Position
+	const now = os.clock()
 
-	-- Avoid crab body (radius 50)
-	avoid[crab_pos] = 50
+	-- Avoid crab body without blocking the entire Coconut Field
+	avoid[crab_pos] = 32
 
-	-- Track falling coconuts and avoid each one
+	-- Track falling coconuts and avoid each one (radius 22 for safety margin)
 	local coconut_count = 0
 	for pos in Items.CrabCoconut do
-		avoid[pos] = 20
+		avoid[pos] = 22
 		coconut_count += 1
 	end
 
 	if coconut_count > last_coconut_count then
 		z_sweep_counter += coconut_count - last_coconut_count
+		if z_sweep_counter >= 8 then
+			z_sweep_counter = 0
+			z_sweep_until = now + 2.5
+		end
 	end
 	last_coconut_count = coconut_count
 
-	-- Avoid horizontal claw strike zones along X (matching v1.lua:57987)
-	for i = 1, 5 do
-		avoid[crab_pos + Vector3.new(30 * i, 0, 0)] = 30
-		avoid[crab_pos + Vector3.new(-30 * i, 0, 0)] = 30
+	-- Avoid horizontal claw strike band along X
+	for i = 1, 4 do
+		avoid[crab_pos + Vector3.new(28 * i, 0, 0)] = 20
+		avoid[crab_pos + Vector3.new(-28 * i, 0, 0)] = 20
 	end
 
-	-- Periodically avoid vertical claw sweep zones along Z (matching v1.lua:57992)
-	if z_sweep_counter == 0 or z_sweep_counter >= 8 then
-		if z_sweep_counter >= 8 then
-			z_sweep_counter = 0
-		end
-		for i = 1, 4 do
-			avoid[crab_pos + Vector3.new(0, 0, 40 * i)] = 40
-			avoid[crab_pos + Vector3.new(0, 0, -40 * i)] = 40
+	-- Temporarily avoid vertical claw sweep band along Z after every 8th coconut
+	if now < z_sweep_until then
+		for i = 1, 3 do
+			avoid[crab_pos + Vector3.new(0, 0, 34 * i)] = 26
+			avoid[crab_pos + Vector3.new(0, 0, -34 * i)] = 26
 		end
 	end
 
