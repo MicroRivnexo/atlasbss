@@ -55421,7 +55421,6 @@ local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 local Materials = __DARKLUA_BUNDLE_MODULES.a3()
 .Run
-local Farm = __DARKLUA_BUNDLE_MODULES.b7().Farm
 
 local COCONUT_FIELD = "Coconut Field"
 local LOOT_RADIUS = 75
@@ -55501,6 +55500,168 @@ RunService.PreRender:Wait()
 	end
 
 State.Humanoid:Move(Vector3.zero, false)
+end
+
+local function dist_to_segment_sq(p: Vector3, a: Vector3, b: Vector3): number
+	local abx = b.X - a.X
+	local abz = b.Z - a.Z
+	local apx = p.X - a.X
+	local apz = p.Z - a.Z
+	local ab_len_sq = abx * abx + abz * abz
+	if ab_len_sq <= 1e-4 then
+		return apx * apx + apz * apz
+	end
+	local t = math.clamp((apx * abx + apz * abz) / ab_len_sq, 0, 1)
+	local cx = a.X + abx * t - p.X
+	local cz = a.Z + abz * t - p.Z
+	return cx * cx + cz * cz
+end
+
+local function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vector3, IsCorner: boolean } }
+	local half_x = math.max(size.X * 0.5 - 4, 10)
+	local half_z = math.max(size.Z * 0.5 - 4, 10)
+	local min_x = center.X - half_x
+	local max_x = center.X + half_x
+	local min_z = center.Z - half_z
+	local max_z = center.Z + half_z
+	local y = center.Y
+
+local points: { { Pos: Vector3, IsCorner: boolean } } = {}
+
+table.insert(points, { Pos = Vector3.new(min_x, y, min_z), IsCorner = true })
+	table.insert(points, { Pos = Vector3.new(max_x, y, min_z), IsCorner = true })
+	table.insert(points, { Pos = Vector3.new(min_x, y, max_z), IsCorner = true })
+	table.insert(points, { Pos = Vector3.new(max_x, y, max_z), IsCorner = true })
+
+local step = 10
+	local x = min_x + step
+	while x < max_x - 2 do
+		table.insert(points, { Pos = Vector3.new(x, y, min_z), IsCorner = false })
+		table.insert(points, { Pos = Vector3.new(x, y, max_z), IsCorner = false })
+		x += step
+	end
+
+local z = min_z + step
+	while z < max_z - 2 do
+		table.insert(points, { Pos = Vector3.new(min_x, y, z), IsCorner = false })
+		table.insert(points, { Pos = Vector3.new(max_x, y, z), IsCorner = false })
+		z += step
+	end
+
+return points
+end
+
+local function get_crab_body(crab: Model): Vector3?
+	local body = crab:FindFirstChild"HumanoidRootPart"
+if body and body:IsA"BasePart"then
+		return body.Position
+	end
+	if crab.PrimaryPart then
+		return crab.PrimaryPart.Position
+	end
+	return nil
+end
+
+local function is_point_safe(
+	p: Vector3,
+	crab_pos: Vector3?,
+	claw_parts: { BasePart },
+	coconuts: { Vector3 }
+): (boolean, number, number)
+	local min_coco_sq = math.huge
+	for _, cpos in coconuts do
+		local dx = p.X - cpos.X
+		local dz = p.Z - cpos.Z
+		local dsq = dx * dx + dz * dz
+		if dsq < min_coco_sq then
+			min_coco_sq = dsq
+		end
+	end
+
+local min_claw_sq = math.huge
+	for _, claw in claw_parts do
+		if claw.Parent then
+			local cp = claw.Position
+			local dx = p.X - cp.X
+			local dz = p.Z - cp.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < min_claw_sq then
+				min_claw_sq = dsq
+			end
+		end
+	end
+
+local crab_dist = math.huge
+	if crab_pos then
+		local dx = p.X - crab_pos.X
+		local dz = p.Z - crab_pos.Z
+		crab_dist = math.sqrt(dx * dx + dz * dz)
+	end
+
+local safe_coco = min_coco_sq >= 576
+local safe_claw = min_claw_sq >= 576
+local safe_crab = crab_dist >= 44
+	local safe_xband = not crab_pos or math.abs(p.Z - crab_pos.Z) >= 24
+
+return (safe_coco and safe_claw and safe_crab and safe_xband), crab_dist, math.sqrt(min_claw_sq)
+end
+
+local function pick_safe_spot(
+	rp: Vector3,
+	points: { { Pos: Vector3, IsCorner: boolean } },
+	crab_pos: Vector3?,
+	claw_parts: { BasePart },
+	coconuts: { Vector3 }
+): Vector3
+	local best_pos = points[1].Pos
+	local best_score = -math.huge
+
+for _, entry in points do
+		local p = entry.Pos
+		local safe, crab_dist, claw_dist = is_point_safe(p, crab_pos, claw_parts, coconuts)
+
+local min_coco_dist = 999
+		for _, cpos in coconuts do
+			local dx = p.X - cpos.X
+			local dz = p.Z - cpos.Z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d < min_coco_dist then
+				min_coco_dist = d
+			end
+		end
+
+local move_dist = math.sqrt((p.X - rp.X) * (p.X - rp.X) + (p.Z - rp.Z) * (p.Z - rp.Z))
+
+local score = (if safe then 1000 else 0)
+			+ math.min(crab_dist, 90) * 1.6
+			+ math.min(claw_dist, 90) * 1.2
+			+ math.min(min_coco_dist, 40) * 2.5
+			- move_dist * 0.45
+			+ (if entry.IsCorner then 14 else 0)
+
+if crab_pos and dist_to_segment_sq(crab_pos, rp, p) < 16E2 then
+			score -= 350
+		end
+		for _, claw in claw_parts do
+			if claw.Parent and dist_to_segment_sq(claw.Position, rp, p) < 484 then
+				score -= 220
+				break
+			end
+		end
+		for _, cpos in coconuts do
+			if dist_to_segment_sq(cpos, rp, p) < 400 then
+				score -= 200
+				break
+			end
+		end
+
+if score > best_score then
+			best_score = score
+			best_pos = p
+		end
+	end
+
+return best_pos
 end
 
 local function find_crab(): Model?
@@ -55600,7 +55761,7 @@ if not crab then
 		return true
 	end
 
-console.Status(true, "Coconut Crab engaged — dodging")
+console.Status(true, "Coconut Crab engaged — corner dodge")
 
 if crab and crab.Parent then
 		Items.CocoCrab = crab
@@ -55608,7 +55769,12 @@ if crab and crab.Parent then
 	local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	local field_center = State.FieldPosition or State.Root.Position
-	local claw_parts: { BasePart } = {}
+	local field_size = State.FieldSize or Vector3.new(108, 4, 76)
+	local edge_points = build_edge_points(field_center, field_size)
+	local half_x = math.max(field_size.X * 0.5 - 4, 10)
+	local half_z = math.max(field_size.Z * 0.5 - 4, 10)
+
+local claw_parts: { BasePart } = {}
 	for _, desc in crab:GetDescendants() do
 		if desc:IsA"BasePart"then
 			local name = string.lower(desc.Name)
@@ -55618,35 +55784,14 @@ if crab and crab.Parent then
 		end
 	end
 
-local last_cancel = 0
-	local claw_watch = RunService.Heartbeat:Connect(function()
-		if not Manager.EnabledTasks.avoidcrab or not crab.Parent or not StateConfig.autofarm or not StateConfig.crab then
-			return
-		end
+local anchor_target: Vector3?
+local last_mat_check = 0
+	local coconuts: { Vector3 } = {}
+
+while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled do
 		local now = os.clock()
-		if now - last_cancel < 0.25 then
-			return
-		end
-
-local rp = State.Root.Position
-		for _, claw in claw_parts do
-			if claw.Parent then
-				local cp = claw.Position
-				local dx = cp.X - rp.X
-				local dz = cp.Z - rp.Z
-				if dx * dx + dz * dz < 484 then
-					last_cancel = now
-					Context.Cancelled2 = true
-					return
-				end
-			end
-		end
-	end)
-
-Manager.EnabledTasks.avoidcrab = true
-
-while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and RunService.Heartbeat:Wait() do
-		if stingers or starsaw or StateConfig.crab_oil then
+		if (stingers or starsaw or StateConfig.crab_oil) and now - last_mat_check >= 0.4 then
+			last_mat_check = now
 			Materials(context, {
 				Skip = true,
 				Stingers = stingers,
@@ -55655,10 +55800,46 @@ while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and Sta
 			})
 		end
 
-Farm()
+table.clear(coconuts)
+		for pos in Items.CrabCoconut do
+			table.insert(coconuts, pos)
+		end
+
+local rp = State.Root.Position
+		local crab_pos = get_crab_body(crab)
+		local on_edge = math.abs(rp.X - field_center.X) >= half_x - 8 or math.abs(rp.Z - field_center.Z) >= half_z - 8
+		local safe_here = on_edge and is_point_safe(rp, crab_pos, claw_parts, coconuts)
+
+if safe_here then
+
+anchor_target = nil
+			State.Humanoid:Move(Vector3.zero, false)
+		else
+			local target_invalid = if anchor_target
+				then not is_point_safe(anchor_target, crab_pos, claw_parts, coconuts)
+				else true
+
+if target_invalid then
+				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, claw_parts, coconuts)
+			end
+
+local target = anchor_target
+			if target then
+				local dx = target.X - rp.X
+				local dz = target.Z - rp.Z
+				local dist = math.sqrt(dx * dx + dz * dz)
+				if dist <= 3.5 then
+					State.Humanoid:Move(Vector3.zero, false)
+				else
+					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				end
+			end
+		end
+
+RunService.PreRender:Wait()
 	end
 
-claw_watch:Disconnect()
+State.Humanoid:Move(Vector3.zero, false)
 	Manager.EnabledTasks.avoidcrab = nil
 	if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
