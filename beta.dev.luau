@@ -55614,51 +55614,30 @@ if not crab then
 		return true
 	end
 
-console.Status(true, "Coconut Crab engaged — perimeter orbit")
+console.Status(true, "Coconut Crab engaged — safe X-lane")
 
 if crab and crab.Parent then
 		Items.CocoCrab = crab
 	end
 	local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
-	local field_center = State.FieldPosition or State.Root.Position
+	local field_center = State.FieldPosition or Vector3.new(-254.48, 68.97, 469.46)
 
-local raw_size = if State.Field then State.Field.Size else Vector3.new(118, 4, 86)
-	local half_x = math.max(raw_size.X * 0.5 - 3.5, 10)
-	local half_z = math.max(raw_size.Z * 0.5 - 3.5, 10)
-
-local corners = {
-		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z - half_z),
-		Vector3.new(field_center.X + half_x, field_center.Y, field_center.Z - half_z),
-		Vector3.new(field_center.X + half_x, field_center.Y, field_center.Z + half_z),
-		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z + half_z),
-	}
-
-local function step_corner(idx: number, dir: number): number
-		return ((idx - 1 + dir) % 4) + 1
-	end
+local raw_size = if State.Field then State.Field.Size else Vector3.new(120.31, 1, 84.33)
+	local half_x = math.max(raw_size.X * 0.5 - 4, 10)
+	local half_z = math.max(raw_size.Z * 0.5 - 4, 10)
+	local min_x = field_center.X - half_x
+	local max_x = field_center.X + half_x
+	local min_z = field_center.Z - half_z
+	local max_z = field_center.Z + half_z
 
 local init_crab = get_crab_body(crab) or field_center
-	local corner_idx = 1
-	local best_cd = -1
-for i, c in corners do
-		local dx = c.X - init_crab.X
-		local dz = c.Z - init_crab.Z
-		local d = dx * dx + dz * dz
-		if d > best_cd then
-			best_cd = d
-			corner_idx = i
-		end
-	end
-	local cw_c = corners[step_corner(corner_idx, 1)]
-	local ccw_c = corners[step_corner(corner_idx, -1)]
-	local cw_d = (cw_c.X - init_crab.X) * (cw_c.X - init_crab.X) + (cw_c.Z - init_crab.Z) * (cw_c.Z - init_crab.Z)
-	local ccw_d = (ccw_c.X - init_crab.X) * (ccw_c.X - init_crab.X) + (ccw_c.Z - init_crab.Z) * (ccw_c.Z - init_crab.Z)
-	local lap_dir = if cw_d >= ccw_d then 1 else -1
-local flip_lock = os.clock() + 1.2
+	local lane_z = if init_crab.Z >= field_center.Z then min_z else max_z
+	local direction = if init_crab.X >= State.Root.Position.X then -1 else 1
+	local flip_lock = os.clock() + 1.5
+	local lane_lock = os.clock() + 3.0
 	local last_hit_flip = -99
-local unstuck_until = 0
-	local last_mat_check = 0
+local last_mat_check = 0
 	local last_hp = State.Humanoid.Health
 	local last_pos = State.Root.Position
 	local stuck_time = 0
@@ -55683,48 +55662,45 @@ table.clear(coconuts)
 
 local rp = State.Root.Position
 		local hp = State.Humanoid.Health
-
-local goal = corners[corner_idx]
-		local to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		if to_goal.Magnitude <= 6 then
-			corner_idx = step_corner(corner_idx, lap_dir)
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		end
-
-local fwd = if to_goal.Magnitude > 0.1 then to_goal.Unit else Vector3.new(1, 0, 0)
 		local crab_pos = get_crab_body(crab)
-		local crab_dist = math.huge
-		local crab_dot = -1
-if crab_pos then
-			local to_crab = Vector3.new(crab_pos.X - rp.X, 0, crab_pos.Z - rp.Z)
-			crab_dist = to_crab.Magnitude
-			if crab_dist > 0.1 then
-				crab_dot = (to_crab.X * fwd.X + to_crab.Z * fwd.Z) / crab_dist
+
+local crab_dist = math.huge
+		local crab_dx = 0
+		if crab_pos then
+			crab_dx = crab_pos.X - rp.X
+			local dz = crab_pos.Z - rp.Z
+			crab_dist = math.sqrt(crab_dx * crab_dx + dz * dz)
+
+if math.abs(crab_pos.Z - lane_z) < 28 and crab_dist < 44 and now >= lane_lock then
+				lane_z = if lane_z == min_z then max_z else min_z
+				direction = if crab_pos.X >= rp.X then -1 else 1
+				lane_lock = now + 3.5
+				flip_lock = now + 1.5
+			elseif crab_dist < 44 and (crab_dx * direction) > 6 and now >= flip_lock then
+
+direction = -direction
+				flip_lock = now + 1.6
 			end
 		end
 
-local emergency_block = crab_dist < 28 and crab_dot > 0.2
-		if (emergency_block or (crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock)) then
-			lap_dir = -lap_dir
-			corner_idx = step_corner(corner_idx, lap_dir)
-			flip_lock = now + 2.0
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
-		elseif hp < last_hp and now - last_hit_flip >= 1.5 and crab_dot > 0.15 then
+if hp < last_hp and now - last_hit_flip >= 1.5 then
 			last_hit_flip = now
-			lap_dir = -lap_dir
-			corner_idx = step_corner(corner_idx, lap_dir)
-			flip_lock = now + 2.0
-			goal = corners[corner_idx]
-			to_goal = Vector3.new(goal.X - rp.X, 0, goal.Z - rp.Z)
+			if crab_pos and math.abs(crab_pos.Z - lane_z) < 32 and now >= lane_lock then
+				lane_z = if lane_z == min_z then max_z else min_z
+				direction = if crab_pos.X >= rp.X then -1 else 1
+				lane_lock = now + 3.5
+				flip_lock = now + 1.5
+			elseif crab_pos and (crab_dx * direction) > 0 then
+				direction = -direction
+				flip_lock = now + 1.6
+			end
 		end
 		last_hp = hp
 
-local move_fwd = if to_goal.Magnitude > 0.1 then to_goal.Unit else fwd
-		local inside_coco: Vector3?
+local inside_coco: Vector3?
 local inside_dsq = math.huge
-		local coco_ahead = false
+		local blocked_ahead = false
+		local blocked_behind = false
 
 for _, cpos in coconuts do
 			local dx = cpos.X - rp.X
@@ -55735,14 +55711,17 @@ for _, cpos in coconuts do
 				inside_coco = cpos
 			end
 
-local proj = dx * move_fwd.X + dz * move_fwd.Z
-			local perp = math.abs(-dx * move_fwd.Z + dz * move_fwd.X)
-			if proj > 0 and proj <= COCO_LOOKAHEAD and perp < COCO_SAFE_RADIUS then
-				coco_ahead = true
+if math.abs(cpos.Z - lane_z) < COCO_SAFE_RADIUS then
+				local ahead = (cpos.X - rp.X) * direction
+				if ahead > 0 and ahead <= COCO_LOOKAHEAD then
+					blocked_ahead = true
+				elseif ahead < 0 and -ahead <= COCO_LOOKAHEAD then
+					blocked_behind = true
+				end
 			end
 		end
 
-local move_vec = move_fwd
+local move_vec = Vector3.zero
 		local should_move = true
 
 if inside_coco then
@@ -55753,27 +55732,30 @@ local ex = rp.X - inside_coco.X
 			if ed > 0.1 then
 				move_vec = Vector3.new(ex / ed, 0, ez / ed)
 			end
-		elseif coco_ahead then
-			if now >= flip_lock and crab_dot > -0.25 then
-
-lap_dir = -lap_dir
-				corner_idx = step_corner(corner_idx, lap_dir)
-				flip_lock = now + 1.8
-				local ng = corners[corner_idx]
-				local nv = Vector3.new(ng.X - rp.X, 0, ng.Z - rp.Z)
-				if nv.Magnitude > 0.1 then
-					move_vec = nv.Unit
-				end
-			else
+		else
+			local target_x = if direction == 1 then max_x else min_x
+			if (target_x - rp.X) * direction <= 5 then
+				direction = -direction
+				flip_lock = now + 1.6
+			elseif blocked_ahead then
+				local crab_behind = crab_pos ~= nil and crab_dist < 46 and (crab_dx * -direction) > 0
+				if now >= flip_lock and not blocked_behind and not crab_behind then
+					direction = -direction
+					flip_lock = now + 1.6
+				else
 
 should_move = false
-				move_vec = Vector3.zero
+				end
 			end
-		elseif now < unstuck_until then
 
-local to_c = Vector3.new(field_center.X - rp.X, 0, field_center.Z - rp.Z)
-			if to_c.Magnitude > 0.1 then
-				move_vec = (move_fwd + to_c.Unit * 0.45).Unit
+if should_move then
+				local tx = if direction == 1 then max_x else min_x
+				local dx = tx - rp.X
+				local dz = lane_z - rp.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d > 0.2 then
+					move_vec = Vector3.new(dx / d, 0, dz / d)
+				end
 			end
 		end
 
@@ -55787,7 +55769,11 @@ local dt = RunService.PreRender:Wait()
 				stuck_time += dt
 				if stuck_time >= 0.35 then
 					Walk.Jump()
-					unstuck_until = os.clock() + 0.55
+					local end_x = if direction == 1 then max_x else min_x
+					if math.abs(end_x - new_pos.X) <= 18 then
+						direction = -direction
+						flip_lock = os.clock() + 1.6
+					end
 					stuck_time = 0
 				end
 			else
