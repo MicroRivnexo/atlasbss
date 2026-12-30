@@ -55412,11 +55412,13 @@ local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 
-local RunService = __DARKLUA_BUNDLE_MODULES.a()
-.RunService
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local RunService = Services.RunService
+local Player = Services.LocalPlayer
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
-local Movement = __DARKLUA_BUNDLE_MODULES.aI()local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
+local Movement = __DARKLUA_BUNDLE_MODULES.aI()
+local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 local Materials = __DARKLUA_BUNDLE_MODULES.a3()
 .Run
 local Farm = __DARKLUA_BUNDLE_MODULES.b7().Farm
@@ -55501,6 +55503,36 @@ RunService.PreRender:Wait()
 State.Humanoid:Move(Vector3.zero, false)
 end
 
+local function find_crab(): Model?
+	if Items.CocoCrab and Items.CocoCrab.Parent then
+		return Items.CocoCrab
+	end
+
+local monsters = workspace:FindFirstChild"Monsters"
+if not monsters then
+		return nil
+	end
+
+local fallback: Model?
+	for _, child in monsters:GetChildren() do
+		if child:IsA"Model"and string.find(child.Name, "Coconut Crab", 1, true) then
+			local target = child:FindFirstChild"Target"
+if target and target:IsA"ObjectValue"then
+				local val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				elseif val == nil and not fallback then
+					fallback = child
+				end
+			elseif not fallback then
+				fallback = child
+			end
+		end
+	end
+
+return fallback
+end
+
 Manager.Add("crab", function(context)
 	if not StateConfig.autofarm or not StateConfig.crab then
 		Manager.EnabledTasks.crab = nil
@@ -55508,7 +55540,7 @@ Manager.Add("crab", function(context)
 		return true
 	end
 
-if not Items.CocoCrab and (os.clock() < retry_at or not Remotes.IsMobReady"CoconutCrab") then
+if not find_crab() and (os.clock() < retry_at or not Remotes.IsMobReady"CoconutCrab") then
 		return true
 	end
 
@@ -55551,23 +55583,29 @@ if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
 	end
 
-local wait_end = os.clock() + 6
-	while not Items.CocoCrab and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and os.clock() < wait_end do
-		RunService.Heartbeat:Wait()
+local crab = find_crab()
+	local wait_end = os.clock() + 6
+	while not crab and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and os.clock() < wait_end do
+		crab = find_crab()
+		if not crab then
+			RunService.Heartbeat:Wait()
+		end
 	end
 
-local crab = Items.CocoCrab
-	if not crab then
+if not crab then
 		if StateConfig.autofarm and StateConfig.crab then
-			console.Log"Coconut Crab did not spawn (retrying in 30s)"
-retry_at = os.clock() + FAIL_RETRY
+			console.Status(true, "Coconut Crab did not spawn (retrying in 30s)")
+			retry_at = os.clock() + FAIL_RETRY
 		end
 		return true
 	end
 
 console.Status(true, "Coconut Crab engaged — dodging")
 
-local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
+if crab and crab.Parent then
+		Items.CocoCrab = crab
+	end
+	local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	local field_center = State.FieldPosition or State.Root.Position
 	Manager.EnabledTasks.avoidcrab = true
@@ -60934,6 +60972,8 @@ return nil
 end __DARKLUA_BUNDLE_MODULES.c3=function()local v=__DARKLUA_BUNDLE_MODULES.cache.c3 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.c3=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local Player = __DARKLUA_BUNDLE_MODULES.a()
+.LocalPlayer
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local AvoidContext = __DARKLUA_BUNDLE_MODULES.cW()
 
@@ -60941,12 +60981,41 @@ local last_coconut_count = 0
 local z_sweep_counter = 0
 local z_sweep_until = 0
 
+local function find_crab(): Model?
+	if Items.CocoCrab and Items.CocoCrab.Parent then
+		return Items.CocoCrab
+	end
+
+local monsters = workspace:FindFirstChild"Monsters"	if not monsters then
+		return nil
+	end
+
+local fallback: Model?
+	for _, child in monsters:GetChildren() do
+		if child:IsA"Model"and string.find(child.Name, "Coconut Crab", 1, true) then
+			local target = child:FindFirstChild"Target"
+if target and target:IsA"ObjectValue"then
+				local val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				elseif val == nil and not fallback then
+					fallback = child
+				end
+			elseif not fallback then
+				fallback = child
+			end
+		end
+	end
+
+return fallback
+end
+
 Manager.Add("avoidcrab", function(context)
 	if State.FieldName ~= "Coconut Field" then
 		return true
 	end
 
-local crab = Items.CocoCrab
+local crab = find_crab()
 	if not crab or not crab.Parent then
 		Manager.EnabledTasks.avoidcrab = nil
 		last_coconut_count = 0

@@ -50669,136 +50669,168 @@ local af = ae.State
 local ag = a.x().Items
 
 local ah = a.a()
-.RunService
-local ai = a.d()
-local aj = a.j()
-local ak = a.bP()local b = a.bO().Pathfind
-local c = a.aG()
+local ai = ah.RunService
+local aj = ah.LocalPlayer
+local ak = a.d()
+local b = a.j()
+local c = a.bP()
+local d = a.bO().Pathfind
+local e = a.aG()
 .Run
-local d = a.b4().Farm
+local f = a.b4().Farm
 
-local e = "Coconut Field"
-local f = 75
-local g = 30
-local h = 60
+local g = "Coconut Field"
+local h = 75
+local i = 30
+local j = 60
 
-local i = 0
+local k = 0
 
-local function j(k, l)	local m = workspace:FindFirstChild"Collectibles"
-if not m then
+local function l(m, n)	local o = workspace:FindFirstChild"Collectibles"
+if not o then
 		return nil
 	end
 
-local n = os.clock()
-	local o = ac.Root.Position
-	local p
-local q = math.huge
+local p = os.clock()
+	local q = ac.Root.Position
+	local r
+local s = math.huge
 
-for r, s in m:GetChildren() do
-		if not s:IsA"BasePart"or s.Transparency >= 0.7 then
+for t, u in o:GetChildren() do
+		if not u:IsA"BasePart"or u.Transparency >= 0.7 then
 			continue
 		end
 
-local t = l[s]
-		if t and n < t then
+local v = n[u]
+		if v and p < v then
 			continue
 		end
 
-local u = s.Position.X - k.X
-		local v = s.Position.Z - k.Z
-		if u * u + v * v > f * f then
+local w = u.Position.X - m.X
+		local x = u.Position.Z - m.Z
+		if w * w + x * x > h * h then
 			continue
 		end
 
-local w = s.Position.X - o.X
-		local x = s.Position.Z - o.Z
-		local y = w * w + x * x
-		if y < q then
-			p = s
-			q = y
+local y = u.Position.X - q.X
+		local z = u.Position.Z - q.Z
+		local A = y * y + z * z
+		if A < s then
+			r = u
+			s = A
+		end
+	end
+
+return r
+end
+
+local function m(n)
+	local o = ac.Console
+o.Status(true, "Collecting Coconut Crab loot")
+
+local p = os.clock()
+	local q = p
+	local r= {}
+
+while af.autofarm and af.crab and not ad.Cancelled and ac.Humanoid.Health > 0 and os.clock() - p < 15 do
+		local s = l(n, r)
+		if s then
+			q = os.clock()
+			local t = ac.Root.Position
+			local u = s.Position.X - t.X
+			local v = s.Position.Z - t.Z
+			local w = math.sqrt(u * u + v * v)
+
+if w <= 4 then
+				r[s] = os.clock() + 1.5
+			else
+				ac.Humanoid:Move(Vector3.new(u / w, 0, v / w), false)
+			end
+		else
+			ac.Humanoid:Move(Vector3.zero, false)
+			if os.clock() - q > 2.0 then
+				break
+			end
+		end
+
+ai.PreRender:Wait()
+	end
+
+ac.Humanoid:Move(Vector3.zero, false)
+end
+
+local function n()
+if ag.CocoCrab and ag.CocoCrab.Parent then
+		return ag.CocoCrab
+	end
+
+local o = workspace:FindFirstChild"Monsters"
+if not o then
+		return nil
+	end
+
+local p
+for q, r in o:GetChildren() do
+		if r:IsA"Model"and string.find(r.Name, "Coconut Crab", 1, true) then
+			local s = r:FindFirstChild"Target"
+if s and s:IsA"ObjectValue"then
+				local t = s.Value
+				if t == aj or (t and t.Name == aj.Name) then
+					return r
+				elseif t == nil and not p then
+					p = r
+				end
+			elseif not p then
+				p = r
+			end
 		end
 	end
 
 return p
 end
 
-local function k(l)
-	local m = ac.Console
-m.Status(true, "Collecting Coconut Crab loot")
-
-local n = os.clock()
-	local o = n
-	local p= {}
-
-while af.autofarm and af.crab and not ad.Cancelled and ac.Humanoid.Health > 0 and os.clock() - n < 15 do
-		local q = j(l, p)
-		if q then
-			o = os.clock()
-			local r = ac.Root.Position
-			local s = q.Position.X - r.X
-			local t = q.Position.Z - r.Z
-			local u = math.sqrt(s * s + t * t)
-
-if u <= 4 then
-				p[q] = os.clock() + 1.5
-			else
-				ac.Humanoid:Move(Vector3.new(s / u, 0, t / u), false)
-			end
-		else
-			ac.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - o > 2.0 then
-				break
-			end
-		end
-
-ah.PreRender:Wait()
-	end
-
-ac.Humanoid:Move(Vector3.zero, false)
-end
-
-ab.Add("crab", function(l)
+ab.Add("crab", function(o)
 	if not af.autofarm or not af.crab then
 		ab.EnabledTasks.crab = nil
 		ab.EnabledTasks.avoidcrab = nil
 		return true
 	end
 
-if not ag.CocoCrab and (os.clock() < i or not ai.IsMobReady"CoconutCrab") then
+if not n() and (os.clock() < k or not ak.IsMobReady"CoconutCrab") then
 		return true
 	end
 
-if af.baby_love and not ai.GetBuffInfo"Baby Love"then
+if af.baby_love and not ak.GetBuffInfo"Baby Love"then
 		return true
 	end
 
-local m = ac.Console
-m.Status(nil, "Killing Coconut Crab")
-	aj.Set(e, true)
+local p = ac.Console
+p.Status(nil, "Killing Coconut Crab")
+	b.Set(g, true)
 
-if aj.Find(ac.Root.Position) ~= e then
-		if not ak.GummyLeave() then
-			i = os.clock() + g
+if b.Find(ac.Root.Position) ~= g then
+		if not c.GummyLeave() then
+			k = os.clock() + i
 			return false
 		end
 
-local n = ac.FieldPosition+ Vector3.new(0, 0, -10)
-		b(n, e)
+local q = ac.FieldPosition+ Vector3.new(0, 0, -10)
+		d(q, g)
 		if ad.Cancelled or not af.autofarm or not af.crab then
 			return false
 		end
 
-if aj.Find(ac.Root.Position) ~= e then
-			ac.Humanoid:MoveTo(n)
-			local o = os.clock() + 4
+if b.Find(ac.Root.Position) ~= g then
+			ac.Humanoid:MoveTo(q)
+			local r = os.clock() + 4
 			while
-				aj.Find(ac.Root.Position) ~= e
+				b.Find(ac.Root.Position) ~= g
 				and af.autofarm
 				and af.crab
 				and not ad.Cancelled
-				and os.clock() < o
+				and os.clock() < r
 			do
-				ah.Heartbeat:Wait()
+				ai.Heartbeat:Wait()
 			end
 		end
 	end
@@ -50807,38 +50839,44 @@ if ad.Cancelled or not af.autofarm or not af.crab then
 		return false
 	end
 
-local n = os.clock() + 6
-	while not ag.CocoCrab and af.autofarm and af.crab and not ad.Cancelled and os.clock() < n do
-		ah.Heartbeat:Wait()
+local q = n()
+	local r = os.clock() + 6
+	while not q and af.autofarm and af.crab and not ad.Cancelled and os.clock() < r do
+		q = n()
+		if not q then
+			ai.Heartbeat:Wait()
+		end
 	end
 
-local o = ag.CocoCrab
-	if not o then
+if not q then
 		if af.autofarm and af.crab then
-			m.Log"Coconut Crab did not spawn (retrying in 30s)"
-i = os.clock() + g
+			p.Status(true, "Coconut Crab did not spawn (retrying in 30s)")
+			k = os.clock() + i
 		end
 		return true
 	end
 
-m.Status(true, "Coconut Crab engaged — dodging")
+p.Status(true, "Coconut Crab engaged — dodging")
 
-local p = if af.stingers then af.stingers_wl["Coconut Crab"] else nil
-	local q = if af.starsaw then af.starsaw_wl["Coconut Crab"] else nil
-	local r = ac.FieldPosition or ac.Root.Position
+if q and q.Parent then
+		ag.CocoCrab = q
+	end
+	local s = if af.stingers then af.stingers_wl["Coconut Crab"] else nil
+	local t = if af.starsaw then af.starsaw_wl["Coconut Crab"] else nil
+	local u = ac.FieldPosition or ac.Root.Position
 	ab.EnabledTasks.avoidcrab = true
 
-while o.Parent and ac.Humanoid.Health > 0 and af.autofarm and af.crab and not ad.Cancelled and ah.Heartbeat:Wait() do
-		if p or q or af.crab_oil then
-			c(l, {
+while q.Parent and ac.Humanoid.Health > 0 and af.autofarm and af.crab and not ad.Cancelled and ai.Heartbeat:Wait() do
+		if s or t or af.crab_oil then
+			e(o, {
 				Skip = true,
-				Stingers = p,
-				StarSaw = q,
+				Stingers = s,
+				StarSaw = t,
 				Oil = af.crab_oil,
 			})
 		end
 
-d()
+f()
 	end
 
 ab.EnabledTasks.avoidcrab = nil
@@ -50846,26 +50884,26 @@ ab.EnabledTasks.avoidcrab = nil
 		return false
 	end
 
-if ac.Humanoid.Health > 0 and not o.Parent then
-		k(r)
+if ac.Humanoid.Health > 0 and not q.Parent then
+		m(u)
 	end
 
-i = os.clock() + h
+k = os.clock() + j
 	return true
 end)
 
-local function l()
-	i = 0
-	local m = af.autofarm and af.crab
-	if not m then
+local function o()
+	k = 0
+	local p = af.autofarm and af.crab
+	if not p then
 		ab.EnabledTasks.avoidcrab = nil
 	end
-	ab.Cancel("crab", m, ac.Task1, "Cancelled", true)
+	ab.Cancel("crab", p, ac.Task1, "Cancelled", true)
 end
 
-l()
-ae.OnChange("crab", l)
-ae.OnChange("autofarm", l)
+o()
+ae.OnChange("crab", o)
+ae.OnChange("autofarm", o)
 return nil
 end a.cd=function()local ab=a.cache.cd if not ab then ab={c=aa()}a.cache.cd=ab end return ab.c end end do local function aa()a.b()
 
@@ -56180,66 +56218,97 @@ return nil
 end a.c0=function()local ab=a.cache.c0 if not ab then ab={c=aa()}a.cache.c0=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
-local ad = a.x().Items
-local ae = a.cT()
+local ad = a.a()
+.LocalPlayer
+local ae = a.x().Items
+local af = a.cT()
 
-local af = 0
 local ag = 0
 local ah = 0
+local ai = 0
 
-ab.Add("avoidcrab", function(ai)
+local function aj()	if ae.CocoCrab and ae.CocoCrab.Parent then
+		return ae.CocoCrab
+	end
+
+local ak = workspace:FindFirstChild"Monsters"
+if not ak then
+		return nil
+	end
+
+local b
+for c, d in ak:GetChildren() do
+		if d:IsA"Model"and string.find(d.Name, "Coconut Crab", 1, true) then
+			local e = d:FindFirstChild"Target"
+if e and e:IsA"ObjectValue"then
+				local f = e.Value
+				if f == ad or (f and f.Name == ad.Name) then
+					return d
+				elseif f == nil and not b then
+					b = d
+				end
+			elseif not b then
+				b = d
+			end
+		end
+	end
+
+return b
+end
+
+ab.Add("avoidcrab", function(ak)
 	if ac.FieldName ~= "Coconut Field" then
 		return true
 	end
 
-local aj = ad.CocoCrab
-	if not aj or not aj.Parent then
+local b = aj()
+	if not b or not b.Parent then
 		ab.EnabledTasks.avoidcrab = nil
-		af = 0
 		ag = 0
 		ah = 0
+		ai = 0
 		return true
 	end
 
-local ak = aj:FindFirstChild"HumanoidRootPart"
-if not ak or not ak:IsA"BasePart"then
+local c = b:FindFirstChild"HumanoidRootPart"
+if not c or not c:IsA"BasePart"then
 		return true
 	end
 
-local b = ae(ai)
-	local c = ak.Position
-	local d = os.clock()
+local d = af(ak)
+	local e = c.Position
+	local f = os.clock()
 
-b[c] = 32
+d[e] = 32
 
-local e = 0
-	for f in ad.CrabCoconut do
-		b[f] = 22
-		e += 1
+local g = 0
+	for h in ae.CrabCoconut do
+		d[h] = 22
+		g += 1
 	end
 
-if e > af then
-		ag += e - af
-		if ag >= 8 then
-			ag = 0
-			ah = d + 2.5
+if g > ag then
+		ah += g - ag
+		if ah >= 8 then
+			ah = 0
+			ai = f + 2.5
 		end
 	end
-	af = e
+	ag = g
 
-for f = 1, 4 do
-		b[c + Vector3.new(28 * f, 0, 0)] = 20
-		b[c + Vector3.new(-28* f, 0, 0)] = 20
+for h = 1, 4 do
+		d[e + Vector3.new(28 * h, 0, 0)] = 20
+		d[e + Vector3.new(-28* h, 0, 0)] = 20
 	end
 
-if d < ah then
-		for f = 1, 3 do
-			b[c + Vector3.new(0, 0, 34 * f)] = 26
-			b[c + Vector3.new(0, 0, -34* f)] = 26
+if f < ai then
+		for h = 1, 3 do
+			d[e + Vector3.new(0, 0, 34 * h)] = 26
+			d[e + Vector3.new(0, 0, -34* h)] = 26
 		end
 	end
 
-ai.Range = nil
+ak.Range = nil
 	return true
 end, true, { "NoField" })
 
