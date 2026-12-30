@@ -6,7 +6,9 @@ const Config = require("@s/core/config")
 const StateConfig = Config.State
 const Items = require("@s/listeners/state").Items
 
-const RunService = require("@s/services").RunService
+const Services = require("@s/services")
+const RunService = Services.RunService
+const Player = Services.LocalPlayer
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const Movement = require("@s/movement")
@@ -95,6 +97,36 @@ const function collect_loot(center: Vector3)
 	State.Humanoid:Move(Vector3.zero, false)
 end
 
+const function find_crab(): Model?
+	if Items.CocoCrab and Items.CocoCrab.Parent then
+		return Items.CocoCrab
+	end
+
+	const monsters = workspace:FindFirstChild("Monsters")
+	if not monsters then
+		return nil
+	end
+
+	local fallback: Model?
+	for _, child in monsters:GetChildren() do
+		if child:IsA("Model") and string.find(child.Name, "Coconut Crab", 1, true) then
+			const target = child:FindFirstChild("Target")
+			if target and target:IsA("ObjectValue") then
+				const val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				elseif val == nil and not fallback then
+					fallback = child
+				end
+			elseif not fallback then
+				fallback = child
+			end
+		end
+	end
+
+	return fallback
+end
+
 Manager.Add("crab", function(context)
 	if not StateConfig.autofarm or not StateConfig.crab then
 		Manager.EnabledTasks.crab = nil
@@ -102,7 +134,7 @@ Manager.Add("crab", function(context)
 		return true
 	end
 
-	if not Items.CocoCrab and (os.clock() < retry_at or not Remotes.IsMobReady("CoconutCrab")) then
+	if not find_crab() and (os.clock() < retry_at or not Remotes.IsMobReady("CoconutCrab")) then
 		return true
 	end
 
@@ -145,15 +177,18 @@ Manager.Add("crab", function(context)
 		return false
 	end
 
+	local crab = find_crab()
 	const wait_end = os.clock() + 6
-	while not Items.CocoCrab and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and os.clock() < wait_end do
-		RunService.Heartbeat:Wait()
+	while not crab and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and os.clock() < wait_end do
+		crab = find_crab()
+		if not crab then
+			RunService.Heartbeat:Wait()
+		end
 	end
 
-	const crab = Items.CocoCrab
 	if not crab then
 		if StateConfig.autofarm and StateConfig.crab then
-			console.Log("Coconut Crab did not spawn (retrying in 30s)")
+			console.Status(true, "Coconut Crab did not spawn (retrying in 30s)")
 			retry_at = os.clock() + FAIL_RETRY
 		end
 		return true
@@ -161,6 +196,9 @@ Manager.Add("crab", function(context)
 
 	console.Status(true, "Coconut Crab engaged — dodging")
 
+	if crab and crab.Parent then
+		Items.CocoCrab = crab
+	end
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	const field_center = State.FieldPosition or State.Root.Position

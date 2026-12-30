@@ -1,5 +1,6 @@
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
+const Player = require("@s/services").LocalPlayer
 const Items = require("@s/listeners/state").Items
 const AvoidContext = require("@s/tasks/farm/avoid/settings")
 
@@ -7,12 +8,42 @@ local last_coconut_count = 0
 local z_sweep_counter = 0
 local z_sweep_until = 0
 
+const function find_crab(): Model?
+	if Items.CocoCrab and Items.CocoCrab.Parent then
+		return Items.CocoCrab
+	end
+
+	const monsters = workspace:FindFirstChild("Monsters")
+	if not monsters then
+		return nil
+	end
+
+	local fallback: Model?
+	for _, child in monsters:GetChildren() do
+		if child:IsA("Model") and string.find(child.Name, "Coconut Crab", 1, true) then
+			const target = child:FindFirstChild("Target")
+			if target and target:IsA("ObjectValue") then
+				const val = target.Value
+				if val == Player or (val and val.Name == Player.Name) then
+					return child
+				elseif val == nil and not fallback then
+					fallback = child
+				end
+			elseif not fallback then
+				fallback = child
+			end
+		end
+	end
+
+	return fallback
+end
+
 Manager.Add("avoidcrab", function(context)
 	if State.FieldName ~= "Coconut Field" then
 		return true
 	end
 
-	const crab = Items.CocoCrab
+	const crab = find_crab()
 	if not crab or not crab.Parent then
 		Manager.EnabledTasks.avoidcrab = nil
 		last_coconut_count = 0
