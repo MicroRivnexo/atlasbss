@@ -62,7 +62,7 @@ const toy_configs: { [string]: string } = {
 	["Sticker Printer"] = "printer",
 	["Wind Shrine"] = "windshrine",
 
-	--["Gummy Beacon"] = "gummy_beacon_activate",
+	["Gummy Beacon"] = "gummy_beacon_activate",
 	--["Sticker Stack"] = "stacker",
 	--["Dapper Shop"] = "dapper",
 }

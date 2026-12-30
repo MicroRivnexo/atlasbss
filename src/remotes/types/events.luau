@@ -24,6 +24,7 @@ export type Events = {
 	PlayerSettingsEvent: (setting: string, value: boolean) -> (),
 	PlanterModelCollect: (actor_id: number) -> (),
 	WindShrineTrigger: () -> (),
+	BadgeEvent: (action: "Collect", badge_name: string) -> (),
 
 	-- RemoteFunctions
 	WindShrineDonation: (item: string, amount: number) -> (),
