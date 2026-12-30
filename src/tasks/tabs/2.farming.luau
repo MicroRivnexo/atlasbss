@@ -36,6 +36,10 @@ const function autofarm(value: Types.ConfigValue?)
 		end)
 	elseif not value then
 		Tasks.Cancel("autodig")
+		pcall(function()
+			State.Humanoid:Move(Vector3.zero, false)
+			State.Humanoid:MoveTo(State.Root.Position)
+		end)
 	end
 end
 

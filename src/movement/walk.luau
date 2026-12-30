@@ -1,5 +1,6 @@
 const State = require("@s/state")
 const Context = State.Context
+const StateConfig = require("@s/core/config").State
 
 const Services = require("@s/services")
 const UserInputService = Services.UserInputService
@@ -23,7 +24,7 @@ const function HorizontalDistanceSquared(from: Vector3, to: Vector3): number
 end
 
 const function Stopped(humanoid: Humanoid): boolean
-	return humanoid.Health == 0 or Context.Cancelled == true
+	return humanoid.Health == 0 or Context.Cancelled == true or not StateConfig.autofarm
 end
 
 const function Jump()
