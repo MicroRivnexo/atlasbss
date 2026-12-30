@@ -55506,15 +55506,29 @@ RunService.PreRender:Wait()
 State.Humanoid:Move(Vector3.zero, false)
 end
 
-local function get_crab_body(crab: Model): Vector3?
+local function get_crab_part(crab: Model): BasePart?
 	local body = crab:FindFirstChild"HumanoidRootPart"
 if body and body:IsA"BasePart"then
-		return body.Position
+		return body
 	end
 	if crab.PrimaryPart then
-		return crab.PrimaryPart.Position
+		return crab.PrimaryPart
+	end
+	local torso = crab:FindFirstChild"Torso"
+if torso and torso:IsA"BasePart"then
+		return torso
 	end
 	return nil
+end
+
+local function clamp_dir_to_bounds(rp: Vector3, vx: number, vz: number, min_x: number, max_x: number, min_z: number, max_z: number): (number, number)
+	if (rp.X <= min_x and vx < 0) or (rp.X >= max_x and vx > 0) then
+		vx = 0
+	end
+	if (rp.Z <= min_z and vz < 0) or (rp.Z >= max_z and vz > 0) then
+		vz = 0
+	end
+	return vx, vz
 end
 
 local function find_crab(): Model?
@@ -55631,7 +55645,8 @@ local raw_size = if State.Field then State.Field.Size else Vector3.new(120.31, 1
 	local min_z = field_center.Z - half_z
 	local max_z = field_center.Z + half_z
 
-local init_crab = get_crab_body(crab) or field_center
+local init_part = get_crab_part(crab)
+	local init_crab = if init_part then init_part.Position else field_center
 	local lane_z = if init_crab.Z >= field_center.Z then min_z else max_z
 	local direction = if init_crab.X >= State.Root.Position.X then -1 else 1
 	local flip_lock = os.clock() + 1.5
@@ -55662,37 +55677,57 @@ table.clear(coconuts)
 
 local rp = State.Root.Position
 		local hp = State.Humanoid.Health
-		local crab_pos = get_crab_body(crab)
+		local crab_part = get_crab_part(crab)
+		local crab_pos = if crab_part then crab_part.Position else nil
 
 local crab_dist = math.huge
 		local crab_dx = 0
-		if crab_pos then
-			crab_dx = crab_pos.X - rp.X
+		local strike_center: Vector3?
+local crab_fwd = Vector3.new(0, 0, -1)
+		local in_strike = false
+
+if crab_part and crab_pos then
+			local raw_fwd = crab_part.CFrame.LookVector
+			local fl = math.sqrt(raw_fwd.X * raw_fwd.X + raw_fwd.Z * raw_fwd.Z)
+			if fl > 0.05 then
+				crab_fwd = Vector3.new(raw_fwd.X / fl, 0, raw_fwd.Z / fl)
+			end
+			local vel = crab_part.AssemblyLinearVelocity
+			local crab_speed = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
+			local pred_z = crab_pos.Z + vel.Z * 0.4
+
+local strike_radius = if crab_speed < 3 then 32 else 28
+			strike_center = crab_pos + crab_fwd * 18
+			local sc = strike_center
+			local sdx = rp.X - sc.X
+			local sdz = rp.Z - sc.Z
+			in_strike = (sdx * sdx + sdz * sdz) < strike_radius * strike_radius
+
+crab_dx = crab_pos.X - rp.X
 			local dz = crab_pos.Z - rp.Z
 			crab_dist = math.sqrt(crab_dx * crab_dx + dz * dz)
 
-if math.abs(crab_pos.Z - lane_z) < 28 and crab_dist < 44 and now >= lane_lock then
+if (math.abs(crab_pos.Z - lane_z) < 34 or math.abs(pred_z - lane_z) < 28) and crab_dist < 52 and now >= lane_lock then
 				lane_z = if lane_z == min_z then max_z else min_z
 				direction = if crab_pos.X >= rp.X then -1 else 1
-				lane_lock = now + 3.5
-				flip_lock = now + 1.5
-			elseif crab_dist < 44 and (crab_dx * direction) > 6 and now >= flip_lock then
-
-direction = -direction
+				lane_lock = now + 3.2
+				flip_lock = now + 1.4
+			elseif crab_dist < 48 and (crab_dx * direction) > 6 and now >= flip_lock then
+				direction = -direction
 				flip_lock = now + 1.6
 			end
 		end
 
-if hp < last_hp and now - last_hit_flip >= 1.5 then
+if hp < last_hp and now - last_hit_flip >= 1.2 then
 			last_hit_flip = now
-			if crab_pos and math.abs(crab_pos.Z - lane_z) < 32 and now >= lane_lock then
+			if crab_pos and math.abs(crab_pos.Z - lane_z) < 38 and now >= lane_lock then
 				lane_z = if lane_z == min_z then max_z else min_z
 				direction = if crab_pos.X >= rp.X then -1 else 1
-				lane_lock = now + 3.5
-				flip_lock = now + 1.5
+				lane_lock = now + 3.2
+				flip_lock = now + 1.4
 			elseif crab_pos and (crab_dx * direction) > 0 then
 				direction = -direction
-				flip_lock = now + 1.6
+				flip_lock = now + 1.5
 			end
 		end
 		last_hp = hp
@@ -55729,21 +55764,30 @@ if inside_coco then
 local ex = rp.X - inside_coco.X
 			local ez = rp.Z - inside_coco.Z
 			local ed = math.sqrt(ex * ex + ez * ez)
-			local vx, vz = 0, 0
-			if ed > 0.1 then
-				vx, vz = ex / ed, ez / ed
-			end
-			if (rp.X <= min_x and vx < 0) or (rp.X >= max_x and vx > 0) then
-				vx = 0
-			end
-			if (rp.Z <= min_z and vz < 0) or (rp.Z >= max_z and vz > 0) then
-				vz = 0
-			end
+			local vx, vz = if ed > 0.1 then ex / ed else 0, if ed > 0.1 then ez / ed else 0
+			vx, vz = clamp_dir_to_bounds(rp, vx, vz, min_x, max_x, min_z, max_z)
 			local vl = math.sqrt(vx * vx + vz * vz)
 			if vl > 0.1 then
 				move_vec = Vector3.new(vx / vl, 0, vz / vl)
 			else
 				move_vec = Vector3.new(if rp.X < field_center.X then 1 else -1, 0, if rp.Z < field_center.Z then 1 else -1).Unit
+			end
+		elseif crab_pos and (in_strike or crab_dist < 28) then
+
+local px, pz = -crab_fwd.Z, crab_fwd.X
+			local side_sign = if (rp.X - crab_pos.X) * px + (rp.Z - crab_pos.Z) * pz >= 0 then 1 else -1
+local vx = px * side_sign
+			local vz = pz * side_sign
+			vx, vz = clamp_dir_to_bounds(rp, vx, vz, min_x, max_x, min_z, max_z)
+
+if vx * vx + vz * vz < 0.05 then
+				local ax = rp.X - crab_pos.X
+				local az = rp.Z - crab_pos.Z
+				vx, vz = clamp_dir_to_bounds(rp, ax, az, min_x, max_x, min_z, max_z)
+			end
+			local vl = math.sqrt(vx * vx + vz * vz)
+			if vl > 0.1 then
+				move_vec = Vector3.new(vx / vl, 0, vz / vl)
 			end
 		else
 			local target_x = if direction == 1 then max_x else min_x
@@ -55756,8 +55800,7 @@ local ex = rp.X - inside_coco.X
 					direction = -direction
 					flip_lock = now + 1.6
 				else
-
-should_move = false
+					should_move = false
 				end
 			end
 
@@ -55767,7 +55810,28 @@ if should_move then
 				local dz = lane_z - rp.Z
 				local d = math.sqrt(dx * dx + dz * dz)
 				if d > 0.2 then
-					move_vec = Vector3.new(dx / d, 0, dz / d)
+					local vx, vz = dx / d, dz / d
+
+if strike_center and crab_pos then
+						local nx = rp.X + vx * 10
+						local nz = rp.Z + vz * 10
+						local sdx = nx - strike_center.X
+						local sdz = nz - strike_center.Z
+						local bdx = nx - crab_pos.X
+						local bdz = nz - crab_pos.Z
+						if sdx * sdx + sdz * sdz < 900 or bdx * bdx + bdz * bdz < 784 then
+							local ax = rp.X - strike_center.X
+							local az = rp.Z - strike_center.Z
+							local al = math.sqrt(ax * ax + az * az)
+							if al > 0.1 then
+								vx, vz = clamp_dir_to_bounds(rp, ax / al, az / al, min_x, max_x, min_z, max_z)
+							end
+						end
+					end
+					local vl = math.sqrt(vx * vx + vz * vz)
+					if vl > 0.1 then
+						move_vec = Vector3.new(vx / vl, 0, vz / vl)
+					end
 				end
 			end
 		end
