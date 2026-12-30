@@ -36,9 +36,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] `baby_love` / `baby_love_farm`: перед началом боя бот дожидается бафа Baby Love (при необходимости фармит его до 20 сек).
 - [ ] Проверить `vicious_daily` / `vicious_ignore` (пока оставлено с `-- TODO`: нужен точный ключ дневного бонуса в `ClientStatCache`).
 
+### Реализовано (`21.king_beetle.luau`, `22.tunnel_bear.luau`, `24.windy.luau`)
+- [ ] `king_beetle`: проверка `IsMobReady("KingBeetle")`, вход на `Vector3.new(182, 9, 150)`, патруль по периметру арены до убийства / смерти / отмены.
+- [ ] `tunnel_bear`: проверка `IsMobReady("TunnelBear")`, вход на `Vector3.new(403, 7, -37)`, кайт назад по туннелю (дистанция 25 стадов).
+- [ ] `king_beetle` и `tunnel_bear`: уважают `baby_love` (не заходят к боссу без бафа Baby Love).
+- [ ] `windy`: фильтрация по `windy_min` / `windy_max`, суточный лимит `windy_max_kills`, преследование Windy Bee при смене поля.
+- [ ] `vials_donate` + `vials_min`: донат 1 `CloudVial` в Wind Shrine при готовности кд и достаточном количестве.
+
 ### Осталось в Этапе 2
-- [ ] `windy` (+ `vials_donate`)
-- [ ] `tunnel_bear`, `king_beetle`, `amulet_kb`, `amulet_snail`, `crab_oil`
+- [ ] `amulet_kb` / `amulet_kb_old` и `amulet_snail` / `amulet_snail_old` (файл `src/features/amulets.luau` сейчас пустой)
+- [ ] `crab_oil` (вместе с авто-убийством `Coconut Crab`)
+- [ ] `windy_degrade` (остановка фарма при деградации лута)
+- [ ] `vicious_daily` / `vicious_ignore` (точный ключ дневного бонуса в `ClientStatCache`)
 
 ## Этап 3 — Ивенты и активности *(в плане)*
 - [ ] `ant` (`ant_buy_pass`, `amulet_ant`)
