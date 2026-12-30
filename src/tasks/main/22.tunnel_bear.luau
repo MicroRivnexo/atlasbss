@@ -15,23 +15,15 @@ const Movement = require("@s/movement")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 
 const SPAWN_POS = Vector3.new(403, 7, -37)
+const TUNNEL_START_X = 403
+const TUNNEL_END_X = 560
+const TUNNEL_Z_MAIN = -37
+const TUNNEL_Z_ALT = -58
 const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
-const SAFE_DISTANCE = 25
-
--- Exact rectangular tunnel kite route from atlas v1.lua:57827-57849
-const KITE_POINTS = {
-	SPAWN_POS,
-	SPAWN_POS + Vector3.new(50, 0, 0),
-	SPAWN_POS + Vector3.new(100, 0, 0),
-	SPAWN_POS + Vector3.new(150, 0, 0),
-	SPAWN_POS + Vector3.new(150, 0, -22),
-	SPAWN_POS + Vector3.new(100, 0, -22),
-	SPAWN_POS + Vector3.new(50, 0, -22),
-	SPAWN_POS + Vector3.new(0, 0, -22),
-}
+const SAFE_DISTANCE = 28
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -60,6 +52,21 @@ const function remove_ramp()
 		tunnel_ramp:Destroy()
 		tunnel_ramp = nil
 	end
+end
+
+const function close_glider_if_open()
+	const root = State.Root
+	const humanoid = State.Humanoid
+	if root:FindFirstChild("SteeringVelocity") == nil then
+		return
+	end
+
+	const deadline = os.clock() + 0.6
+	while root:FindFirstChild("SteeringVelocity") ~= nil and os.clock() < deadline do
+		humanoid.Jump = not humanoid.Jump
+		RunService.PreRender:Wait()
+	end
+	humanoid.Jump = false
 end
 
 const function find_boss(): Model?
@@ -92,11 +99,12 @@ const function walk_to(pos: Vector3, timeout: number): boolean
 	const deadline = os.clock() + timeout
 
 	while
-		(Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 8
+		(Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 6
 		and active()
 		and State.Humanoid.Health > 0
 		and os.clock() < deadline
 	do
+		close_glider_if_open()
 		State.Humanoid:MoveTo(pos)
 		const dt = RunService.Heartbeat:Wait()
 		const cur_pos = State.Root.Position
@@ -117,41 +125,82 @@ end
 
 const function walk_to_spawn(pos: Vector3): boolean
 	ensure_ramp()
+	close_glider_if_open()
+
 	if not Movement.GummyLeave() then
 		return false
 	end
 
-	Pathfind(pos, "Tunnel Bear")
+	-- Pass no_glider=true so Pathfind NEVER opens the glider entering Tunnel Bear
+	Pathfind(pos, "Tunnel Bear", nil, true)
+	close_glider_if_open()
 	if not active() then
 		return false
 	end
 
-	return walk_to(pos, 5)
+	-- Walk final steps to trigger spawn, stopping immediately if bear already spawned
+	local last_pos = State.Root.Position
+	local stuck_timer = 0
+	const deadline = os.clock() + 5
+	while
+		not find_boss()
+		and (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 6
+		and active()
+		and State.Humanoid.Health > 0
+		and os.clock() < deadline
+	do
+		close_glider_if_open()
+		State.Humanoid:MoveTo(pos)
+		const dt = RunService.Heartbeat:Wait()
+		const cur_pos = State.Root.Position
+		if (cur_pos - last_pos).Magnitude < 0.15 then
+			stuck_timer += dt
+			if stuck_timer > 0.35 then
+				State.Humanoid.Jump = true
+				stuck_timer = 0
+			end
+		else
+			stuck_timer = 0
+		end
+		last_pos = cur_pos
+	end
+
+	return active()
 end
 
-const function find_nearest_loot(center: Vector3): BasePart?
+const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
 	const collectibles = workspace:FindFirstChild("Collectibles")
 	if not collectibles then
 		return nil
 	end
 
+	const now = os.clock()
 	const root_pos = State.Root.Position
 	local best: BasePart?
 	local best_dist = math.huge
 
 	for _, item in collectibles:GetChildren() do
-		if not item:IsA("BasePart") or item.Transparency >= 0.8 then
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
 			continue
 		end
 
-		if (item.Position - center).Magnitude > LOOT_RADIUS then
+		const skip_until = skip[item]
+		if skip_until and now < skip_until then
 			continue
 		end
 
-		const dist = (item.Position - root_pos).Magnitude
-		if dist < best_dist then
+		const cdx = item.Position.X - center.X
+		const cdz = item.Position.Z - center.Z
+		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
+			continue
+		end
+
+		const dx = item.Position.X - root_pos.X
+		const dz = item.Position.Z - root_pos.Z
+		const dist_sq = dx * dx + dz * dz
+		if dist_sq < best_dist then
 			best = item
-			best_dist = dist
+			best_dist = dist_sq
 		end
 	end
 
@@ -164,19 +213,33 @@ const function collect_loot(center: Vector3)
 
 	const start = os.clock()
 	local last_loot = start
+	const skip: { [Instance]: number } = {}
 
-	while active() and State.Humanoid.Health > 0 and os.clock() - start < 10 do
-		const token = find_nearest_loot(center)
+	while active() and State.Humanoid.Health > 0 and os.clock() - start < 15 do
+		const token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
-			const target = Vector3.new(token.Position.X, State.Root.Position.Y, token.Position.Z)
-			State.Humanoid:MoveTo(target)
-		elseif os.clock() - last_loot > 2.5 then
-			break
+			const root_pos = State.Root.Position
+			const dx = token.Position.X - root_pos.X
+			const dz = token.Position.Z - root_pos.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+
+			if dist <= 4 then
+				skip[token] = os.clock() + 1.5
+			else
+				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+			end
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+			if os.clock() - last_loot > 2.0 then
+				break
+			end
 		end
 
-		RunService.Heartbeat:Wait()
+		RunService.PreRender:Wait()
 	end
+
+	State.Humanoid:Move(Vector3.zero, false)
 end
 
 Manager.Add("tunnel_bear", function()
@@ -225,37 +288,43 @@ Manager.Add("tunnel_bear", function()
 		return true
 	end
 
-	console.Status(true, "Tunnel Bear engaged — kiting")
+	console.Status(true, "Tunnel Bear engaged — straight kite")
 
 	local last_boss_pos = boss_root.Position
-	local index = 3 -- run straight past the spawn toward +100 on foot (no glider in corridor)
+	local direction = 1 -- +1 = walk straight toward far end (+X), -1 = walk back toward entrance (-X)
+	local lane_z = TUNNEL_Z_MAIN
 	const deadline = os.clock() + FIGHT_TIMEOUT
 
 	while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
+		close_glider_if_open()
 		last_boss_pos = boss_root.Position
-		const wp = KITE_POINTS[index]
-		walk_to(wp, 3.5)
 
-		-- Hold position safely while bear is more than SAFE_DISTANCE studs away
-		while
-			boss.Parent
-			and boss_root.Parent
-			and State.Humanoid.Health > 0
-			and active()
-			and os.clock() < deadline
-		do
-			last_boss_pos = boss_root.Position
-			const dist = (
-				Vector3.new(last_boss_pos.X, 0, last_boss_pos.Z)
-				- Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)
-			).Magnitude
-			if dist <= SAFE_DISTANCE then
-				break
+		const root_pos = State.Root.Position
+		const dist = (
+			Vector3.new(last_boss_pos.X, 0, last_boss_pos.Z)
+			- Vector3.new(root_pos.X, 0, root_pos.Z)
+		).Magnitude
+
+		if dist <= SAFE_DISTANCE then
+			-- Flip lanes only when we reach either end of the tunnel
+			if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
+				direction = -1
+				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
+				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
+			elseif direction == -1 and root_pos.X <= TUNNEL_START_X + 10 then
+				direction = 1
+				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
+				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
+			else
+				const target_x = math.clamp(root_pos.X + direction * 25, TUNNEL_START_X, TUNNEL_END_X)
+				State.Humanoid:MoveTo(Vector3.new(target_x, root_pos.Y, lane_z))
 			end
-			RunService.Heartbeat:Wait()
+		else
+			-- Hold ground so bees keep attacking safely
+			State.Humanoid:MoveTo(root_pos)
 		end
 
-		index = (index % #KITE_POINTS) + 1
+		RunService.Heartbeat:Wait()
 	end
 
 	if not active() then

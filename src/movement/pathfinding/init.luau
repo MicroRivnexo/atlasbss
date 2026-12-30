@@ -93,7 +93,7 @@ const function GetPath(
 	return Search(waypoints, connections, from, to, start, destination, cannon_links, blocked, start_blocked)
 end
 
-const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?): boolean
+const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?, no_glider: boolean?): boolean
 	const character = State.Character
 	const humanoid = State.Humanoid
 	const root = State.Root
@@ -124,7 +124,7 @@ const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?): boo
 		then require("@s/movement/pathfinding/draw_route")
 		else nil
 
-	const path = if StateConfig.glider then GetGliderRoute(root.Position, walk_path) else walk_path
+	const path = if StateConfig.glider and not no_glider then GetGliderRoute(root.Position, walk_path) else walk_path
 	const overlay = if draw_route then draw_route.Draw(root.Position, path) else nil
 	local success = true
 

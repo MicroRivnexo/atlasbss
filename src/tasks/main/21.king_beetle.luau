@@ -78,29 +78,39 @@ const function walk_to_spawn(pos: Vector3): boolean
 	return not Context.Cancelled
 end
 
-const function find_nearest_loot(center: Vector3): BasePart?
+const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
 	const collectibles = workspace:FindFirstChild("Collectibles")
 	if not collectibles then
 		return nil
 	end
 
+	const now = os.clock()
 	const root_pos = State.Root.Position
 	local best: BasePart?
 	local best_dist = math.huge
 
 	for _, item in collectibles:GetChildren() do
-		if not item:IsA("BasePart") or item.Transparency >= 0.8 then
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
 			continue
 		end
 
-		if (item.Position - center).Magnitude > LOOT_RADIUS then
+		const skip_until = skip[item]
+		if skip_until and now < skip_until then
 			continue
 		end
 
-		const dist = (item.Position - root_pos).Magnitude
-		if dist < best_dist then
+		const cdx = item.Position.X - center.X
+		const cdz = item.Position.Z - center.Z
+		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
+			continue
+		end
+
+		const dx = item.Position.X - root_pos.X
+		const dz = item.Position.Z - root_pos.Z
+		const dist_sq = dx * dx + dz * dz
+		if dist_sq < best_dist then
 			best = item
-			best_dist = dist
+			best_dist = dist_sq
 		end
 	end
 
@@ -113,19 +123,34 @@ const function collect_loot(center: Vector3)
 
 	const start = os.clock()
 	local last_loot = start
+	const skip: { [Instance]: number } = {}
 
-	while not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 10 do
-		const token = find_nearest_loot(center)
+	while StateConfig.autofarm and not Context.Cancelled and State.Humanoid.Health > 0 and os.clock() - start < 15 do
+		const token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
-			const target = Vector3.new(token.Position.X, State.Root.Position.Y, token.Position.Z)
-			State.Humanoid:MoveTo(target)
-		elseif os.clock() - last_loot > 2.5 then
-			break
+			const root_pos = State.Root.Position
+			const dx = token.Position.X - root_pos.X
+			const dz = token.Position.Z - root_pos.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+
+			if dist <= 4 then
+				-- Immediately move on to the next token without waiting for fade-out
+				skip[token] = os.clock() + 1.5
+			else
+				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+			end
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+			if os.clock() - last_loot > 2.0 then
+				break
+			end
 		end
 
-		RunService.Heartbeat:Wait()
+		RunService.PreRender:Wait()
 	end
+
+	State.Humanoid:Move(Vector3.zero, false)
 end
 
 Manager.Add("king_beetle", function()
