@@ -49,5 +49,7 @@ for _, path in outputs do
 	code = code:gsub("[\"']__WATCHER_SOURCE__[\"']", function()
 		return watcher
 	end)
+	-- Replace Luau `const` declarations with `local` for compatibility with older executor compilers
+	code = code:gsub("%f[%w_]const(%s+[%a_])", "local%1")
 	fs.writeFile(path, code)
 end
