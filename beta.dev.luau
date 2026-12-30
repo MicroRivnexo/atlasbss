@@ -55622,9 +55622,10 @@ if crab and crab.Parent then
 	local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	local field_center = State.FieldPosition or State.Root.Position
-	local field_size = State.FieldSize or Vector3.new(108, 4, 76)
-	local half_x = math.max(field_size.X * 0.5 - 9, 10)
-	local half_z = math.max(field_size.Z * 0.5 - 9, 10)
+
+local raw_size = if State.Field then State.Field.Size else Vector3.new(118, 4, 86)
+	local half_x = math.max(raw_size.X * 0.5 - 3.5, 10)
+	local half_z = math.max(raw_size.Z * 0.5 - 3.5, 10)
 
 local corners = {
 		Vector3.new(field_center.X - half_x, field_center.Y, field_center.Z - half_z),
@@ -55649,8 +55650,12 @@ for i, c in corners do
 			corner_idx = i
 		end
 	end
-	local lap_dir = 1
-	local flip_lock = os.clock() + 1.2
+	local cw_c = corners[step_corner(corner_idx, 1)]
+	local ccw_c = corners[step_corner(corner_idx, -1)]
+	local cw_d = (cw_c.X - init_crab.X) * (cw_c.X - init_crab.X) + (cw_c.Z - init_crab.Z) * (cw_c.Z - init_crab.Z)
+	local ccw_d = (ccw_c.X - init_crab.X) * (ccw_c.X - init_crab.X) + (ccw_c.Z - init_crab.Z) * (ccw_c.Z - init_crab.Z)
+	local lap_dir = if cw_d >= ccw_d then 1 else -1
+local flip_lock = os.clock() + 1.2
 	local last_hit_flip = -99
 local unstuck_until = 0
 	local last_mat_check = 0
@@ -55699,7 +55704,8 @@ if crab_pos then
 			end
 		end
 
-if crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock then
+local emergency_block = crab_dist < 28 and crab_dot > 0.2
+		if (emergency_block or (crab_dist < 42 and crab_dot > 0.35 and now >= flip_lock)) then
 			lap_dir = -lap_dir
 			corner_idx = step_corner(corner_idx, lap_dir)
 			flip_lock = now + 2.0
