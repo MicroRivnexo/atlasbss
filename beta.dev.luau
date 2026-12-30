@@ -4329,54 +4329,48 @@ type PlanterItemSource__DARKLUA_TYPE_eB = {
 	read Fields: { string }?,
 }
 
-type DangerSpot__DARKLUA_TYPE_eC = {
-	Pos: Vector3,
-	Radius: number,
-	Until: number,
-}
-
-type NectarPreset__DARKLUA_TYPE_eD = {
+type NectarPreset__DARKLUA_TYPE_eC = {
 	read Name: string,
 	read Minimum: number,
 }
 
-type WantedNectar__DARKLUA_TYPE_eE = {
+type WantedNectar__DARKLUA_TYPE_eD = {
 	Name: string,
 	Hours: number,
 	Low: boolean,
 	Priority: number,
 }
 
-type Method__DARKLUA_TYPE_eF = {
+type Method__DARKLUA_TYPE_eE = {
 	read Check: () -> string?,
 	read Harvest: (planters: { Planter__DARKLUA_TYPE_a2}) -> boolean,
 	read Plant: () -> boolean,
 }
 
-type Toy__DARKLUA_TYPE_eG = {
+type Toy__DARKLUA_TYPE_eF = {
 	Instance: Instance,
 	Position: Vector3,
 }
 
-type Route__DARKLUA_TYPE_eH = {
+type Route__DARKLUA_TYPE_eG = {
 	Name: string,
 	Waypoints: Path__DARKLUA_TYPE_aF?,
 }
 
-type Target__DARKLUA_TYPE_eI = {
+type Target__DARKLUA_TYPE_eH = {
 	Pos: Vector3,
 	ArriveTime: number,
 	EndTime: number,
 }
 
-type AvoidZone__DARKLUA_TYPE_eJ = {
+type AvoidZone__DARKLUA_TYPE_eI = {
 	X: number,
 	Y: number,
 	Z: number,
 	RadiusSquared: number,
 }
 
-type CachedMesh__DARKLUA_TYPE_eK = {
+type CachedMesh__DARKLUA_TYPE_eJ = {
 	FieldPosition: Vector3,
 	FieldSize: Vector3,
 	Avoid: AvoidMap__DARKLUA_TYPE_bX,
@@ -4387,13 +4381,13 @@ type CachedMesh__DARKLUA_TYPE_eK = {
 	PointIds: { number },
 }
 
-type Zone__DARKLUA_TYPE_eL = {
+type Zone__DARKLUA_TYPE_eK = {
 	x: number,
 	z: number,
 	radius_sq: number,
 }
 
-type ZoneData__DARKLUA_TYPE_eM = {
+type ZoneData__DARKLUA_TYPE_eL = {
 	x: { number },
 	z: { number },
 	r: { number },
@@ -55434,8 +55428,9 @@ local LOOT_RADIUS = 75
 local FAIL_RETRY = 10
 local KILL_COOLDOWN = 60
 local COCO_SAFE_RADIUS = 21
-local DANGER_TTL = 3.2
-local DANGER_RADIUS = 28
+local COCO_LOOKAHEAD = 24
+local DIRECTION_LOCK = 1.6
+local HIT_FLIP_DEBOUNCE = 1.2
 
 local retry_at = 0
 
@@ -55512,80 +55507,6 @@ RunService.PreRender:Wait()
 State.Humanoid:Move(Vector3.zero, false)
 end
 
-local function dist_to_segment_sq(p: Vector3, a: Vector3, b: Vector3): number
-	local abx = b.X - a.X
-	local abz = b.Z - a.Z
-	local apx = p.X - a.X
-	local apz = p.Z - a.Z
-	local ab_len_sq = abx * abx + abz * abz
-	if ab_len_sq <= 1e-4 then
-		return apx * apx + apz * apz
-	end
-	local t = math.clamp((apx * abx + apz * abz) / ab_len_sq, 0, 1)
-	local cx = a.X + abx * t - p.X
-	local cz = a.Z + abz * t - p.Z
-	return cx * cx + cz * cz
-end
-
-local function dist_to_part_xz(rp: Vector3, part: BasePart): number
-	local local_p = part.CFrame:PointToObjectSpace(rp)
-	local half = part.Size * 0.5
-	local dx = math.max(math.abs(local_p.X) - half.X, 0)
-	local dz = math.max(math.abs(local_p.Z) - half.Z, 0)
-	return math.sqrt(dx * dx + dz * dz)
-end
-
-local function build_edge_points(center: Vector3, size: Vector3): { { Pos: Vector3, IsCorner: boolean } }
-
-local half_x = math.max(size.X * 0.5 - 8, 10)
-	local half_z = math.max(size.Z * 0.5 - 8, 10)
-	local min_x = center.X - half_x
-	local max_x = center.X + half_x
-	local min_z = center.Z - half_z
-	local max_z = center.Z + half_z
-	local y = center.Y
-
-local points: { { Pos: Vector3, IsCorner: boolean } } = {}
-	table.insert(points, { Pos = Vector3.new(min_x, y, min_z), IsCorner = true })
-	table.insert(points, { Pos = Vector3.new(max_x, y, min_z), IsCorner = true })
-	table.insert(points, { Pos = Vector3.new(min_x, y, max_z), IsCorner = true })
-	table.insert(points, { Pos = Vector3.new(max_x, y, max_z), IsCorner = true })
-
-local step = 6
-	local x = min_x + step
-	while x < max_x - 2 do
-		table.insert(points, { Pos = Vector3.new(x, y, min_z), IsCorner = false })
-		table.insert(points, { Pos = Vector3.new(x, y, max_z), IsCorner = false })
-		x += step
-	end
-
-local z = min_z + step
-	while z < max_z - 2 do
-		table.insert(points, { Pos = Vector3.new(min_x, y, z), IsCorner = false })
-		table.insert(points, { Pos = Vector3.new(max_x, y, z), IsCorner = false })
-		z += step
-	end
-
-local inner_hx = math.max(half_x - 10, 6)
-	local inner_hz = math.max(half_z - 10, 6)
-	local ix_min, ix_max = center.X - inner_hx, center.X + inner_hx
-	local iz_min, iz_max = center.Z - inner_hz, center.Z + inner_hz
-	local ix = ix_min
-	while ix <= ix_max + 1 do
-		table.insert(points, { Pos = Vector3.new(ix, y, iz_min), IsCorner = false })
-		table.insert(points, { Pos = Vector3.new(ix, y, iz_max), IsCorner = false })
-		ix += 12
-	end
-	local iz = iz_min + 12
-	while iz < iz_max - 2 do
-		table.insert(points, { Pos = Vector3.new(ix_min, y, iz), IsCorner = false })
-		table.insert(points, { Pos = Vector3.new(ix_max, y, iz), IsCorner = false })
-		iz += 12
-	end
-
-return points
-end
-
 local function get_crab_body(crab: Model): Vector3?
 	local body = crab:FindFirstChild"HumanoidRootPart"
 if body and body:IsA"BasePart"then
@@ -55595,150 +55516,6 @@ if body and body:IsA"BasePart"then
 		return crab.PrimaryPart.Position
 	end
 	return nil
-end
-
-local function is_point_safe(
-	p: Vector3,
-	crab_pos: Vector3?,
-	crab_parts: { BasePart },
-	coconuts: { Vector3 },
-	danger_spots: { DangerSpot__DARKLUA_TYPE_eC },
-	now: number
-): (boolean, number, number)
-	local min_coco_sq = math.huge
-	for _, cpos in coconuts do
-		local dx = p.X - cpos.X
-		local dz = p.Z - cpos.Z
-		local dsq = dx * dx + dz * dz
-		if dsq < min_coco_sq then
-			min_coco_sq = dsq
-		end
-	end
-
-local min_part_dist = math.huge
-	for _, part in crab_parts do
-		if part.Parent then
-			local d = dist_to_part_xz(p, part)
-			if d < min_part_dist then
-				min_part_dist = d
-			end
-		end
-	end
-
-local crab_dist = math.huge
-	if crab_pos then
-		local dx = p.X - crab_pos.X
-		local dz = p.Z - crab_pos.Z
-		crab_dist = math.sqrt(dx * dx + dz * dz)
-	end
-
-local safe_danger = true
-	for _, spot in danger_spots do
-		if now < spot.Until then
-			local dx = p.X - spot.Pos.X
-			local dz = p.Z - spot.Pos.Z
-			if dx * dx + dz * dz < spot.Radius * spot.Radius then
-				safe_danger = false
-				break
-			end
-		end
-	end
-
-local safe_coco = min_coco_sq >= COCO_SAFE_RADIUS * COCO_SAFE_RADIUS
-	local safe_part = min_part_dist >= 28
-	local safe_crab = crab_dist >= 48
-	local safe_xband = not crab_pos or math.abs(p.Z - crab_pos.Z) >= 24
-
-return (safe_coco and safe_part and safe_crab and safe_xband and safe_danger), crab_dist, min_part_dist
-end
-
-local function pick_safe_spot(
-	rp: Vector3,
-	points: { { Pos: Vector3, IsCorner: boolean } },
-	crab_pos: Vector3?,
-	crab_parts: { BasePart },
-	coconuts: { Vector3 },
-	danger_spots: { DangerSpot__DARKLUA_TYPE_eC },
-	now: number,
-	min_move: number?
-): Vector3
-	local best_pos = points[1].Pos
-	local best_score = -math.huge
-	local req_dist = min_move or 0
-
-for _, entry in points do
-		local p = entry.Pos
-		local move_dist = math.sqrt((p.X - rp.X) * (p.X - rp.X) + (p.Z - rp.Z) * (p.Z - rp.Z))
-		local safe, crab_dist, part_dist = is_point_safe(p, crab_pos, crab_parts, coconuts, danger_spots, now)
-
-local min_coco_dist = 999
-		for _, cpos in coconuts do
-			local dx = p.X - cpos.X
-			local dz = p.Z - cpos.Z
-			local d = math.sqrt(dx * dx + dz * dz)
-			if d < min_coco_dist then
-				min_coco_dist = d
-			end
-		end
-
-local score = (if safe then 1000 else 0)
-			+ math.min(crab_dist, 95) * 1.6
-			+ math.min(part_dist, 65) * 2.2
-			+ math.min(min_coco_dist, 42) * 3.0
-			+ (if entry.IsCorner then 12 else 0)
-
-if min_coco_dist < COCO_SAFE_RADIUS then
-			score -= 1000
-		end
-
-if req_dist > 0 then
-			if move_dist < req_dist then
-				score -= 220
-			elseif move_dist <= 55 then
-				score += 45
-			else
-				score -= (move_dist - 55) * 0.4
-			end
-		else
-			score -= move_dist * 0.8
-		end
-
-for _, spot in danger_spots do
-			if now < spot.Until then
-				local dx = p.X - spot.Pos.X
-				local dz = p.Z - spot.Pos.Z
-				local d = math.sqrt(dx * dx + dz * dz)
-				if d < spot.Radius then
-					score -= 400
-				end
-			end
-		end
-
-if crab_pos and dist_to_segment_sq(crab_pos, rp, p) < 1764 then
-			score -= 350
-		end
-		for _, part in crab_parts do
-			if part.Parent and dist_to_segment_sq(part.Position, rp, p) < 576 then
-				score -= 200
-				break
-			end
-		end
-
-for _, cpos in coconuts do
-			local start_dsq = (cpos.X - rp.X) * (cpos.X - rp.X) + (cpos.Z - rp.Z) * (cpos.Z - rp.Z)
-			if start_dsq > COCO_SAFE_RADIUS * COCO_SAFE_RADIUS and dist_to_segment_sq(cpos, rp, p) < COCO_SAFE_RADIUS * COCO_SAFE_RADIUS then
-				score -= 800
-				break
-			end
-		end
-
-if score > best_score then
-			best_score = score
-			best_pos = p
-		end
-	end
-
-return best_pos
 end
 
 local function find_crab(): Model?
@@ -55838,7 +55615,7 @@ if not crab then
 		return true
 	end
 
-console.Status(true, "Coconut Crab engaged — edge strafe")
+console.Status(true, "Coconut Crab engaged — far-edge lane")
 
 if crab and crab.Parent then
 		Items.CocoCrab = crab
@@ -55847,33 +55624,26 @@ if crab and crab.Parent then
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	local field_center = State.FieldPosition or State.Root.Position
 	local field_size = State.FieldSize or Vector3.new(108, 4, 76)
-	local edge_points = build_edge_points(field_center, field_size)
-math.max(field_size.X * 0.5 - 8, 10)
-math.max(field_size.Z * 0.5 - 8, 10)
+	local half_x = math.max(field_size.X * 0.5 - 8, 10)
+	local half_z = math.max(field_size.Z * 0.5 - 8, 10)
 
-local crab_parts: { BasePart } = {}
-	for _, desc in crab:GetDescendants() do
-		if desc:IsA"BasePart"and desc.Name ~= "HumanoidRootPart" then
-			local lname = string.lower(desc.Name)
-			if
-				desc.Size.Magnitude >= 4
-				or string.find(lname, "claw", 1, true)
-				or string.find(lname, "pincer", 1, true)
-				or string.find(lname, "arm", 1, true)
-			then
-				table.insert(crab_parts, desc)
-			end
-		end
-	end
+local init_crab_pos = get_crab_body(crab) or field_center
+	local along_x = math.abs(init_crab_pos.Z - field_center.Z) >= math.abs(init_crab_pos.X - field_center.X)
+	local lane_min = if along_x then field_center.X - half_x else field_center.Z - half_z
+	local lane_max = if along_x then field_center.X + half_x else field_center.Z + half_z
+	local fixed_far = if along_x
+		then field_center.Z + (if init_crab_pos.Z >= field_center.Z then -half_z else half_z)
+		else field_center.X + (if init_crab_pos.X >= field_center.X then -half_x else half_x)
 
-local anchor_target: Vector3?
+local start_lane = if along_x then State.Root.Position.X else State.Root.Position.Z
+	local direction = if math.abs(lane_max - start_lane) >= math.abs(lane_min - start_lane) then 1 else -1
+local lock_until = os.clock() + DIRECTION_LOCK
+	local last_hit_flip = -99
 local last_mat_check = 0
 	local last_hp = State.Humanoid.Health
-	local last_hit_at = -99
-local last_pos = State.Root.Position
+	local last_pos = State.Root.Position
 	local stuck_time = 0
 	local coconuts: { Vector3 } = {}
-	local danger_spots: { DangerSpot__DARKLUA_TYPE_eC } = {}
 
 while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled do
 		local now = os.clock()
@@ -55887,12 +55657,6 @@ while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and Sta
 			})
 		end
 
-for i = #danger_spots, 1, -1 do
-			if now >= danger_spots[i].Until then
-				table.remove(danger_spots, i)
-			end
-		end
-
 table.clear(coconuts)
 		for pos in Items.CrabCoconut do
 			table.insert(coconuts, pos)
@@ -55900,73 +55664,101 @@ table.clear(coconuts)
 
 local rp = State.Root.Position
 		local hp = State.Humanoid.Health
+		local player_lane = if along_x then rp.X else rp.Z
+		local player_perp = if along_x then rp.Z else rp.X
 
-if hp < last_hp then
-			last_hit_at = now
-			table.insert(danger_spots, { Pos = rp, Radius = DANGER_RADIUS, Until = now + DANGER_TTL })
-			anchor_target = nil
-			stuck_time = 0
+if hp < last_hp and now - last_hit_flip >= HIT_FLIP_DEBOUNCE then
+			last_hit_flip = now
+			direction = -direction
+			lock_until = now + DIRECTION_LOCK
 		end
 		last_hp = hp
 
-local crab_pos = get_crab_body(crab)
-		local here_safe = is_point_safe(rp, crab_pos, crab_parts, coconuts, danger_spots, now)
-		local target_invalid = if anchor_target
-			then not is_point_safe(anchor_target, crab_pos, crab_parts, coconuts, danger_spots, now)
-			else true
+local inside_coco: Vector3?
+local inside_dsq = math.huge
+		local blocked_ahead = false
+		local blocked_behind = false
 
-local path_blocked = false
-		if anchor_target and not target_invalid then
-			for _, cpos in coconuts do
-				local start_dsq = (cpos.X - rp.X) * (cpos.X - rp.X) + (cpos.Z - rp.Z) * (cpos.Z - rp.Z)
-				if start_dsq > COCO_SAFE_RADIUS * COCO_SAFE_RADIUS and dist_to_segment_sq(cpos, rp, anchor_target) < COCO_SAFE_RADIUS * COCO_SAFE_RADIUS then
-					path_blocked = true
-					break
-				end
+for _, cpos in coconuts do
+			local dx = cpos.X - rp.X
+			local dz = cpos.Z - rp.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < COCO_SAFE_RADIUS * COCO_SAFE_RADIUS and dsq < inside_dsq then
+				inside_dsq = dsq
+				inside_coco = cpos
 			end
-			if not path_blocked and crab_pos and dist_to_segment_sq(crab_pos, rp, anchor_target) < 1764 then
-				path_blocked = true
+
+local coco_lane = if along_x then cpos.X else cpos.Z
+			local coco_perp = if along_x then cpos.Z else cpos.X
+			if math.abs(coco_perp - fixed_far) < COCO_SAFE_RADIUS then
+				local delta = (coco_lane - player_lane) * direction
+				if delta > 0 and delta <= COCO_LOOKAHEAD then
+					blocked_ahead = true
+				elseif delta < 0 and -delta <= COCO_LOOKAHEAD then
+					blocked_behind = true
+				end
 			end
 		end
 
-if target_invalid or path_blocked or not here_safe then
+local move_vec = Vector3.zero
+		local should_move = true
 
-local req = if not here_safe then 0 else 16
-			anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now, req)
-		end
+if inside_coco then
 
-local target = anchor_target
-		if target then
-			local dx = target.X - rp.X
-			local dz = target.Z - rp.Z
-			local dist = math.sqrt(dx * dx + dz * dz)
-			if dist <= 5 then
-				anchor_target = pick_safe_spot(rp, edge_points, crab_pos, crab_parts, coconuts, danger_spots, now, 20)
-				local next_t = anchor_target
-				if next_t then
-					local ndx = next_t.X - rp.X
-					local ndz = next_t.Z - rp.Z
-					local ndist = math.sqrt(ndx * ndx + ndz * ndz)
-					if ndist > 0.5 then
-						State.Humanoid:Move(Vector3.new(ndx / ndist, 0, ndz / ndist), false)
-					end
-				end
+local ex = rp.X - inside_coco.X
+			local ez = rp.Z - inside_coco.Z
+			local ed = math.sqrt(ex * ex + ez * ez)
+			if ed > 0.1 then
+				move_vec = Vector3.new(ex / ed, 0, ez / ed)
 			else
-				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				move_vec = if along_x then Vector3.new(direction, 0, 0) else Vector3.new(0, 0, direction)
+			end
+		else
+			local end_coord = if direction == 1 then lane_max else lane_min
+			local dist_to_end = (end_coord - player_lane) * direction
+
+if dist_to_end <= 5 then
+
+direction = -direction
+				lock_until = now + DIRECTION_LOCK
+			elseif blocked_ahead then
+				if now >= lock_until and not blocked_behind then
+					direction = -direction
+					lock_until = now + DIRECTION_LOCK
+				else
+
+should_move = false
+				end
+			end
+
+if should_move then
+				local target_coord = if direction == 1 then lane_max else lane_min
+				local d_lane = target_coord - player_lane
+				local d_perp = (fixed_far - player_perp) * 2
+				local vx = if along_x then d_lane else d_perp
+				local vz = if along_x then d_perp else d_lane
+				local vlen = math.sqrt(vx * vx + vz * vz)
+				if vlen > 0.2 then
+					move_vec = Vector3.new(vx / vlen, 0, vz / vlen)
+				end
 			end
 		end
+
+State.Humanoid:Move(move_vec, false)
 
 local dt = RunService.PreRender:Wait()
-		if anchor_target then
+		if should_move and move_vec.Magnitude > 0.5 then
 			local new_pos = State.Root.Position
 			local moved = Vector3.new(new_pos.X - last_pos.X, 0, new_pos.Z - last_pos.Z).Magnitude
 			if moved < 0.15 then
 				stuck_time += dt
 				if stuck_time >= 0.35 then
-
-table.insert(danger_spots, { Pos = anchor_target, Radius = 16, Until = os.clock() + 4.0 })
 					Walk.Jump()
-					anchor_target = nil
+					local end_coord = if direction == 1 then lane_max else lane_min
+					if math.abs(end_coord - (if along_x then new_pos.X else new_pos.Z)) <= 18 then
+						direction = -direction
+						lock_until = os.clock() + DIRECTION_LOCK
+					end
 					stuck_time = 0
 				end
 			else
@@ -56631,7 +56423,7 @@ Config.OnChange("combo_field", refresh)
 return nil
 end __DARKLUA_BUNDLE_MODULES.ck=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ck if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ck=v end return v.c end end do local function __modImpl()
 
-local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eD }? } = {
+local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eC }? } = {
 	Blue = {
 		{ Name = "Comforting", Minimum = 18 },
 		{ Name = "Motivating", Minimum = 18 },
@@ -56715,7 +56507,7 @@ return false
 end
 
 local function find_best(): (PlanterTypeName__DARKLUA_TYPE_bu?, string?, string?)
-	local wanted: { WantedNectar__DARKLUA_TYPE_eE } = {}
+	local wanted: { WantedNectar__DARKLUA_TYPE_eD } = {}
 
 for _, nectar in Nectars do
 
@@ -56744,7 +56536,7 @@ if growing == 0 or growing == 1 and low then
 		end
 	end
 
-table.sort(wanted, function(a: WantedNectar__DARKLUA_TYPE_eE, b: WantedNectar__DARKLUA_TYPE_eE)
+table.sort(wanted, function(a: WantedNectar__DARKLUA_TYPE_eD, b: WantedNectar__DARKLUA_TYPE_eD)
 		if a.Low ~= b.Low then
 			return a.Low
 		elseif a.Low and a.Priority ~= b.Priority then
@@ -57060,7 +56852,7 @@ local QuestPlanters = __DARKLUA_BUNDLE_MODULES.cb()
 local Nectars = __DARKLUA_BUNDLE_MODULES.br()
 local NectarPresets = __DARKLUA_BUNDLE_MODULES.cl()
 
-local methods: { [string]: Method__DARKLUA_TYPE_eF? } = {
+local methods: { [string]: Method__DARKLUA_TYPE_eE? } = {
 	Nectar = __DARKLUA_BUNDLE_MODULES.cm(),
 	Cycles = __DARKLUA_BUNDLE_MODULES.cn(),
 	Manual = __DARKLUA_BUNDLE_MODULES.co(),
@@ -58525,7 +58317,7 @@ if scene then
 	end
 end
 
-local function DoToy(name: string, toy: Toy__DARKLUA_TYPE_eG, waypoints: Path__DARKLUA_TYPE_aF?): boolean
+local function DoToy(name: string, toy: Toy__DARKLUA_TYPE_eF, waypoints: Path__DARKLUA_TYPE_aF?): boolean
 	local console = assert(State.Console)
 	console.Status(true, "Doing", name)
 
@@ -58766,9 +58558,9 @@ if remaining > 0 then
 return ready, cooldown
 end
 
-local function get_next(ready: { [string]: Toy__DARKLUA_TYPE_n}): Route__DARKLUA_TYPE_eH?
+local function get_next(ready: { [string]: Toy__DARKLUA_TYPE_n}): Route__DARKLUA_TYPE_eG?
 	local start_pos = State.Root.Position
-	local best: Route__DARKLUA_TYPE_eH?
+	local best: Route__DARKLUA_TYPE_eG?
 	local best_cost = math.huge
 
 for name, toy in ready do
@@ -58818,7 +58610,7 @@ if name == "Night Memory Match" then
 		end
 
 if cost < best_cost then
-			local route: Route__DARKLUA_TYPE_eH = {
+			local route: Route__DARKLUA_TYPE_eG = {
 				Name = name,
 				Waypoints = if glue then nil else path,
 			}
@@ -58848,7 +58640,7 @@ while next(ready) and not context.Cancelled do
 			return false
 		end
 
-local route: Route__DARKLUA_TYPE_eH? = if in_cave and ready["Glue Dispenser"]
+local route: Route__DARKLUA_TYPE_eG? = if in_cave and ready["Glue Dispenser"]
 			then { Name = "Glue Dispenser" }
 			else get_next(ready)
 
@@ -59162,7 +58954,7 @@ local RETRY_COOLDOWN = 60
 
 local retry_at = 0
 
-local function find_toy(): Toy__DARKLUA_TYPE_eG?
+local function find_toy(): Toy__DARKLUA_TYPE_eF?
 	local toy = workspace.Toys:FindFirstChild(NAME)
 	local platform = if toy then toy:FindFirstChild"Platform"else nil
 
@@ -62118,7 +61910,7 @@ local function distance(from: Vector3, to: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
-local function can_arrive(target: Target__DARKLUA_TYPE_eI, arrival: number, background: boolean?): boolean
+local function can_arrive(target: Target__DARKLUA_TYPE_eH, arrival: number, background: boolean?): boolean
 	return arrival < target.ArriveTime and (not background or target.EndTime - arrival <= 1)
 end
 
@@ -62144,7 +61936,7 @@ while not context.Cancelled and not context.Cancelled2 do
 
 local now = os.clock()
 		local avoid = context.Avoid
-		local targets: { Target__DARKLUA_TYPE_eI } = {}
+		local targets: { Target__DARKLUA_TYPE_eH } = {}
 
 for pos, data in bucket do
 			local arrive_time = math.min(data.Start + fall_dur, data.End)
@@ -62157,7 +61949,7 @@ if GetField(pos, data, bucket, pos) == field then
 			end
 		end
 
-table.sort(targets, function(a: Target__DARKLUA_TYPE_eI, b: Target__DARKLUA_TYPE_eI)
+table.sort(targets, function(a: Target__DARKLUA_TYPE_eH, b: Target__DARKLUA_TYPE_eH)
 			return a.EndTime < b.EndTime
 		end)
 
@@ -62285,7 +62077,7 @@ local function get_axis_bounds(center: number, size: number): (number, number)
 	return start, steps + 1
 end
 
-local function hit(zones: { AvoidZone__DARKLUA_TYPE_eJ }, point: Vector3): boolean
+local function hit(zones: { AvoidZone__DARKLUA_TYPE_eI }, point: Vector3): boolean
 	local px, py, pz = point.X, point.Y, point.Z
 
 for _, zone in zones do
@@ -62310,7 +62102,7 @@ local waypoints: Waypoints__DARKLUA_TYPE_aH= {}
 	local connections: Connections__DARKLUA_TYPE_aG= {}
 
 local grid: { { number? } } = {}
-	local avoid_zones: { AvoidZone__DARKLUA_TYPE_eJ } = {}
+	local avoid_zones: { AvoidZone__DARKLUA_TYPE_eI } = {}
 
 if avoid then
 		for target, radius in avoid do
@@ -62435,9 +62227,9 @@ end __DARKLUA_BUNDLE_MODULES.de=function()local v=__DARKLUA_BUNDLE_MODULES.cache
 
 local GenerateMesh = __DARKLUA_BUNDLE_MODULES.de()
 
-local cached: CachedMesh__DARKLUA_TYPE_eK?
+local cached: CachedMesh__DARKLUA_TYPE_eJ?
 
-local function matches(mesh: CachedMesh__DARKLUA_TYPE_eK, field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bX?): boolean
+local function matches(mesh: CachedMesh__DARKLUA_TYPE_eJ, field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bX?): boolean
 	if mesh.FieldPosition ~= field_pos or mesh.FieldSize ~= field_size then
 		return false
 	end
@@ -62460,7 +62252,7 @@ if
 return count == mesh.AvoidCount
 end
 
-return function(field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bX?): CachedMesh__DARKLUA_TYPE_eK
+return function(field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bX?): CachedMesh__DARKLUA_TYPE_eJ
 	local old = cached
 	if old and matches(old, field_pos, field_size, avoid) then
 		return old
@@ -62485,7 +62277,7 @@ for id in waypoints do
 		table.insert(point_ids, id)
 	end
 
-local mesh: CachedMesh__DARKLUA_TYPE_eK = {
+local mesh: CachedMesh__DARKLUA_TYPE_eJ = {
 		FieldPosition = field_pos,
 		FieldSize = field_size,
 		Avoid = if avoid then table.clone(avoid) else {},
@@ -63787,10 +63579,10 @@ local Marks = Items.Mark
 local BALLOON_RADIUS = 10
 local CHECK_INTERVAL = 0.25
 
-local active_zones: { Zone__DARKLUA_TYPE_eL }?
+local active_zones: { Zone__DARKLUA_TYPE_eK }?
 local next_check = 0
 
-local function get_min_dist_sq(origin: Vector3, group: { Zone__DARKLUA_TYPE_eL }): number
+local function get_min_dist_sq(origin: Vector3, group: { Zone__DARKLUA_TYPE_eK }): number
 	local min_dist = math.huge
 	local ox = origin.X
 	local oz = origin.Z
@@ -63808,7 +63600,7 @@ if distance < min_dist then
 return min_dist
 end
 
-local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eM, pos: Vector3, radius: number)
+local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eL, pos: Vector3, radius: number)
 	local index = zone_data.count + 1
 	zone_data.count = index
 	zone_data.x[index] = pos.X
@@ -63817,7 +63609,7 @@ local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eM, pos: Vector3, radi
 	zone_data.counts[index] = 1
 end
 
-local function collect_zones(field: string): ZoneData__DARKLUA_TYPE_eM
+local function collect_zones(field: string): ZoneData__DARKLUA_TYPE_eL
 	local zone_data = {
 		x = {},
 		z = {},
@@ -63847,7 +63639,7 @@ if StateConfig.marks then
 return zone_data
 end
 
-local function build_group(zone_data: ZoneData__DARKLUA_TYPE_eM, center_index: number, expected_count: number): { Zone__DARKLUA_TYPE_eL }
+local function build_group(zone_data: ZoneData__DARKLUA_TYPE_eL, center_index: number, expected_count: number): { Zone__DARKLUA_TYPE_eK }
 	local x, z, r = zone_data.x, zone_data.z, zone_data.r
 	local center_x = x[center_index]
 	local center_z = z[center_index]
@@ -63883,7 +63675,7 @@ if distance < radius_sum * radius_sum then
 return group
 end
 
-local function find_best_overlap(zone_data: ZoneData__DARKLUA_TYPE_eM): { Zone__DARKLUA_TYPE_eL }?
+local function find_best_overlap(zone_data: ZoneData__DARKLUA_TYPE_eL): { Zone__DARKLUA_TYPE_eK }?
 	local total_zones = zone_data.count
 	if total_zones == 0 then
 		return nil
