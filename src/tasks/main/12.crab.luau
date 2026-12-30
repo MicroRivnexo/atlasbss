@@ -217,11 +217,10 @@ Manager.Add("crab", function(context)
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	const field_center = State.FieldPosition or Vector3.new(-254.48, 68.97, 469.46)
-	-- Use real FlowerZone.Size (State.FieldSize subtracts -10/-10)
-	-- Measured Coconut Field: Center=(-254.48, 68.97, 469.46), Size=(120.31, 1, 84.33), Rot=(0,0,0)
+	-- Keep a safe 10-stud buffer inside real FlowerZone.Size so we never walk off the cliff edge
 	const raw_size = if State.Field then State.Field.Size else Vector3.new(120.31, 1, 84.33)
-	const half_x = math.max(raw_size.X * 0.5 - 4, 10)
-	const half_z = math.max(raw_size.Z * 0.5 - 4, 10)
+	const half_x = math.max(raw_size.X * 0.5 - 10, 10)
+	const half_z = math.max(raw_size.Z * 0.5 - 10, 10)
 	const min_x = field_center.X - half_x
 	const max_x = field_center.X + half_x
 	const min_z = field_center.Z - half_z
@@ -327,12 +326,25 @@ Manager.Add("crab", function(context)
 		local should_move = true
 
 		if inside_coco then
-			-- Exit directly outside the falling coconut
+			-- Exit directly outside the falling coconut, clamped so we never walk off the field cliff
 			const ex = rp.X - inside_coco.X
 			const ez = rp.Z - inside_coco.Z
 			const ed = math.sqrt(ex * ex + ez * ez)
+			local vx, vz = 0, 0
 			if ed > 0.1 then
-				move_vec = Vector3.new(ex / ed, 0, ez / ed)
+				vx, vz = ex / ed, ez / ed
+			end
+			if (rp.X <= min_x and vx < 0) or (rp.X >= max_x and vx > 0) then
+				vx = 0
+			end
+			if (rp.Z <= min_z and vz < 0) or (rp.Z >= max_z and vz > 0) then
+				vz = 0
+			end
+			const vl = math.sqrt(vx * vx + vz * vz)
+			if vl > 0.1 then
+				move_vec = Vector3.new(vx / vl, 0, vz / vl)
+			else
+				move_vec = Vector3.new(if rp.X < field_center.X then 1 else -1, 0, if rp.Z < field_center.Z then 1 else -1).Unit
 			end
 		else
 			const target_x = if direction == 1 then max_x else min_x
