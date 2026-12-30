@@ -57,6 +57,10 @@ const function remove_ramp()
 	end
 end
 
+const function active(): boolean
+	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
+end
+
 const function has_glider(): boolean
 	return Remotes.Cache().EquippedParachute == "Glider"
 end
@@ -162,10 +166,6 @@ const function find_boss(): Model?
 	end
 
 	return nil
-end
-
-const function active(): boolean
-	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
 end
 
 const function walk_to(pos: Vector3, timeout: number): boolean
