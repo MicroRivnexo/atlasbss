@@ -55608,7 +55608,42 @@ if crab and crab.Parent then
 	local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Coconut Crab"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Coconut Crab"] else nil
 	local field_center = State.FieldPosition or State.Root.Position
-	Manager.EnabledTasks.avoidcrab = true
+	local claw_parts: { BasePart } = {}
+	for _, desc in crab:GetDescendants() do
+		if desc:IsA"BasePart"then
+			local name = string.lower(desc.Name)
+			if string.find(name, "claw", 1, true) or string.find(name, "pincer", 1, true) or string.find(name, "arm", 1, true) then
+				table.insert(claw_parts, desc)
+			end
+		end
+	end
+
+local last_cancel = 0
+	local claw_watch = RunService.Heartbeat:Connect(function()
+		if not Manager.EnabledTasks.avoidcrab or not crab.Parent or not StateConfig.autofarm or not StateConfig.crab then
+			return
+		end
+		local now = os.clock()
+		if now - last_cancel < 0.25 then
+			return
+		end
+
+local rp = State.Root.Position
+		for _, claw in claw_parts do
+			if claw.Parent then
+				local cp = claw.Position
+				local dx = cp.X - rp.X
+				local dz = cp.Z - rp.Z
+				if dx * dx + dz * dz < 484 then
+					last_cancel = now
+					Context.Cancelled2 = true
+					return
+				end
+			end
+		end
+	end)
+
+Manager.EnabledTasks.avoidcrab = true
 
 while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and StateConfig.crab and not Context.Cancelled and RunService.Heartbeat:Wait() do
 		if stingers or starsaw or StateConfig.crab_oil then
@@ -55623,7 +55658,8 @@ while crab.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm and Sta
 Farm()
 	end
 
-Manager.EnabledTasks.avoidcrab = nil
+claw_watch:Disconnect()
+	Manager.EnabledTasks.avoidcrab = nil
 	if Context.Cancelled or not StateConfig.autofarm or not StateConfig.crab then
 		return false
 	end
@@ -61036,16 +61072,59 @@ local Player = __DARKLUA_BUNDLE_MODULES.a()
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local AvoidContext = __DARKLUA_BUNDLE_MODULES.cW()
 
-local last_coconut_count = 0
+local seen_coconuts: { [Vector3]: boolean } = {}
+local total_coconuts = 0
 local z_sweep_counter = 0
 local z_sweep_until = 0
+local cached_crab: Model? local claw_parts: { BasePart } = {}
+
+local function snap(n: number, step: number): number
+	return math.floor(n / step + 0.5) * step
+end
+
+local function get_floor_y(): number
+	local field_pos = State.FieldPosition
+	local field_size = State.FieldSize
+	if field_pos and field_size then
+		return math.floor(field_pos.Y - field_size.Y * 0.5 + 1)
+	end
+	return math.floor(State.Root.Position.Y)
+end
+
+local function refresh_claw_parts(crab: Model)
+	if cached_crab == crab then
+		return
+	end
+
+cached_crab = crab
+	table.clear(claw_parts)
+
+for _, desc in crab:GetDescendants() do
+		if desc:IsA"BasePart"then
+			local name = string.lower(desc.Name)
+			if string.find(name, "claw", 1, true) or string.find(name, "pincer", 1, true) or string.find(name, "arm", 1, true) then
+				table.insert(claw_parts, desc)
+			end
+		end
+	end
+end
+
+local function reset_state()
+	table.clear(seen_coconuts)
+	total_coconuts = 0
+	z_sweep_counter = 0
+	z_sweep_until = 0
+	cached_crab = nil
+	table.clear(claw_parts)
+end
 
 local function find_crab(): Model?
 	if Items.CocoCrab and Items.CocoCrab.Parent then
 		return Items.CocoCrab
 	end
 
-local monsters = workspace:FindFirstChild"Monsters"	if not monsters then
+local monsters = workspace:FindFirstChild"Monsters"
+if not monsters then
 		return nil
 	end
 
@@ -61077,9 +61156,7 @@ Manager.Add("avoidcrab", function(context)
 local crab = find_crab()
 	if not crab or not crab.Parent then
 		Manager.EnabledTasks.avoidcrab = nil
-		last_coconut_count = 0
-		z_sweep_counter = 0
-		z_sweep_until = 0
+		reset_state()
 		return true
 	end
 
@@ -61088,36 +61165,54 @@ if not body or not body:IsA"BasePart"then
 		return true
 	end
 
+refresh_claw_parts(crab)
+
 local avoid = AvoidContext(context)
-	local crab_pos = body.Position
 	local now = os.clock()
+	local floor_y = get_floor_y()
+	local raw_pos = body.Position
 
-avoid[crab_pos] = 32
+local crab_pos = Vector3.new(snap(raw_pos.X, 2), floor_y, snap(raw_pos.Z, 2))
 
-local coconut_count = 0
+avoid[crab_pos] = 48
+
+local active_coconuts: { [Vector3]: boolean } = {}
 	for pos in Items.CrabCoconut do
-		avoid[pos] = 22
-		coconut_count += 1
-	end
+		active_coconuts[pos] = true
+		avoid[Vector3.new(pos.X, floor_y, pos.Z)] = 23
 
-if coconut_count > last_coconut_count then
-		z_sweep_counter += coconut_count - last_coconut_count
-		if z_sweep_counter >= 8 then
-			z_sweep_counter = 0
-			z_sweep_until = now + 2.5
+if not seen_coconuts[pos] then
+			seen_coconuts[pos] = true
+			total_coconuts += 1
+			z_sweep_counter += 1
+			if z_sweep_counter >= 8 then
+				z_sweep_counter = 0
+				z_sweep_until = now + 3.0
+			end
 		end
 	end
-	last_coconut_count = coconut_count
-
-for i = 1, 4 do
-		avoid[crab_pos + Vector3.new(28 * i, 0, 0)] = 20
-		avoid[crab_pos + Vector3.new(-28* i, 0, 0)] = 20
+	for pos in seen_coconuts do
+		if not active_coconuts[pos] then
+			seen_coconuts[pos] = nil
+		end
 	end
 
-if now < z_sweep_until then
-		for i = 1, 3 do
-			avoid[crab_pos + Vector3.new(0, 0, 34 * i)] = 26
-			avoid[crab_pos + Vector3.new(0, 0, -34* i)] = 26
+for i = 1, 5 do
+		avoid[crab_pos + Vector3.new(28 * i, 0, 0)] = 28
+		avoid[crab_pos + Vector3.new(-28* i, 0, 0)] = 28
+	end
+
+if total_coconuts == 0 or now < z_sweep_until then
+		for i = 1, 4 do
+			avoid[crab_pos + Vector3.new(0, 0, 34 * i)] = 32
+			avoid[crab_pos + Vector3.new(0, 0, -34* i)] = 32
+		end
+	end
+
+for _, claw in claw_parts do
+		if claw.Parent then
+			local cp = claw.Position
+			avoid[Vector3.new(snap(cp.X, 4), floor_y, snap(cp.Z, 4))] = 22
 		end
 	end
 

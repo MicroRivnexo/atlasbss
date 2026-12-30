@@ -50864,7 +50864,42 @@ if q and q.Parent then
 	local s = if af.stingers then af.stingers_wl["Coconut Crab"] else nil
 	local t = if af.starsaw then af.starsaw_wl["Coconut Crab"] else nil
 	local u = ac.FieldPosition or ac.Root.Position
-	ab.EnabledTasks.avoidcrab = true
+	local v= {}
+	for w, x in q:GetDescendants() do
+		if x:IsA"BasePart"then
+			local y = string.lower(x.Name)
+			if string.find(y, "claw", 1, true) or string.find(y, "pincer", 1, true) or string.find(y, "arm", 1, true) then
+				table.insert(v, x)
+			end
+		end
+	end
+
+local w = 0
+	local x = ai.Heartbeat:Connect(function()
+		if not ab.EnabledTasks.avoidcrab or not q.Parent or not af.autofarm or not af.crab then
+			return
+		end
+		local x = os.clock()
+		if x - w < 0.25 then
+			return
+		end
+
+local y = ac.Root.Position
+		for z, A in v do
+			if A.Parent then
+				local B = A.Position
+				local C = B.X - y.X
+				local D = B.Z - y.Z
+				if C * C + D * D < 484 then
+					w = x
+					ad.Cancelled2 = true
+					return
+				end
+			end
+		end
+	end)
+
+ab.EnabledTasks.avoidcrab = true
 
 while q.Parent and ac.Humanoid.Health > 0 and af.autofarm and af.crab and not ad.Cancelled and ai.Heartbeat:Wait() do
 		if s or t or af.crab_oil then
@@ -50879,7 +50914,8 @@ while q.Parent and ac.Humanoid.Health > 0 and af.autofarm and af.crab and not ad
 f()
 	end
 
-ab.EnabledTasks.avoidcrab = nil
+x:Disconnect()
+	ab.EnabledTasks.avoidcrab = nil
 	if ad.Cancelled or not af.autofarm or not af.crab then
 		return false
 	end
@@ -56282,92 +56318,151 @@ local ad = a.a()
 local ae = a.x().Items
 local af = a.cT()
 
-local ag = 0
+local ag= {}
 local ah = 0
 local ai = 0
+local aj = 0
+local ak local b= {}
 
-local function aj()	if ae.CocoCrab and ae.CocoCrab.Parent then
+local function c(d, e)
+return math.floor(d / e + 0.5) * e
+end
+
+local function d()
+local e = ac.FieldPosition
+	local f = ac.FieldSize
+	if e and f then
+		return math.floor(e.Y - f.Y * 0.5 + 1)
+	end
+	return math.floor(ac.Root.Position.Y)
+end
+
+local function e(f)
+	if ak == f then
+		return
+	end
+
+ak = f
+	table.clear(b)
+
+for g, h in f:GetDescendants() do
+		if h:IsA"BasePart"then
+			local i = string.lower(h.Name)
+			if string.find(i, "claw", 1, true) or string.find(i, "pincer", 1, true) or string.find(i, "arm", 1, true) then
+				table.insert(b, h)
+			end
+		end
+	end
+end
+
+local function f()
+	table.clear(ag)
+	ah = 0
+	ai = 0
+	aj = 0
+	ak = nil
+	table.clear(b)
+end
+
+local function g()
+if ae.CocoCrab and ae.CocoCrab.Parent then
 		return ae.CocoCrab
 	end
 
-local ak = workspace:FindFirstChild"Monsters"
-if not ak then
+local h = workspace:FindFirstChild"Monsters"
+if not h then
 		return nil
 	end
 
-local b
-for c, d in ak:GetChildren() do
-		if d:IsA"Model"and string.find(d.Name, "Coconut Crab", 1, true) then
-			local e = d:FindFirstChild"Target"
-if e and e:IsA"ObjectValue"then
-				local f = e.Value
-				if f == ad or (f and f.Name == ad.Name) then
-					return d
-				elseif f == nil and not b then
-					b = d
+local i
+for j, k in h:GetChildren() do
+		if k:IsA"Model"and string.find(k.Name, "Coconut Crab", 1, true) then
+			local l = k:FindFirstChild"Target"
+if l and l:IsA"ObjectValue"then
+				local m = l.Value
+				if m == ad or (m and m.Name == ad.Name) then
+					return k
+				elseif m == nil and not i then
+					i = k
 				end
-			elseif not b then
-				b = d
+			elseif not i then
+				i = k
 			end
 		end
 	end
 
-return b
+return i
 end
 
-ab.Add("avoidcrab", function(ak)
+ab.Add("avoidcrab", function(h)
 	if ac.FieldName ~= "Coconut Field" then
 		return true
 	end
 
-local b = aj()
-	if not b or not b.Parent then
+local i = g()
+	if not i or not i.Parent then
 		ab.EnabledTasks.avoidcrab = nil
-		ag = 0
-		ah = 0
-		ai = 0
+		f()
 		return true
 	end
 
-local c = b:FindFirstChild"HumanoidRootPart"
-if not c or not c:IsA"BasePart"then
+local j = i:FindFirstChild"HumanoidRootPart"
+if not j or not j:IsA"BasePart"then
 		return true
 	end
 
-local d = af(ak)
-	local e = c.Position
-	local f = os.clock()
+e(i)
 
-d[e] = 32
+local k = af(h)
+	local l = os.clock()
+	local m = d()
+	local n = j.Position
 
-local g = 0
-	for h in ae.CrabCoconut do
-		d[h] = 22
-		g += 1
-	end
+local o = Vector3.new(c(n.X, 2), m, c(n.Z, 2))
 
-if g > ag then
-		ah += g - ag
-		if ah >= 8 then
-			ah = 0
-			ai = f + 2.5
+k[o] = 48
+
+local p= {}
+	for q in ae.CrabCoconut do
+		p[q] = true
+		k[Vector3.new(q.X, m, q.Z)] = 23
+
+if not ag[q] then
+			ag[q] = true
+			ah += 1
+			ai += 1
+			if ai >= 8 then
+				ai = 0
+				aj = l + 3.0
+			end
 		end
 	end
-	ag = g
-
-for h = 1, 4 do
-		d[e + Vector3.new(28 * h, 0, 0)] = 20
-		d[e + Vector3.new(-28* h, 0, 0)] = 20
-	end
-
-if f < ai then
-		for h = 1, 3 do
-			d[e + Vector3.new(0, 0, 34 * h)] = 26
-			d[e + Vector3.new(0, 0, -34* h)] = 26
+	for q in ag do
+		if not p[q] then
+			ag[q] = nil
 		end
 	end
 
-ak.Range = nil
+for q = 1, 5 do
+		k[o + Vector3.new(28 * q, 0, 0)] = 28
+		k[o + Vector3.new(-28* q, 0, 0)] = 28
+	end
+
+if ah == 0 or l < aj then
+		for q = 1, 4 do
+			k[o + Vector3.new(0, 0, 34 * q)] = 32
+			k[o + Vector3.new(0, 0, -34* q)] = 32
+		end
+	end
+
+for q, r in b do
+		if r.Parent then
+			local s = r.Position
+			k[Vector3.new(c(s.X, 4), m, c(s.Z, 4))] = 22
+		end
+	end
+
+h.Range = nil
 	return true
 end, true, { "NoField" })
 
