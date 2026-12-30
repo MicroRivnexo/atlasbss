@@ -55624,8 +55624,8 @@ if crab and crab.Parent then
 	local field_center = State.FieldPosition or Vector3.new(-254.48, 68.97, 469.46)
 
 local raw_size = if State.Field then State.Field.Size else Vector3.new(120.31, 1, 84.33)
-	local half_x = math.max(raw_size.X * 0.5 - 4, 10)
-	local half_z = math.max(raw_size.Z * 0.5 - 4, 10)
+	local half_x = math.max(raw_size.X * 0.5 - 10, 10)
+	local half_z = math.max(raw_size.Z * 0.5 - 10, 10)
 	local min_x = field_center.X - half_x
 	local max_x = field_center.X + half_x
 	local min_z = field_center.Z - half_z
@@ -55729,8 +55729,21 @@ if inside_coco then
 local ex = rp.X - inside_coco.X
 			local ez = rp.Z - inside_coco.Z
 			local ed = math.sqrt(ex * ex + ez * ez)
+			local vx, vz = 0, 0
 			if ed > 0.1 then
-				move_vec = Vector3.new(ex / ed, 0, ez / ed)
+				vx, vz = ex / ed, ez / ed
+			end
+			if (rp.X <= min_x and vx < 0) or (rp.X >= max_x and vx > 0) then
+				vx = 0
+			end
+			if (rp.Z <= min_z and vz < 0) or (rp.Z >= max_z and vz > 0) then
+				vz = 0
+			end
+			local vl = math.sqrt(vx * vx + vz * vz)
+			if vl > 0.1 then
+				move_vec = Vector3.new(vx / vl, 0, vz / vl)
+			else
+				move_vec = Vector3.new(if rp.X < field_center.X then 1 else -1, 0, if rp.Z < field_center.Z then 1 else -1).Unit
 			end
 		else
 			local target_x = if direction == 1 then max_x else min_x
