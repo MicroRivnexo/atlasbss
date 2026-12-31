@@ -15,6 +15,7 @@ const FieldNames = Field.FieldNames
 const FieldAvailable = require("@s/features/field_available")
 const FindWinds = require("@s/features/winds")
 const PetalFields = require("@s/utils/constants/petal_fields")
+const TaskPrioTokens = require("@s/listeners/state").Items.TaskPrioTokens
 
 const field_fallbacks: { [string]: { string }? } = {
 	["Stump Field"] = { "Pine Tree Forest", "Bamboo Field" },
@@ -83,6 +84,8 @@ const function get_target(quest: Types.QuestData): string
 		return "duped tokens"
 	elseif quest.Type == "Tokens" then
 		return "tokens"
+	elseif quest.Type == "Snowflake" then
+		return "snowflakes"
 	elseif quest.Type == "Goo" then
 		return "goo"
 	end
@@ -91,9 +94,15 @@ const function get_target(quest: Types.QuestData): string
 	return if quest.Color then `{string.lower(quest.Color)} {name}` else name
 end
 
+local snowflake_quest_active = false
+
 Manager.Add("quests", function(context)
 	Quests.Refresh()
 	table.clear(QuestTasks)
+	if snowflake_quest_active then
+		snowflake_quest_active = false
+		TaskPrioTokens.Snowflake = nil
+	end
 
 	if StateConfig.winds_farm and StateConfig.winds_ignore_quests and FindWinds() then
 		StateQuests.Current = nil
@@ -112,6 +121,9 @@ Manager.Add("quests", function(context)
 
 		if quest.Type == "Duped" then
 			QuestTasks.DupedTokens = true
+		elseif quest.Type == "Snowflake" then
+			snowflake_quest_active = true
+			TaskPrioTokens.Snowflake = true
 		elseif quest.Type == "Petals" then
 			QuestTasks.Petals = true
 			QuestTasks.Blooms = StateConfig.quest_near_blooms or nil

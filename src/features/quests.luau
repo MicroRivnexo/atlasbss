@@ -100,6 +100,8 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 			return "Rage"
 		elseif StateConfig.quest_planters and task_info.Tag and string.find(task_info.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif task_info.Tag == "Snowflake" or task_info.Tag == "Snowflakes" then
+			return if StateConfig.quest_pollen then "Snowflake" else nil
 		elseif task_info.Zone and FieldNames[task_info.Zone] then
 			return if StateConfig.quest_pollen then "Tokens" else nil
 		elseif type(task_info.Tag) == "string" then
@@ -136,6 +138,9 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 	elseif task_info.Type == "Have Bees" then
 		return if StateConfig.quest_level_bees and task_info.Level then "Level" else nil
 	elseif task_info.Type == "Collect Items" then
+		if task_info.Item == "Snowflake" then
+			return if StateConfig.quest_pollen then "Snowflake" else nil
+		end
 		return if StateConfig.quest_planters and task_info.Source == "Planter" then "Planter Items" else nil
 	elseif task_info.Type == "Collect Nectar" then
 		return if StateConfig.quest_planters and task_info.NectarType then "Planter Nectar" else nil
@@ -329,6 +334,11 @@ const function Refresh()
 							continue
 						end
 						quest.Field = field
+						quest.NPC = quest_data.NPC
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
+						table.insert(list, quest)
+					elseif quest_type == "Snowflake" then
+						quest.Field = StateConfig.field
 						quest.NPC = quest_data.NPC
 						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(list, quest)

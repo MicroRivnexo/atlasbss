@@ -205,7 +205,11 @@ const function collect_loot(name: string, platform_pos: Vector3): boolean
 		end
 	end
 
-	--todo snowflake priority.sprout["6087969886"] = true
+	const priority = if name == "Snow Machine" then "Snowflake" else nil
+	const had_priority = if priority then Items.TaskPrioTokens[priority] else nil
+	if priority then
+		Items.TaskPrioTokens[priority] = true
+	end
 
 	const old = table.clone(Context)
 	const end_time = os.clock() + (if field then 35 else 5)
@@ -213,6 +217,10 @@ const function collect_loot(name: string, platform_pos: Vector3): boolean
 	while not Context.Cancelled and State.Active and StateConfig.autofarm and os.clock() < end_time do
 		Farm(options)
 		Heartbeat:Wait()
+	end
+
+	if priority then
+		Items.TaskPrioTokens[priority] = had_priority
 	end
 
 	if Context.Cancelled then
