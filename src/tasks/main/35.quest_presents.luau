@@ -37,6 +37,18 @@ const PRESENT_ORDER: { PresentTarget } = {
 
 const SKIP_COOLDOWN = 300
 const skip_until: { [string]: number } = {}
+local last_skip_log = 0
+
+const function log_skip(msg: string)
+	const now = os.clock()
+	if now - last_skip_log >= 20 then
+		last_skip_log = now
+		const console = State.Console
+		if console then
+			console.Log(msg)
+		end
+	end
+end
 
 const function has_delivered_flag(flags: any, npc_name: string): boolean
 	if type(flags) ~= "table" then
@@ -119,13 +131,16 @@ Manager.Add("quest_presents", function()
 	end
 
 	const data = Remotes.Cache() :: any
-	const presents = tonumber(data.Eggs and data.Eggs.Present) or 0
+	const eggs = data and data.Eggs
+	const presents = tonumber(eggs and (eggs.Present or eggs["Present"])) or 0
 	if presents < 1 then
+		log_skip(`[Present] Skipped: no Presents in inventory (count={presents})`)
 		return true
 	end
 
 	const npc_name, npc, platform = find_target_npc(data)
 	if not npc_name or not npc or not platform then
+		log_skip(`[Present] Skipped: no eligible NPC found (presents={presents}, bees={State.Bees}, panda={StateConfig.quest_presents_panda})`)
 		return true
 	end
 
@@ -172,6 +187,7 @@ end)
 
 const function refresh()
 	table.clear(skip_until)
+	last_skip_log = 0
 	Quests.Reset()
 	const enabled = StateConfig.autofarm and StateConfig.quest_enabled and StateConfig.quest_presents
 	Manager.Cancel("quest_presents", enabled, State.Task1, "Cancelled", true)
