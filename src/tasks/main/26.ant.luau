@@ -117,7 +117,7 @@ const function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } })
 	return true
 end
 
-const function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: number } }
+const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): { { Pos: Vector3, R: number } }
 	const avoid: { { Pos: Vector3, R: number } } = {}
 	const monsters = workspace:FindFirstChild("Monsters")
 	if monsters then
@@ -129,6 +129,13 @@ const function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: numb
 					table.insert(avoid, { Pos = hrp.Position, R = r })
 				end
 			end
+		end
+	end
+
+	-- Ant fire hazards (FireParticles parent parts on workspace.Flowers, radius 8)
+	for fire_part in ant_fires do
+		if fire_part.Parent and fire_part:IsA("BasePart") then
+			table.insert(avoid, { Pos = fire_part.Position, R = 8 })
 		end
 	end
 
@@ -149,6 +156,47 @@ const function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: numb
 	end
 
 	return avoid
+end
+
+const function find_safe_token(
+	field_pos: Vector3,
+	half_x: number,
+	half_z: number,
+	avoid: { { Pos: Vector3, R: number } }
+): Vector3?
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	if not collectibles then
+		return nil
+	end
+
+	const rp = State.Root.Position
+	local best: Vector3? = nil
+	local best_dist_sq = math.huge
+
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
+			continue
+		end
+
+		const p = item.Position
+		if math.abs(p.X - field_pos.X) > half_x or math.abs(p.Z - field_pos.Z) > half_z then
+			continue
+		end
+
+		if not is_safe_point(p, avoid) then
+			continue
+		end
+
+		const dx = p.X - rp.X
+		const dz = p.Z - rp.Z
+		const dsq = dx * dx + dz * dz
+		if dsq > 9 and dsq < best_dist_sq then
+			best_dist_sq = dsq
+			best = p
+		end
+	end
+
+	return best
 end
 
 Manager.Add("antchallenge", function(context)
@@ -230,16 +278,42 @@ Manager.Add("antchallenge", function(context)
 	Field.Set("Ant Field", true)
 	console.Status(true, "Farming Ant Challenge")
 
-	const field_pos = State.FieldPosition or State.Root.Position
-	const field_size = State.FieldSize or Vector3.new(120, 4, 40)
-	const half_x = math.max(field_size.X * 0.5 - 4, 10)
-	const half_z = math.max(field_size.Z * 0.5 - 4, 6)
+	const ant_zone = workspace.FlowerZones:FindFirstChild("Ant Field")
+	const field_pos = if ant_zone and ant_zone:IsA("BasePart") then ant_zone.Position else (State.FieldPosition or State.Root.Position)
+	const zone_size = if ant_zone and ant_zone:IsA("BasePart") then ant_zone.Size else (State.FieldSize or Vector3.new(120, 4, 40))
+	const half_x = math.max(zone_size.X * 0.5 - 3, 10)
+	const half_z = math.max(zone_size.Z * 0.5 - 3, 6)
 
 	local mower_lane: string? = nil
 	const obstacles = toy:FindFirstChild("Obstacles")
 	const obs_conn = if obstacles
 		then obstacles.ChildRemoved:Connect(function()
 			mower_lane = nil
+		end)
+		else nil
+
+	-- Track active FireParticles inside workspace.Flowers (exact atlas v1.lua source)
+	const ant_fires: { [Instance]: boolean? } = {}
+	const flowers = workspace:FindFirstChild("Flowers")
+	if flowers then
+		for _, desc in flowers:GetDescendants() do
+			if desc.Name == "FireParticles" and desc.Parent and desc.Parent:IsA("BasePart") then
+				ant_fires[desc.Parent] = true
+			end
+		end
+	end
+	const fire_add_conn = if flowers
+		then flowers.DescendantAdded:Connect(function(desc)
+			if desc.Name == "FireParticles" and desc.Parent and desc.Parent:IsA("BasePart") then
+				ant_fires[desc.Parent] = true
+			end
+		end)
+		else nil
+	const fire_rem_conn = if flowers
+		then flowers.DescendantRemoving:Connect(function(desc)
+			if desc.Name == "FireParticles" and desc.Parent then
+				ant_fires[desc.Parent] = nil
+			end
 		end)
 		else nil
 
@@ -293,22 +367,29 @@ Manager.Add("antchallenge", function(context)
 			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
 		end
 
+		const prev_lane = mower_lane
 		if (l_door1 and l_door1.BrickColor.Name == "Really red") or (r_door1 and r_door1.BrickColor.Name == "Really red") then
 			mower_lane = "front"
 		elseif (l_door2 and l_door2.BrickColor.Name == "Really red") or (r_door2 and r_door2.BrickColor.Name == "Really red") then
 			mower_lane = "middle"
 		end
+		if mower_lane ~= prev_lane and mower_lane ~= nil then
+			next_move = 0
+		end
 
 		if now >= next_move then
-			const avoid = collect_ant_avoid(mower_lane)
-			local chosen: Vector3? = nil
-			for _ = 1, 20 do
-				const tx = field_pos.X + math.random(-half_x, half_x)
-				const tz = field_pos.Z + math.random(-half_z, half_z)
-				const cand = Vector3.new(tx, field_pos.Y, tz)
-				if is_safe_point(cand, avoid) then
-					chosen = cand
-					break
+			const avoid = collect_ant_avoid(mower_lane, ant_fires)
+			-- Prefer nearest safe token/loot inside Ant Field, otherwise move to a safe spot
+			local chosen = find_safe_token(field_pos, half_x, half_z, avoid)
+			if not chosen then
+				for _ = 1, 20 do
+					const tx = field_pos.X + math.random(-half_x, half_x)
+					const tz = field_pos.Z + math.random(-half_z, half_z)
+					const cand = Vector3.new(tx, field_pos.Y, tz)
+					if is_safe_point(cand, avoid) then
+						chosen = cand
+						break
+					end
 				end
 			end
 
@@ -333,10 +414,16 @@ Manager.Add("antchallenge", function(context)
 	if obs_conn then
 		obs_conn:Disconnect()
 	end
+	if fire_add_conn then
+		fire_add_conn:Disconnect()
+	end
+	if fire_rem_conn then
+		fire_rem_conn:Disconnect()
+	end
 
 	State.SprinklersField = nil
 	retry_at = os.clock() + 5
-	return not Context.Cancelled
+	return true
 end)
 
 const function refresh()
