@@ -203,20 +203,25 @@ const function find_safe_token(
 	half_x: number,
 	half_z: number,
 	avoid: { { Pos: Vector3, R: number } },
-	min_dist_sq: number?
-): Vector3?
+	skip_tokens: { [Instance]: number },
+	now: number
+): BasePart?
 	const collectibles = workspace:FindFirstChild("Collectibles")
 	if not collectibles then
 		return nil
 	end
 
 	const rp = State.Root.Position
-	const min_sq = min_dist_sq or 9
-	local best: Vector3? = nil
-	local best_dist_sq = math.huge
+	local best: BasePart? = nil
+	local best_score = math.huge
 
 	for _, item in collectibles:GetChildren() do
 		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
+			continue
+		end
+
+		const skip_until = skip_tokens[item]
+		if skip_until and now < skip_until then
 			continue
 		end
 
@@ -232,17 +237,18 @@ const function find_safe_token(
 		const dx = p.X - rp.X
 		const dz = p.Z - rp.Z
 		const dsq = dx * dx + dz * dz
-		if dsq <= min_sq then
+		if dsq <= 4 then
+			skip_tokens[item] = now + 1.5
 			continue
 		end
 
 		-- Slightly prefer tokens closer to the center of Ant Field instead of far corners
 		const cdx = p.X - field_pos.X
 		const cdz = p.Z - field_pos.Z
-		const score = dsq + (cdx * cdx + cdz * cdz) * 0.35
-		if score < best_dist_sq then
-			best_dist_sq = score
-			best = p
+		const score = dsq + (cdx * cdx + cdz * cdz) * 0.25
+		if score < best_score then
+			best_score = score
+			best = item
 		end
 	end
 
@@ -384,7 +390,9 @@ Manager.Add("antchallenge", function(context)
 	local next_dig = 0
 	local next_move = 0
 	local last_mat = 0
+	local current_token: BasePart? = nil
 	local current_goal: Vector3? = nil
+	const skip_tokens: { [Instance]: number } = {}
 	const deadline = os.clock() + 300
 
 	while
@@ -430,16 +438,39 @@ Manager.Add("antchallenge", function(context)
 
 		const avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
 		const rp = State.Root.Position
-		-- Immediately cancel the current MoveTo if an ant/fire/mower entered our path or current spot
-		const must_reroute = now >= next_move
-			or (has_ants and not is_safe_point(rp, avoid))
-			or (current_goal ~= nil and not is_path_safe(rp, current_goal, avoid))
 
-		if must_reroute then
-			-- When no ants are alive, aggressively farm tokens/flowers to fill the spawn quota faster
-			const min_tok_sq = if has_ants then 9 else 4
-			const max_step = if has_ants then 0.35 else 0.4
-			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
+		-- Validate committed token: keep running straight to it until picked up or blocked
+		if current_token then
+			if not current_token.Parent or current_token.Transparency >= 0.7 then
+				current_token = nil
+				current_goal = nil
+			else
+				const tp = current_token.Position
+				const tdx = tp.X - rp.X
+				const tdz = tp.Z - rp.Z
+				if tdx * tdx + tdz * tdz <= 3.5 * 3.5 then
+					skip_tokens[current_token] = now + 1.5
+					current_token = nil
+					current_goal = nil
+				else
+					current_goal = tp
+				end
+			end
+		elseif current_goal then
+			const gdx = current_goal.X - rp.X
+			const gdz = current_goal.Z - rp.Z
+			if gdx * gdx + gdz * gdz <= 4 * 4 then
+				current_goal = nil
+			end
+		end
+
+		const danger_here = has_ants and not is_safe_point(rp, avoid)
+		const path_blocked = current_goal ~= nil and not is_path_safe(rp, current_goal, avoid)
+		const need_pick = current_goal == nil or danger_here or path_blocked or (current_token == nil and now >= next_move)
+
+		if need_pick then
+			local picked_token = find_safe_token(field_pos, half_x, half_z, avoid, skip_tokens, now)
+			local chosen: Vector3? = if picked_token then picked_token.Position else nil
 
 			if not chosen then
 				-- First prefer safe points near the center of Ant Field (keeps bees attacking & avoids corner trapping)
@@ -509,19 +540,13 @@ Manager.Add("antchallenge", function(context)
 				end
 			end
 
+			current_token = picked_token
 			current_goal = chosen
-			if chosen then
-				const d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
-				if d > 4 then
-					const travel = d / math.max(State.Humanoid.WalkSpeed, 16)
-					next_move = now + math.min(travel, max_step)
-					State.Humanoid:MoveTo(chosen)
-				else
-					next_move = now + 0.1
-				end
-			else
-				next_move = now + 0.1
-			end
+			next_move = now + (if picked_token then 0.2 else 0.7)
+		end
+
+		if current_goal then
+			State.Humanoid:MoveTo(current_goal)
 		end
 
 		RunService.Heartbeat:Wait()
