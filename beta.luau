@@ -1191,6 +1191,7 @@ return function(e)
 e.Field = f
 	e.TokensIdMap = {}
 	e.Rare = {}
+	e.TaskPrioTokens = {}
 end
 end a.w=function()local c=a.cache.w if not c then c={c=b()}a.cache.w=c end return c.c end end do local function b()a.b()
 
@@ -1293,6 +1294,8 @@ if q.Type == "Collect Pollen" then
 			return "Rage"
 		elseif e.quest_planters and q.Tag and string.find(q.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif q.Tag == "Snowflake" or q.Tag == "Snowflakes" then
+			return if e.quest_pollen then "Snowflake" else nil
 		elseif q.Zone and f[q.Zone] then
 			return if e.quest_pollen then "Tokens" else nil
 		elseif type(q.Tag) == "string" then
@@ -1329,6 +1332,9 @@ if q.Type == "Collect Pollen" then
 	elseif q.Type == "Have Bees" then
 		return if e.quest_level_bees and q.Level then "Level" else nil
 	elseif q.Type == "Collect Items" then
+		if q.Item == "Snowflake" then
+			return if e.quest_pollen then "Snowflake" else nil
+		end
 		return if e.quest_planters and q.Source == "Planter" then "Planter Items" else nil
 	elseif q.Type == "Collect Nectar" then
 		return if e.quest_planters and q.NectarType then "Planter Nectar" else nil
@@ -1522,6 +1528,11 @@ table.insert(w, L)
 							continue
 						end
 						L.Field = N
+						L.NPC = C.NPC
+						L.Amount = if type(H.Amount) == "number" then H.Amount else nil
+						table.insert(w, L)
+					elseif I == "Snowflake" then
+						L.Field = e.field
 						L.NPC = C.NPC
 						L.Amount = if type(H.Amount) == "number" then H.Amount else nil
 						table.insert(w, L)
@@ -49405,29 +49416,30 @@ local aj = ah.Items
 
 local ak = aj.Field
 local b = aj.TokensIdMap
-
-local c= {}
-for d, e in { af, ag.Ability, ag.Loot, ag.Treats } do
-	for f, g in e do
-		c[`rbxassetid://{g.Icon}`] = g.Name
-		c[`http://www.roblox.com/asset/?id={g.Icon}`] = g.Name
-	end
-end
+local c = aj.TaskPrioTokens
 
 local d= {}
-for e, f in ae do
-	d[f] = true
+for e, f in { af, ag.Ability, ag.Loot, ag.Treats } do
+	for g, h in f do
+		d[`rbxassetid://{h.Icon}`] = h.Name
+		d[`http://www.roblox.com/asset/?id={h.Icon}`] = h.Name
+	end
 end
 
 local e= {}
-for f, g in a.a()
+for f, g in ae do
+	e[g] = true
+end
+
+local f= {}
+for g, h in a.a()
 .ReplicatedStorage.EggTypes:GetChildren() do
-	if g:IsA"Decal"then
-		e[g.Texture] = true
+	if h:IsA"Decal"then
+		f[h.Texture] = true
 	end
 end
 
-local f= {
+local g= {
 	["rbxassetid://1629649299"] = "Focus",
 	["rbxassetid://1472256444"] = "Baby Love",
 	["rbxassetid://4097473201"] = "Dark Heat",
@@ -49438,95 +49450,95 @@ local f= {
 	["rbxassetid://1442863423"] = "Blue Boost",
 }
 
-local g = "rbxassetid://1472135114"
-local h = "rbxassetid://2028574353"
-local i = "rbxassetid://1629547638"
+local h = "rbxassetid://1472135114"
+local i = "rbxassetid://2028574353"
+local j = "rbxassetid://1629547638"
 
-local j = a.d()
+local k = a.d()
 .Events
-local k = getconnections(j.CollectibleEvent.OnClientEvent)[1].Function
-local l
-local function m(n, o)	if n == "Spawn" then
-		local p = o
-local q, r, s, t = p.Dur, p.Pos, p.ID, p.Icon
-		local u = p.Rainbow
+local l = getconnections(k.CollectibleEvent.OnClientEvent)[1].Function
+local m
+local function n(o, p)	if o == "Spawn" then
+		local q = p
+local r, s, t, u = q.Dur, q.Pos, q.ID, q.Icon
+		local v = q.Rainbow
 
-if not q or not r or not s or not t then
-			return l(n, p)
+if not r or not s or not t or not u then
+			return m(o, q)
 		end
 
-local v = ad(r) or "None"
-		local w = ak[v]
+local w = ad(s) or "None"
+		local x = ak[w]
 
-if w then
-			local x= w.Token
-			local y
-local z= r
+if x then
+			local y= x.Token
+			local z
+local A= s
 
-if t == g or t == h then
-				x = w.TreatToken
-			elseif t == i then
-				x = w.TokenLink
-			elseif u then
-				x = w.PriorityToken
-				y = w.Sticker
-			elseif d[t] then
-				x = w.PriorityToken
+if u == h or u == i then
+				y = x.TreatToken
+			elseif u == j then
+				y = x.TokenLink
+			elseif v then
+				y = x.PriorityToken
+				z = x.Sticker
+			elseif e[u] then
+				y = x.PriorityToken
 			else
-				local A = f[t]
-				local B = c[t]
+				local B = g[u]
+				local C = d[u]
 
-if B and ac.priority_tokens[B] then
-					x = w.PriorityToken
-				elseif A then
-					x = w.BuffToken
-					z = { Pos = r, Name = A }
+if C and (ac.priority_tokens[C] or c[C]) then
+					y = x.PriorityToken
+				elseif B then
+					y = x.BuffToken
+					A = { Pos = s, Name = B }
 				end
 
-if e[t] then
-					y = w.ItemToken
+if f[u] then
+					z = x.ItemToken
 				end
 			end
 
-x[s] = z
-			if y then
-				y[s] = r
+y[t] = A
+			if z then
+				z[t] = s
 			end
 
-b[s] = {
-				End = os.clock() + q,
-				Bucket1 = x,
-				Bucket2 = y,
+b[t] = {
+				End = os.clock() + r,
+				Bucket1 = y,
+				Bucket2 = z,
 			}
 		end
 
-if not ac.hide_tokens or ac.hide_honey_tokens and t ~= g then
-			return l(n, p)
+if not ac.hide_tokens or ac.hide_honey_tokens and u ~= h then
+			return m(o, q)
 		end
-	elseif n == "Collect" then
-		local p = o
-local q = p.ID
-		local r = b[q]
+	elseif o == "Collect" then
+		local q = p
+local r = q.ID
+		local s = b[r]
 
-if r then
-			b[q] = nil
-			r.Bucket1[q] = nil
+if s then
+			b[r] = nil
+			s.Bucket1[r] = nil
 
-local s = r.Bucket2
-			if s then
-				s[q] = nil
+local t = s.Bucket2
+			if t then
+				t[r] = nil
 			end
 		end
 	end
 
-if n ~= "Spawn" then
-		return l(n, o)
+if o ~= "Spawn" then
+		return m(o, p)
 	end
 end
 
-if k then
-	l = hookfunction(k, newcclosure(m))
-	ai[k] = true
+if l then
+	m = hookfunction(l, newcclosure(n))
+	ai[l] = true
 end
 return true
 end a.bZ=function()local ab=a.cache.bZ if not ab then ab={c=aa()}a.cache.bZ=ab end return ab.c end end do local function aa()
@@ -54013,12 +54025,22 @@ if ay == "Onett's Lid Art" then
 		end
 	end
 
-local aC = table.clone(ae)
-	local aD = os.clock() + (if aA then 35 else 5)
+local aC = if ay == "Snow Machine" then "Snowflake" else nil
+	local aD = if aC then Items.TaskPrioTokens[aC] else nil
+	if aC then
+		Items.TaskPrioTokens[aC] = true
+	end
 
-while not ae.Cancelled and ad.Active and af.autofarm and os.clock() < aD do
+local aE = table.clone(ae)
+	local aF = os.clock() + (if aA then 35 else 5)
+
+while not ae.Cancelled and ad.Active and af.autofarm and os.clock() < aF do
 		ak(aB)
 		ao:Wait()
+	end
+
+if aC then
+		Items.TaskPrioTokens[aC] = aD
 	end
 
 if ae.Cancelled then
@@ -54027,8 +54049,8 @@ if ae.Cancelled then
 
 table.clear(ae)
 
-for aE, aF in aC do
-		ae[aE] = aF
+for aG, aH in aE do
+		ae[aG] = aH
 	end
 
 return true
@@ -56687,17 +56709,18 @@ local ak = aj.FieldNames
 local al = a.cL()
 local am = a.cM()
 local an = a.cN()
+local ao = a.x().Items.TaskPrioTokens
 
-local ao= {
+local ap= {
 	["Stump Field"] = { "Pine Tree Forest", "Bamboo Field" },
 	["Coconut Field"] = { "Spider Field" },
 }
 
-local function ap(aq)
-if aq then
-		for ar, as in aq do
-			if al(as) then
-				return as
+local function aq(ar)
+if ar then
+		for as, at in ar do
+			if al(at) then
+				return at
 			end
 		end
 	end
@@ -56705,137 +56728,148 @@ if aq then
 return nil
 end
 
-local function aq(ar)
-local as
+local function ar(as)
 local at
+local au
 
-if ar == "Blue" then
-		as, at = af.quest_best_blue_field, aj.ListBlue()
-	elseif ar == "Red" then
-		as, at = af.quest_best_red_field, aj.ListRed()
-	elseif ar == "White" then
-		as, at = af.quest_best_white_field, aj.ListWhite()
+if as == "Blue" then
+		at, au = af.quest_best_blue_field, aj.ListBlue()
+	elseif as == "Red" then
+		at, au = af.quest_best_red_field, aj.ListRed()
+	elseif as == "White" then
+		at, au = af.quest_best_white_field, aj.ListWhite()
 	else
 		return nil
 	end
 
-if not ak[as] then
-		as = at[#at]
+if not ak[at] then
+		at = au[#au]
 	end
 
-if not as then
+if not at then
 		return nil
 	end
 
-return if al(as) then as else ap(ao[as])
+return if al(at) then at else aq(ap[at])
 end
 
-local function ar(as)
-local at = as.Field
-	if at then
-		return if al(at) then at else nil
+local function as(at)
+local au = at.Field
+	if au then
+		return if al(au) then au else nil
 	end
 
-local au = as.Color
-	if not au then
+local av = at.Color
+	if not av then
 		return nil
 	end
 
-if as.Type ~= "Petals" then
-		return aq(au)
+if at.Type ~= "Petals" then
+		return ar(av)
 	end
 
-return if au == "Any" then af.field else ap(an[au])
+return if av == "Any" then af.field else aq(an[av])
 end
 
-local as
+local at
 
-local function at(au)
-if au.Type == "Duped" then
+local function au(av)
+if av.Type == "Duped" then
 		return "duped tokens"
-	elseif au.Type == "Tokens" then
+	elseif av.Type == "Tokens" then
 		return "tokens"
-	elseif au.Type == "Goo" then
+	elseif av.Type == "Snowflake" then
+		return "snowflakes"
+	elseif av.Type == "Goo" then
 		return "goo"
 	end
 
-local av = if au.Type == "Petals" then "petals" else "pollen"
-	return if au.Color then `{string.lower(au.Color)} {av}` else av
+local aw = if av.Type == "Petals" then "petals" else "pollen"
+	return if av.Color then `{string.lower(av.Color)} {aw}` else aw
 end
 
-ac.Add("quests", function(au)
+local av = false
+
+ac.Add("quests", function(aw)
 	ag.Refresh()
 	table.clear(ai)
+	if av then
+		av = false
+		ao.Snowflake = nil
+	end
 
 if af.winds_farm and af.winds_ignore_quests and am() then
 		ah.Current = nil
 		return true
 	end
 
-for av, aw in ah.List do
-		local ax = ar(aw)
-		if not ax then
+for ax, ay in ah.List do
+		local az = as(ay)
+		if not az then
 			continue
 		end
 
-if ax ~= ad.FieldName then
-			aj.Set(ax, true, true)
+if az ~= ad.FieldName then
+			aj.Set(az, true, true)
 		end
 
-if aw.Type == "Duped" then
+if ay.Type == "Duped" then
 			ai.DupedTokens = true
-		elseif aw.Type == "Petals" then
+		elseif ay.Type == "Snowflake" then
+			av = true
+			ao.Snowflake = true
+		elseif ay.Type == "Petals" then
 			ai.Petals = true
 			ai.Blooms = af.quest_near_blooms or nil
-		elseif aw.Type == "Goo" and af.quest_goo_method == "Gumdrops" then
-			au.Gumdrops = true
+		elseif ay.Type == "Goo" and af.quest_goo_method == "Gumdrops" then
+			aw.Gumdrops = true
 			ac.EnabledTasks.materials = true
 		end
 
-ah.Current = aw
-		local ay = ad.Console
-local az = `Auto Quest: Collecting {at(aw)} in {ax} ({aw.Title})`
-		ay.Status(true, az)
+ah.Current = ay
+		local aA = ad.Console
+local aB = `Auto Quest: Collecting {au(ay)} in {az} ({ay.Title})`
+		aA.Status(true, aB)
 
-local aA = `{aw.Title}|{aw.NPC or ""}|{ax}|{aw.Type}`
-		if aA ~= as then
-			as = aA
-			local aB = if aw.NPC then ` [{aw.NPC}]` else ""
-			ay.Log(`[Quest]{aB} {aw.Title} -> {ax} | {aw.Description}`)
+local aC = `{ay.Title}|{ay.NPC or ""}|{az}|{ay.Type}`
+		if aC ~= at then
+			at = aC
+			local aD = if ay.NPC then ` [{ay.NPC}]` else ""
+			aA.Log(`[Quest]{aD} {ay.Title} -> {az} | {ay.Description}`)
 		end
 		return "farm"
 	end
 
 ah.Current = nil
-	if as ~= "__none__" then
-		as = "__none__"
-		local av = ad.Console
-		if av then
-			av.Log(`[Quest] No runnable field quests (List={#ah.List}, Priority={#ah.Priority})`)
+	if at ~= "__none__" then
+		at = "__none__"
+		local ax = ad.Console
+		if ax then
+			ax.Log(`[Quest] No runnable field quests (List={#ah.List}, Priority={#ah.Priority})`)
 		end
 	end
 	return true
 end)
 
-local au = a.N()
-ae.OnChange("quest_ants", au)
-au()
-
-local av = a.S()
-ae.OnChange("quest_near_blooms", av)
-av()
-
-local aw = a.Q()
-ae.OnChange("quest_puffs", aw)
+local aw = a.N()
+ae.OnChange("quest_ants", aw)
 aw()
 
-local function ax()
-	as = nil
+local ax = a.S()
+ae.OnChange("quest_near_blooms", ax)
+ax()
+
+local ay = a.Q()
+ae.OnChange("quest_puffs", ay)
+ay()
+
+local function az()
+	at = nil
 	ag.Reset()
 	ac.Cancel("quests", af.quest_enabled, ad.Task1, "Cancelled", true)
 end
 
-for ay, az in
+for aA, aB in
 	{
 		"quest_best_blue_field",
 		"quest_best_red_field",
@@ -56849,15 +56883,15 @@ for ay, az in
 		"quest_bear_priority",
 	}
 do
-	ae.OnChange(az, ax)
+	ae.OnChange(aB, az)
 end
 
 ae.OnChange("quest_enabled", function()
-	ax()
-	aw()
+	az()
+	ay()
 end)
 
-ax()
+az()
 return nil
 end a.cO=function()local ab=a.cache.cO if not ab then ab={c=aa()}a.cache.cO=ab end return ab.c end end do local function aa()
 local ab = a.g()

@@ -1308,6 +1308,7 @@ type TokensState__DARKLUA_TYPE_aD = {
 	TokensIdMap: { [number]: Token__DARKLUA_TYPE_az? },
 	Field: { [string]: FieldBucket__DARKLUA_TYPE_aC? },
 	Rare: { [number]: Vector3? },
+	TaskPrioTokens: { [string]: boolean? },
 }
 
 type Waypoint__DARKLUA_TYPE_aE = {
@@ -3963,6 +3964,7 @@ type TokensState__DARKLUA_TYPE_dD = {
 	TokensIdMap: { [number]: Token__DARKLUA_TYPE_dz? },
 	Field: { [string]: FieldBucket__DARKLUA_TYPE_dC? },
 	Rare: { [number]: Vector3? },
+	TaskPrioTokens: { [string]: boolean? },
 }
 
 type ItemsState__DARKLUA_TYPE_dE =
@@ -5610,6 +5612,7 @@ return function(items: ItemsState__DARKLUA_TYPE_S)
 items.Field = fields
 	items.TokensIdMap = {}
 	items.Rare = {}
+	items.TaskPrioTokens = {}
 end
 end __DARKLUA_BUNDLE_MODULES.w=function()local v=__DARKLUA_BUNDLE_MODULES.cache.w if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.w=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
@@ -5712,6 +5715,8 @@ local function get_quest_type(task_info: QuestTask__DARKLUA_TYPE_bH): string?
 			return "Rage"
 		elseif StateConfig.quest_planters and task_info.Tag and string.find(task_info.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif task_info.Tag == "Snowflake" or task_info.Tag == "Snowflakes" then
+			return if StateConfig.quest_pollen then "Snowflake" else nil
 		elseif task_info.Zone and FieldNames[task_info.Zone] then
 			return if StateConfig.quest_pollen then "Tokens" else nil
 		elseif type(task_info.Tag) == "string" then
@@ -5748,6 +5753,9 @@ local function get_quest_type(task_info: QuestTask__DARKLUA_TYPE_bH): string?
 	elseif task_info.Type == "Have Bees" then
 		return if StateConfig.quest_level_bees and task_info.Level then "Level" else nil
 	elseif task_info.Type == "Collect Items" then
+		if task_info.Item == "Snowflake" then
+			return if StateConfig.quest_pollen then "Snowflake" else nil
+		end
 		return if StateConfig.quest_planters and task_info.Source == "Planter" then "Planter Items" else nil
 	elseif task_info.Type == "Collect Nectar" then
 		return if StateConfig.quest_planters and task_info.NectarType then "Planter Nectar" else nil
@@ -5941,6 +5949,11 @@ table.insert(list, quest)
 							continue
 						end
 						quest.Field = field
+						quest.NPC = quest_data.NPC
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
+						table.insert(list, quest)
+					elseif quest_type == "Snowflake" then
+						quest.Field = StateConfig.field
 						quest.NPC = quest_data.NPC
 						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(list, quest)
@@ -54169,6 +54182,7 @@ local Items = StateHooks.Items
 
 local Fields = Items.Field
 local TokensIdMap = Items.TokensIdMap
+local TaskPrioTokens = Items.TaskPrioTokens
 
 local token_names: { [string]: string? } = {}
 for _, list in { AbilityTokens, PriorityTokens.Ability, PriorityTokens.Loot, PriorityTokens.Treats } do
@@ -54241,7 +54255,7 @@ if icon == HONEY or icon == TREAT then
 				local buff_name = buff_tokens[icon]
 				local token_name = token_names[icon]
 
-if token_name and StateConfig.priority_tokens[token_name] then
+if token_name and (StateConfig.priority_tokens[token_name] or TaskPrioTokens[token_name]) then
 					bucket1 = field_bucket.PriorityToken
 				elseif buff_name then
 					bucket1 = field_bucket.BuffToken
@@ -58777,12 +58791,22 @@ if name == "Onett's Lid Art" then
 		end
 	end
 
+local priority = if name == "Snow Machine" then "Snowflake" else nil
+	local had_priority = if priority then Items.TaskPrioTokens[priority] else nil
+	if priority then
+		Items.TaskPrioTokens[priority] = true
+	end
+
 local old = table.clone(Context)
 	local end_time = os.clock() + (if field then 35 else 5)
 
 while not Context.Cancelled and State.Active and StateConfig.autofarm and os.clock() < end_time do
 		Farm(options)
 		Heartbeat:Wait()
+	end
+
+if priority then
+		Items.TaskPrioTokens[priority] = had_priority
 	end
 
 if Context.Cancelled then
@@ -61461,6 +61485,7 @@ local FieldNames = Field.FieldNames
 local FieldAvailable = __DARKLUA_BUNDLE_MODULES.cO()
 local FindWinds = __DARKLUA_BUNDLE_MODULES.cP()
 local PetalFields = __DARKLUA_BUNDLE_MODULES.cQ()
+local TaskPrioTokens = __DARKLUA_BUNDLE_MODULES.x().Items.TaskPrioTokens
 
 local field_fallbacks: { [string]: { string }? } = {
 	["Stump Field"] = { "Pine Tree Forest", "Bamboo Field" },
@@ -61529,6 +61554,8 @@ local function get_target(quest: QuestData__DARKLUA_TYPE_l): string
 		return "duped tokens"
 	elseif quest.Type == "Tokens" then
 		return "tokens"
+	elseif quest.Type == "Snowflake" then
+		return "snowflakes"
 	elseif quest.Type == "Goo" then
 		return "goo"
 	end
@@ -61537,9 +61564,15 @@ local name = if quest.Type == "Petals" then "petals" else "pollen"
 	return if quest.Color then `{string.lower(quest.Color)} {name}` else name
 end
 
+local snowflake_quest_active = false
+
 Manager.Add("quests", function(context)
 	Quests.Refresh()
 	table.clear(QuestTasks)
+	if snowflake_quest_active then
+		snowflake_quest_active = false
+		TaskPrioTokens.Snowflake = nil
+	end
 
 if StateConfig.winds_farm and StateConfig.winds_ignore_quests and FindWinds() then
 		StateQuests.Current = nil
@@ -61558,6 +61591,9 @@ if field ~= State.FieldName then
 
 if quest.Type == "Duped" then
 			QuestTasks.DupedTokens = true
+		elseif quest.Type == "Snowflake" then
+			snowflake_quest_active = true
+			TaskPrioTokens.Snowflake = true
 		elseif quest.Type == "Petals" then
 			QuestTasks.Petals = true
 			QuestTasks.Blooms = StateConfig.quest_near_blooms or nil
