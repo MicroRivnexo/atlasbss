@@ -16,17 +16,17 @@ const Walk = require("@s/movement/walk")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 
 const TUNNEL_ENTRY = Vector3.new(284, 6, -46)
+const TUNNEL_START_X = 403
 const TUNNEL_MIN_X = 320
-const TUNNEL_END_X = 525
+const TUNNEL_END_X = 550
 const TUNNEL_Z_MAIN = -37
 const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
-const SAFE_DISTANCE = 60
+const KITE_START_DIST = 48
+const KITE_STOP_DIST = 62
 const GLIDE_OPEN_DELAY = 0.24
-const GLIDE_RUNWAY_MIN = 55
-const ENTRY_MAX_JUMPS = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -227,10 +227,10 @@ const function walk_to_spawn(): boolean
 		end
 	end
 
-	-- The instant we're inside the tunnel, jump & glide straight forward (max 2 jumps).
+	-- Walk straight down the tunnel to the spawn line (no jumping, no glider).
 	const console = assert(State.Console)
-	console.Status(true, "Tunnel Bear — gliding straight down tunnel")
-	return rush_tunnel_straight(TUNNEL_END_X, 6, has_glider(), nil, ENTRY_MAX_JUMPS)
+	console.Status(true, "Tunnel Bear — walking into tunnel")
+	return rush_tunnel_straight(TUNNEL_START_X, 6, false)
 end
 
 const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
@@ -357,45 +357,42 @@ Manager.Add("tunnel_bear", function()
 		return true
 	end
 
-	console.Status(true, "Tunnel Bear engaged — full-speed kite")
+	console.Status(true, "Tunnel Bear engaged — straight walk kite")
 
 	local last_boss_pos = boss_root.Position
-	-- Keep heading straight forward (+X); only turn around at the far end of the tunnel
-	local direction = 1
+	local kiting = false
 	const deadline = os.clock() + FIGHT_TIMEOUT
-	const use_glider = has_glider()
 
 	while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
+		close_glider_if_open()
 		last_boss_pos = boss_root.Position
 
 		const root_pos = State.Root.Position
-		const dist = (
-			Vector3.new(last_boss_pos.X, 0, last_boss_pos.Z)
-			- Vector3.new(root_pos.X, 0, root_pos.Z)
-		).Magnitude
+		const dx = root_pos.X - last_boss_pos.X
+		const dz = root_pos.Z - last_boss_pos.Z
+		const dist = math.sqrt(dx * dx + dz * dz)
 
-		if dist <= SAFE_DISTANCE then
-			if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
-				direction = -1
-			elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 10 then
-				direction = 1
-			end
+		if dist <= KITE_START_DIST then
+			kiting = true
+		elseif dist >= KITE_STOP_DIST then
+			kiting = false
+		end
 
-			const target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
-			const runway = (target_x - root_pos.X) * direction
-			if use_glider and runway >= GLIDE_RUNWAY_MIN then
-				rush_tunnel_straight(target_x, 5, true, boss, 2)
-			else
-				rush_tunnel_straight(target_x, 4, false, boss)
-			end
+		-- Pure walking straight away along X (never jump, never glide, never turn into the bear)
+		const away_sign = if dx >= 0 then 1 else -1
+		const at_wall = (away_sign == 1 and root_pos.X >= TUNNEL_END_X - 5)
+			or (away_sign == -1 and root_pos.X <= TUNNEL_MIN_X + 5)
+
+		if kiting and not at_wall then
+			State.Humanoid:Move(Vector3.new(away_sign, 0, 0), false)
 		else
-			close_glider_if_open()
-			-- Hold ground so bees keep attacking safely
 			State.Humanoid:Move(Vector3.zero, false)
 		end
 
-		RunService.Heartbeat:Wait()
+		RunService.PreRender:Wait()
 	end
+
+	State.Humanoid:Move(Vector3.zero, false)
 
 	if not active() then
 		remove_ramp()
