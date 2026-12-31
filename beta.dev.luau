@@ -63470,8 +63470,9 @@ end __DARKLUA_BUNDLE_MODULES.c3=function()local v=__DARKLUA_BUNDLE_MODULES.cache
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
-local Player = __DARKLUA_BUNDLE_MODULES.a()
-.LocalPlayer
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local RunService = Services.RunService
+local Player = Services.LocalPlayer
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local AvoidContext = __DARKLUA_BUNDLE_MODULES.c_()
 
@@ -63516,10 +63517,14 @@ local field_pos = State.FieldPosition
 		return true
 	end
 
-local half_x = field_size.X * 0.5 + 12
+local rp = State.Root.Position
+	local half_x = field_size.X * 0.5 + 12
 	local half_z = field_size.Z * 0.5 + 12
 	local floor_y = get_floor_y()
-	local avoid: { [any]: number }? 	local found_any = false
+	local avoid: { [any]: number }?
+local found_any = false
+	local repel_x, repel_z = 0, 0
+	local need_escape = false
 
 for mob in Mobs do
 		if not mob.Parent then
@@ -63533,7 +63538,7 @@ local radius = get_mob_radius(mob.Name)
 		end
 
 local target = mob:FindFirstChild"Target"
-if not target or not target:IsA"ObjectValue"or target.Value ~= Player then
+if not target or not target:IsA"ObjectValue"or not target.Value or target.Value.Name ~= Player.Name then
 			continue
 		end
 
@@ -63556,10 +63561,49 @@ found_any = true
 			avoid = AvoidContext(context)
 		end
 		(avoid :: any)[Vector3.new(snap(mp.X, 2), floor_y, snap(mp.Z, 2))] = radius
+
+local dx = rp.X - mp.X
+		local dz = rp.Z - mp.Z
+		local dist = math.sqrt(dx * dx + dz * dz)
+		local trigger = radius + 4
+		if dist < trigger and dist > 0.05 then
+			local weight = (trigger - dist) / trigger
+			repel_x += (dx / dist) * weight
+			repel_z += (dz / dist) * weight
+			need_escape = true
+		end
 	end
 
 if not found_any then
 		Manager.EnabledTasks.avoidmobs = nil
+		return true
+	end
+
+if need_escape then
+		local mag = math.sqrt(repel_x * repel_x + repel_z * repel_z)
+		if mag > 0.05 then
+			local dir_x = repel_x / mag
+			local dir_z = repel_z / mag
+			local hx = math.max(field_size.X * 0.5 - 4, 4)
+			local hz = math.max(field_size.Z * 0.5 - 4, 4)
+			local clamped_x = math.clamp(rp.X + dir_x * 6, field_pos.X - hx, field_pos.X + hx) - rp.X
+			local clamped_z = math.clamp(rp.Z + dir_z * 6, field_pos.Z - hz, field_pos.Z + hz) - rp.Z
+			local cmag = math.sqrt(clamped_x * clamped_x + clamped_z * clamped_z)
+			if cmag > 0.1 then
+				dir_x = clamped_x / cmag
+				dir_z = clamped_z / cmag
+			else
+
+dir_x, dir_z = -dir_z, dir_x
+			end
+
+local esc_end = os.clock() + 0.25
+			while os.clock() < esc_end and State.Humanoid.Health > 0 and StateConfig.autofarm and not context.Cancelled do
+				State.Humanoid:Move(Vector3.new(dir_x, 0, dir_z), false)
+				RunService.PreRender:Wait()
+			end
+			context.SkipFlower = true
+		end
 	end
 
 return true

@@ -58679,95 +58679,139 @@ local ab = a.g()
 local ac = a.f()
 local ad = a.h().State
 local ae = a.a()
-.LocalPlayer
-local af = a.x().Items
-local ag = a.cX()
+local af = ae.RunService
+local ag = ae.LocalPlayer
+local ah = a.x().Items
+local ai = a.cX()
 
-local ah = af.Mob
+local aj = ah.Mob
 
-local function ai(aj, ak)	return math.floor(aj / ak + 0.5) * ak
+local function ak(al, am)
+return math.floor(al / am + 0.5) * am
 end
 
-local function aj(ak)
-if string.find(ak, "Ladybug", 1, true) or string.find(ak, "Rhino", 1, true) then
+local function al(am)
+if string.find(am, "Ladybug", 1, true) or string.find(am, "Rhino", 1, true) then
 		return 10
 	elseif
-		ak == "Spider (Lvl 4)"
-		or string.find(ak, "Mantis", 1, true)
-		or string.find(ak, "Scorpion", 1, true)
-		or ak == "Werewolf (Lvl 7)"
+		am == "Spider (Lvl 4)"
+		or string.find(am, "Mantis", 1, true)
+		or string.find(am, "Scorpion", 1, true)
+		or am == "Werewolf (Lvl 7)"
 	then
 		return 14
 	end
 	return nil
 end
 
-local function ak()
-local al = ac.FieldPosition
-	local am = ac.FieldSize
-	if al and am then
-		return math.floor(al.Y - am.Y * 0.5 + 1)
+local function am()
+local an = ac.FieldPosition
+	local ao = ac.FieldSize
+	if an and ao then
+		return math.floor(an.Y - ao.Y * 0.5 + 1)
 	end
 	return math.floor(ac.Root.Position.Y)
 end
 
-ab.Add("avoidmobs", function(al)
+ab.Add("avoidmobs", function(an)
 	if not ad.avoid_mobs then
 		ab.EnabledTasks.avoidmobs = nil
 		return true
 	end
 
-local am = ac.FieldPosition
-	local an = ac.FieldSize
-	if not am or not an then
+local ao = ac.FieldPosition
+	local ap = ac.FieldSize
+	if not ao or not ap then
 		return true
 	end
 
-local ao = an.X * 0.5 + 12
-	local ap = an.Z * 0.5 + 12
-	local aq = ak()
-	local ar
-local as = false
+local aq = ac.Root.Position
+	local ar = ap.X * 0.5 + 12
+	local as = ap.Z * 0.5 + 12
+	local at = am()
+	local au
+local av = false
+	local aw, ax = 0, 0
+	local ay = false
 
-for at in ah do
-		if not at.Parent then
-			ah[at] = nil
+for az in aj do
+		if not az.Parent then
+			aj[az] = nil
 			continue
 		end
 
-local au = aj(at.Name)
-		if not au then
+local aA = al(az.Name)
+		if not aA then
 			continue
 		end
 
-local av = at:FindFirstChild"Target"
-if not av or not av:IsA"ObjectValue"or av.Value ~= ae then
+local aB = az:FindFirstChild"Target"
+if not aB or not aB:IsA"ObjectValue"or not aB.Value or aB.Value.Name ~= ag.Name then
 			continue
 		end
 
-local aw = at:FindFirstChild"HumanoidRootPart"
-if not aw or not aw:IsA"BasePart"then
+local aC = az:FindFirstChild"HumanoidRootPart"
+if not aC or not aC:IsA"BasePart"then
 			continue
 		end
 
-local ax = aw.Position
+local aD = aC.Position
 		if
-			math.abs(ax.X - am.X) > ao
-			or math.abs(ax.Z - am.Z) > ap
-			or math.abs(ax.Y - aq) > 16
+			math.abs(aD.X - ao.X) > ar
+			or math.abs(aD.Z - ao.Z) > as
+			or math.abs(aD.Y - at) > 16
 		then
 			continue
 		end
 
-as = true
-		if not ar then
-			ar = ag(al)
+av = true
+		if not au then
+			au = ai(an)
 		end
-		(ar )[Vector3.new(ai(ax.X, 2), aq, ai(ax.Z, 2))] = au
+		(au )[Vector3.new(ak(aD.X, 2), at, ak(aD.Z, 2))] = aA
+
+local aE = aq.X - aD.X
+		local aF = aq.Z - aD.Z
+		local aG = math.sqrt(aE * aE + aF * aF)
+		local aH = aA + 4
+		if aG < aH and aG > 0.05 then
+			local aI = (aH - aG) / aH
+			aw += (aE / aG) * aI
+			ax += (aF / aG) * aI
+			ay = true
+		end
 	end
 
-if not as then
+if not av then
 		ab.EnabledTasks.avoidmobs = nil
+		return true
+	end
+
+if ay then
+		local az = math.sqrt(aw * aw + ax * ax)
+		if az > 0.05 then
+			local aA = aw / az
+			local aB = ax / az
+			local aC = math.max(ap.X * 0.5 - 4, 4)
+			local aD = math.max(ap.Z * 0.5 - 4, 4)
+			local aE = math.clamp(aq.X + aA * 6, ao.X - aC, ao.X + aC) - aq.X
+			local aF = math.clamp(aq.Z + aB * 6, ao.Z - aD, ao.Z + aD) - aq.Z
+			local aG = math.sqrt(aE * aE + aF * aF)
+			if aG > 0.1 then
+				aA = aE / aG
+				aB = aF / aG
+			else
+
+aA, aB = -aB, aA
+			end
+
+local aH = os.clock() + 0.25
+			while os.clock() < aH and ac.Humanoid.Health > 0 and ad.autofarm and not an.Cancelled do
+				ac.Humanoid:Move(Vector3.new(aA, 0, aB), false)
+				af.PreRender:Wait()
+			end
+			an.SkipFlower = true
+		end
 	end
 
 return true
