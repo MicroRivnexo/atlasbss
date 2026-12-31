@@ -16,6 +16,7 @@ const Movement = require("@s/movement")
 const Walk = require("@s/movement/walk")
 const Field = require("@s/movement/field")
 const Farm = require("@s/tasks").Farm
+const Items = require("@s/listeners/state").Items
 
 const RUNE_RETRY_COOLDOWN = 30
 const EVENT_LOG_THROTTLE = 5
@@ -27,6 +28,7 @@ local last_event_log = 0
 local sunflower_conn: RBXScriptConnection?
 local bramble_conn: RBXScriptConnection?
 local completed_bamboo: Instance? = nil
+local pending_bamboo_loot = false
 
 const function log_anomaly_event(event_name: string, ...: unknown)
 	if not StateConfig.anomalies_farm then
@@ -538,6 +540,56 @@ const function steer_to_shoot(target_pos: Vector3, max_air_speed: number, stop_r
 	end
 end
 
+const function collect_bamboo_loot()
+	const bucket = Items.Field["Bamboo Field"]
+	if not bucket then
+		return
+	end
+
+	const console = assert(State.Console)
+	console.Status(true, "Collecting Bamboo Loot")
+	console.Log("[Anomaly] Collecting Bamboo ground loot")
+	Field.Set("Bamboo Field", true)
+
+	const options: Types.Context = {
+		NoFarm = true,
+		LootOnly = true,
+		SkipFlower = true,
+		SkipConvert = true,
+		IgnorePrioBuff = true,
+		IgnoreTokenLink = true,
+	}
+
+	const start = os.clock()
+	local last_loot: number? = nil
+
+	while
+		not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
+		and os.clock() - start < 25
+		and RunService.Heartbeat:Wait()
+	do
+		if State.Humanoid.Health <= 0 then
+			break
+		end
+
+		const has_loot = next(bucket.Sticker) ~= nil or next(bucket.ItemToken) ~= nil
+		if has_loot then
+			last_loot = os.clock()
+		elseif last_loot and os.clock() - last_loot > 3 then
+			break
+		elseif not last_loot and os.clock() - start > 6 then
+			break
+		end
+
+		Farm(options)
+	end
+
+	console.Log("[Anomaly] Finished Bamboo ground loot")
+end
+
 const function farm_bamboo_anomaly(minigame: Instance): boolean
 	const console = assert(State.Console)
 	console.Status(true, "Farming Bamboo Anomaly")
@@ -701,6 +753,27 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 		State.Humanoid:Move(Vector3.zero, false)
 	end)
 	console.Log("[Anomaly] BambooMinigame ended")
+
+	const can_loot = not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
+		and State.Humanoid.Health > 0
+
+	if can_loot then
+		if not minigame.Parent then
+			pending_bamboo_loot = false
+			collect_bamboo_loot()
+		else
+			-- Wait briefly in case touching TokenShoot deletes the shoots and drops ground loot right after
+			pending_bamboo_loot = true
+			collect_bamboo_loot()
+			if not minigame.Parent then
+				pending_bamboo_loot = false
+			end
+		end
+	end
+
 	return true
 end
 
@@ -714,6 +787,15 @@ Manager.Add("anomalies", function()
 	end
 
 	if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
+		if completed_bamboo and not completed_bamboo.Parent then
+			completed_bamboo = nil
+			if pending_bamboo_loot then
+				pending_bamboo_loot = false
+				collect_bamboo_loot()
+				return true
+			end
+		end
+
 		const bamboo = get_bamboo_minigame()
 		if bamboo then
 			return farm_bamboo_anomaly(bamboo)
