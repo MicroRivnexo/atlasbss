@@ -36,6 +36,7 @@ require("@s/tasks/main/36.planter_field")
 require("@s/tasks/main/37.quests")
 require("@s/tasks/main/38.winds")
 require("@s/tasks/main/39.set_field")
+require("@s/tasks/main/40.anomalies")
 
 -- farm
 require("@s/tasks/farm/1.convert")

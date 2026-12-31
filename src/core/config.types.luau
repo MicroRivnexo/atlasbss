@@ -355,6 +355,8 @@ export type StateConfig = {
 	winds_fields_bl: { [string]: boolean? },
 	windshrine_item: string,
 	windshrine_amount: number,
+	runes_activate: boolean,
+	anomalies_farm: boolean,
 	stacker: boolean,
 	stacker_tickets: boolean,
 	stacker_discard: boolean,

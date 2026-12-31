@@ -106,6 +106,13 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 			UI.TextBox("Amount", "windshrine_amount", 1, { Width = 200, Number = true }),
 			UI.Button("Check Favour", "windshrine_check_favour"),
 		}, { Right = true, Enabled_D = true }),
+
+		UI.Folder("Runes & Anomalies", {
+			UI.Switch("Auto Activate Runes", "runes_activate", false),
+			UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
+				Tooltip = "Farms Bamboo Shoots anomaly when active (logs Sunflower/Rose events for support)",
+			}),
+		}, { Right = true }),
 	}),
 	UI.NavBar("Items", {
 		UI.Folder("Stickers", {
