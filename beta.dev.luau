@@ -5702,6 +5702,8 @@ local function get_quest_type(task_info: QuestTask__DARKLUA_TYPE_bH): string?
 			return "Rage"
 		elseif StateConfig.quest_planters and task_info.Tag and string.find(task_info.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif task_info.Zone and FieldNames[task_info.Zone] then
+			return if StateConfig.quest_pollen then "Tokens" else nil
 		end
 	elseif task_info.Type == "Use Toy" then
 		return if StateConfig.quest_toys then "Toy" else nil
@@ -5912,6 +5914,11 @@ if is_zone then
 						end
 
 table.insert(list, quest)
+					elseif quest_type == "Tokens" then
+						quest.Field = task_info.Zone
+						quest.NPC = quest_data.NPC
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
+						table.insert(list, quest)
 					elseif quest_type == "Duped" then
 						local field = Items.CorruptedField
 						if not field then
@@ -60654,12 +60661,17 @@ local BUY_RETRY_COOLDOWN = 60
 local last_action = 0
 local buy_retry_at = 0
 
+local rj_skip_until: { [string]: number } = {}
+
 local function normalize_item(raw: string): string
-	local mapped = PLURAL_MAP[raw]
+	local cleaned = string.gsub(raw, "^%s*[Aa]ny%s+", "")
+	cleaned = string.gsub(cleaned, "^%s+", "")
+	cleaned = string.gsub(cleaned, "%s+$", "")
+	local mapped = PLURAL_MAP[cleaned]
 	if mapped then
 		return mapped
 	end
-	return (string.gsub(raw, "%s", ""))
+	return (string.gsub(cleaned, "%s", ""))
 end
 
 local function parse_col_row(col_key: string, row_key: string): (number?, number?)
@@ -60774,12 +60786,18 @@ local function find_rj_cell(): (number?, number?, string?, string?)
 	end
 
 local blacklist = StateConfig.quest_rj_bee_bl
+	local now = os.clock()
 	for col_key, rows in honeycomb do
 		if type(rows) ~= "table" then
 			continue
 		end
 		for row_key, cell in rows do
 			if type(cell) ~= "table" or type(cell.Type) ~= "string" then
+				continue
+			end
+			local cell_id = `{col_key},{row_key}`
+			local skip_at = rj_skip_until[cell_id]
+			if skip_at and now < skip_at then
 				continue
 			end
 			local bee_type = cell.Type
@@ -60864,18 +60882,21 @@ Quests.Refresh()
 for _, quest in Quests.State.Priority do
 		if quest.Type == "Feed" and StateConfig.quest_feed_bees then
 			local raw_item = string.match(quest.Description, "Feed%s+%d*%s*([%a%s]-)%s+to")
-			local cur_s, goal_s = string.match(quest.Description, "(%d+)%s*/%s*(%d+)")
-			if not raw_item or not cur_s or not goal_s then
+			if not raw_item then
+				console.Log(`[Quest] Feed skipped (unmatched text): {quest.Description}`)
 				continue
 			end
 
 local item = normalize_item(raw_item)
 			if not ALLOWED_ITEMS[item] then
+				console.Log(`[Quest] Feed skipped (item not allowed: {item}): {quest.Description}`)
 				continue
 			end
 
-local cur = tonumber(cur_s) or 0
-			local goal = tonumber(goal_s) or 0
+local cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
+			local prog = quest.Progress
+			local cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
+			local goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or 0
 			local needed = goal - cur
 			if needed <= 0 or (eggs[item] or 0) < needed then
 				continue
@@ -60891,9 +60912,10 @@ if not move_to_hive() then
 			end
 
 last_action = os.clock()
-			console.Status(nil, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
 			console.Log(`[Quest] Feed: {quest.Title} | x{needed} {item} -> {col_key},{row_key} | {quest.Description}`)
-local _new_count, ok =Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
+			local new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
+			console.Log(`[Quest] Feed result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
@@ -60926,9 +60948,10 @@ if not move_to_hive() then
 			end
 
 last_action = os.clock()
-			console.Status(nil, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
 			console.Log(`[Quest] Level: {quest.Title} | lvl {target_level}, x{treats_needed} Treats -> {col_key},{row_key}`)
-local _new_count, ok =Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
+			local new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
+			console.Log(`[Quest] Level result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
@@ -60945,7 +60968,7 @@ local col, row, col_key, row_key = find_rj_cell()
 			end
 
 last_action = os.clock()
-			console.Status(nil, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
 			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {col_key},{row_key} | {quest.Description}`)
 			Remotes.Event.PlayerSettingsEvent("RollToLegendary", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMythic", false)
@@ -60955,11 +60978,14 @@ last_action = os.clock()
 if not move_to_hive() then
 				return false
 			end
-local
-_new_count, ok =Remotes.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false)
+
+local new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false)
+			console.Log(`[Quest] RJ result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
+			else
+				rj_skip_until[`{col_key},{row_key}`] = os.clock() + 30
 			end
 			return true
 		end
@@ -61475,6 +61501,8 @@ local last_logged_key: string?
 local function get_target(quest: QuestData__DARKLUA_TYPE_l): string
 	if quest.Type == "Duped" then
 		return "duped tokens"
+	elseif quest.Type == "Tokens" then
+		return "tokens"
 	elseif quest.Type == "Goo" then
 		return "goo"
 	end

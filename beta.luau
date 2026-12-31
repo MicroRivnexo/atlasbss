@@ -1293,6 +1293,8 @@ if q.Type == "Collect Pollen" then
 			return "Rage"
 		elseif e.quest_planters and q.Tag and string.find(q.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif q.Zone and f[q.Zone] then
+			return if e.quest_pollen then "Tokens" else nil
 		end
 	elseif q.Type == "Use Toy" then
 		return if e.quest_toys then "Toy" else nil
@@ -1503,6 +1505,11 @@ if M then
 						end
 
 table.insert(w, L)
+					elseif I == "Tokens" then
+						L.Field = H.Zone
+						L.NPC = C.NPC
+						L.Amount = if type(H.Amount) == "number" then H.Amount else nil
+						table.insert(w, L)
 					elseif I == "Duped" then
 						local M = g.CorruptedField
 						if not M then
@@ -55890,35 +55897,40 @@ local aq = 60
 local ar = 0
 local as = 0
 
-local function at(au)
-local av = al[au]
-	if av then
-		return av
+local at= {}
+
+local function au(av)
+local aw = string.gsub(av, "^%s*[Aa]ny%s+", "")
+	aw = string.gsub(aw, "^%s+", "")
+	aw = string.gsub(aw, "%s+$", "")
+	local ax = al[aw]
+	if ax then
+		return ax
 	end
-	return (string.gsub(au, "%s", ""))
+	return (string.gsub(aw, "%s", ""))
 end
 
-local function au(av, aw)
-return tonumber(string.sub(av, 2)), tonumber(string.sub(aw, 2))
+local function av(aw, ax)
+return tonumber(string.sub(aw, 2)), tonumber(string.sub(ax, 2))
 end
 
-local function av(aw)
-local ax = aw.Traits
-	if type(ax) ~= "table" then
+local function aw(ax)
+local ay = ax.Traits
+	if type(ay) ~= "table" then
 		return false
 	end
-	for ay, az in ax do
-		if az == "Gifted" then
+	for az, aA in ay do
+		if aA == "Gifted" then
 			return true
 		end
 	end
 	return false
 end
 
-local function aw()
-local ax = af.SpawnPos.Value.Position
-	if (ac.Root.Position - ax).Magnitude > 9 then
-		if not ah.Move(ax, "Hive") then
+local function ax()
+local ay = af.SpawnPos.Value.Position
+	if (ac.Root.Position - ay).Magnitude > 9 then
+		if not ah.Move(ay, "Hive") then
 			return false
 		end
 		task.wait(0.5)
@@ -55926,108 +55938,114 @@ local ax = af.SpawnPos.Value.Position
 	return true
 end
 
-local function ax()
-local ay = ((ag.Cache() )).Honeycomb
-	if type(ay) ~= "table" then
+local function ay()
+local az = ((ag.Cache() )).Honeycomb
+	if type(az) ~= "table" then
 		return nil, nil, nil, nil
 	end
 
-local az
 local aA
-local aB = math.huge
+local aB
+local aC = math.huge
 
-for aC, aD in ay do
-		if type(aD) ~= "table" then
+for aD, aE in az do
+		if type(aE) ~= "table" then
 			continue
 		end
-		for aE, aF in aD do
-			if type(aF) == "table" and type(aF.Bond) == "number" and aF.Bond < aB then
-				az = aC
-				aA = aE
-				aB = aF.Bond
+		for aF, aG in aE do
+			if type(aG) == "table" and type(aG.Bond) == "number" and aG.Bond < aC then
+				aA = aD
+				aB = aF
+				aC = aG.Bond
 			end
 		end
 	end
 
-if not az or not aA then
+if not aA or not aB then
 		return nil, nil, nil, nil
 	end
 
-local aC, aD = au(az, aA)
-	return aC, aD, az, aA
+local aD, aE = av(aA, aB)
+	return aD, aE, aA, aB
 end
 
-local function ay(az)
-local aA = ((ag.Cache() )).Honeycomb
-	if type(aA) ~= "table" then
+local function az(aA)
+local aB = ((ag.Cache() )).Honeycomb
+	if type(aB) ~= "table" then
 		return nil, nil, nil, nil, nil
 	end
 
-local aB = az
-	while aB > 0 do
-		local aC
-local aD
+local aC = aA
+	while aC > 0 do
+		local aD
 local aE
+local aF
 
-for aF, aG in aA do
-			if type(aG) ~= "table" then
+for aG, aH in aB do
+			if type(aH) ~= "table" then
 				continue
 			end
-			for aH, aI in aG do
-				if type(aI) ~= "table" or type(aI.Lvl) ~= "number" or type(aI.Bond) ~= "number" then
+			for aI, aJ in aH do
+				if type(aJ) ~= "table" or type(aJ.Lvl) ~= "number" or type(aJ.Bond) ~= "number" then
 					continue
 				end
-				local aJ = an[aI.Lvl]
-				if not aJ or aI.Lvl + 1 ~= aB then
+				local b = an[aJ.Lvl]
+				if not b or aJ.Lvl + 1 ~= aC then
 					continue
 				end
-				local b = aJ - aI.Bond
-				if b > 0 and (not aE or b < aE) then
-					aC = aF
-					aD = aH
-					aE = b
+				local c = b - aJ.Bond
+				if c > 0 and (not aF or c < aF) then
+					aD = aG
+					aE = aI
+					aF = c
 				end
 			end
 		end
 
-if aC and aD and aE then
-			local aF, aG = au(aC, aD)
-			if aF and aG then
-				return aF, aG, aC, aD, math.ceil(aE / 10)
+if aD and aE and aF then
+			local aG, aH = av(aD, aE)
+			if aG and aH then
+				return aG, aH, aD, aE, math.ceil(aF / 10)
 			end
 		end
 
-aB -= 1
+aC -= 1
 	end
 
 return nil, nil, nil, nil, nil
 end
 
-local function az()
-local aA = ((ag.Cache() )).Honeycomb
-	if type(aA) ~= "table" then
+local function aA()
+local aB = ((ag.Cache() )).Honeycomb
+	if type(aB) ~= "table" then
 		return nil, nil, nil, nil
 	end
 
-local aB = ae.quest_rj_bee_bl
-	for aC, aD in aA do
-		if type(aD) ~= "table" then
+local aC = ae.quest_rj_bee_bl
+	local aD = os.clock()
+	for aE, aF in aB do
+		if type(aF) ~= "table" then
 			continue
 		end
-		for aE, aF in aD do
-			if type(aF) ~= "table" or type(aF.Type) ~= "string" then
+		for aG, aH in aF do
+			if type(aH) ~= "table" or type(aH.Type) ~= "string" then
 				continue
 			end
-			local aG = aF.Type
+			local aI = `{aE},{aG}`
+			local aJ = at[aI]
+			if aJ and aD < aJ then
+				continue
+			end
+			local b = aH.Type
 			if
-				am[aG]
-				and not av(aF)
-				and not aB[aG .. "Bee"]
-				and not aB[aG]
+				am[b]
+				and not aw(aH)
+				and not aC[b .. "Bee"]
+				and not aC[b]
 			then
-				local aH, aI = au(aC, aE)
-				if aH and aI then
-					return aH, aI, aC, aE
+				local c, d = av(aE, aG)
+				if c and d then
+					return c, d, aE, aG
 				end
 			end
 		end
@@ -56036,55 +56054,55 @@ local aB = ae.quest_rj_bee_bl
 return nil, nil, nil, nil
 end
 
-local function aA(aB)
-if aB <= 0 or os.clock() < as then
+local function aB(aC)
+if aC <= 0 or os.clock() < as then
 		return false
 	end
 
-local aC = (ag.Cache() )
-local aD = tonumber(aC.Honey) or 0
-	if aD < aB * ao then
+local aD = (ag.Cache() )
+local aE = tonumber(aD.Honey) or 0
+	if aE < aC * ao then
 		return false
 	end
 
-local aE = ac.Console
-aE.Status(nil, `Auto Quest: Buying x{aB} Treats`)
-	aE.Log(`[Quest] Buying x{aB} Treats (cost: {aB * ao} honey)`)
+local aF = ac.Console
+aF.Status(nil, `Auto Quest: Buying x{aC} Treats`)
+	aF.Log(`[Quest] Buying x{aC} Treats (cost: {aC * ao} honey)`)
 
 if not ah.Move(ai.TreatShop, "Treat Shop") then
 		as = os.clock() + 15
-		aE.Log(`[Quest] Treat purchase skipped: failed to reach Treat Shop`)
+		aF.Log(`[Quest] Treat purchase skipped: failed to reach Treat Shop`)
 		return false
 	end
 
-local aF = tonumber((ag.Cache().Eggs ).Treat) or 0
+local aG = tonumber((ag.Cache().Eggs ).Treat) or 0
 	task.wait(0.25)
-	local aG = ag.Event.ItemPackageEvent("Purchase", {
+	local aH = ag.Event.ItemPackageEvent("Purchase", {
 		Category = "Eggs",
 		Type = "Treat",
-		Amount = aB,
+		Amount = aC,
 	})
 	task.wait(0.3)
 
-local aH = tonumber((ag.Cache().Eggs ).Treat) or 0
-	if aG and aH > aF then
+local aI = tonumber((ag.Cache().Eggs ).Treat) or 0
+	if aH and aI > aG then
 		as = 0
-		aE.Log(`[Quest] Bought Treats: {aF} -> {aH}`)
+		aF.Log(`[Quest] Bought Treats: {aG} -> {aI}`)
 		return true
 	end
 
 as = os.clock() + aq
-	aE.Log(`[Quest] Treat purchase failed (ok={tostring(aG)}, {aF} -> {aH}); retry in 60s`)
+	aF.Log(`[Quest] Treat purchase failed (ok={tostring(aH)}, {aG} -> {aI}); retry in 60s`)
 	return false
 end
 
-local function aB()
+local function aC()
 return ae.quest_enabled
 		and (ae.quest_feed_bees or ae.quest_level_bees or ae.quest_rj)
 end
 
 ab.Add("quest_feed", function()
-	if not aB() then
+	if not aC() then
 		ab.EnabledTasks.quest_feed = nil
 		return true
 	end
@@ -56094,108 +56112,116 @@ if os.clock() - ar < ap then
 	end
 
 aj.Refresh()
-	local aC = ag.Cache().Eggs
-local aD = ac.Console
+	local aD = ag.Cache().Eggs
+local aE = ac.Console
 
-for aE, aF in aj.State.Priority do
-		if aF.Type == "Feed" and ae.quest_feed_bees then
-			local aG = string.match(aF.Description, "Feed%s+%d*%s*([%a%s]-)%s+to")
-			local aH, aI = string.match(aF.Description, "(%d+)%s*/%s*(%d+)")
-			if not aG or not aH or not aI then
+for aF, aG in aj.State.Priority do
+		if aG.Type == "Feed" and ae.quest_feed_bees then
+			local aH = string.match(aG.Description, "Feed%s+%d*%s*([%a%s]-)%s+to")
+			if not aH then
+				aE.Log(`[Quest] Feed skipped (unmatched text): {aG.Description}`)
 				continue
 			end
 
-local aJ = at(aG)
-			if not ak[aJ] then
+local aI = au(aH)
+			if not ak[aI] then
+				aE.Log(`[Quest] Feed skipped (item not allowed: {aI}): {aG.Description}`)
 				continue
 			end
 
-local b = tonumber(aH) or 0
-			local c = tonumber(aI) or 0
-			local d = c - b
-			if d <= 0 or (aC[aJ] or 0) < d then
+local aJ, b = string.match(string.gsub(aG.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
+			local c = aG.Progress
+			local d = (if c and type(c[2]) == "number" then c[2] else nil) or tonumber(aJ) or 0
+			local e = (if c and type(c[3]) == "number" then c[3] else nil) or tonumber(b) or 0
+			local f = e - d
+			if f <= 0 or (aD[aI] or 0) < f then
 				continue
 			end
 
-local e, f, g, h = ax()
-			if not e or not f then
+local g, h, i, j = ay()
+			if not g or not h then
 				continue
 			end
 
-if not aw() then
+if not ax() then
 				return false
 			end
 
 ar = os.clock()
-			aD.Status(nil, `Auto Quest: Feeding x{d} {aJ} to bee at {g},{h}`)
-			aD.Log(`[Quest] Feed: {aF.Title} | x{d} {aJ} -> {g},{h} | {aF.Description}`)
-local i, j =ag.Event.ConstructHiveCellFromEgg(e, f, aJ, d, false)
-			if j then
+			aE.Status(true, `Auto Quest: Feeding x{f} {aI} to bee at {i},{j}`)
+			aE.Log(`[Quest] Feed: {aG.Title} | x{f} {aI} -> {i},{j} | {aG.Description}`)
+			local k, l, m = ag.Event.ConstructHiveCellFromEgg(g, h, aI, f, false)
+			aE.Log(`[Quest] Feed result: ok={tostring(l)}, count={tostring(k)}, extra={tostring(m)}`)
+			if l then
 				task.wait(0.25)
 				aj.Reset()
 			end
 			return true
-		elseif aF.Type == "Level" and ae.quest_level_bees then
-			local aG = aF.Amount or tonumber(string.match(aF.Description, "Level%s+(%d+)"))
-			if not aG then
+		elseif aG.Type == "Level" and ae.quest_level_bees then
+			local aH = aG.Amount or tonumber(string.match(aG.Description, "Level%s+(%d+)"))
+			if not aH then
 				continue
 			end
 
-local aH, aI, aJ, b, c = ay(aG)
-			if not aH or not aI or not c or c <= 0 then
+local aI, aJ, b, c, d = az(aH)
+			if not aI or not aJ or not d or d <= 0 then
 				continue
 			end
 
-local d = aC.Treat or 0
-			if d < c then
+local e = aD.Treat or 0
+			if e < d then
 				if not ae.quest_treats then
 					continue
 				end
-				local e = c - d
-				if not aA(e) then
+				local f = d - e
+				if not aB(f) then
 					continue
 				end
 			end
 
-if not aw() then
+if not ax() then
 				return false
 			end
 
 ar = os.clock()
-			aD.Status(nil, `Auto Quest: Feeding x{c} Treats to level bee at {aJ},{b}`)
-			aD.Log(`[Quest] Level: {aF.Title} | lvl {aG}, x{c} Treats -> {aJ},{b}`)
-local e, f =ag.Event.ConstructHiveCellFromEgg(aH, aI, "Treat", c, false)
-			if f then
+			aE.Status(true, `Auto Quest: Feeding x{d} Treats to level bee at {b},{c}`)
+			aE.Log(`[Quest] Level: {aG.Title} | lvl {aH}, x{d} Treats -> {b},{c}`)
+			local f, g, h = ag.Event.ConstructHiveCellFromEgg(aI, aJ, "Treat", d, false)
+			aE.Log(`[Quest] Level result: ok={tostring(g)}, count={tostring(f)}, extra={tostring(h)}`)
+			if g then
 				task.wait(0.25)
 				aj.Reset()
 			end
 			return true
-		elseif aF.Type == "RJ" and ae.quest_rj then
-			if (aC.RoyalJelly or 0) < 1 then
+		elseif aG.Type == "RJ" and ae.quest_rj then
+			if (aD.RoyalJelly or 0) < 1 then
 				continue
 			end
 
-local aG, aH, aI, aJ = az()
-			if not aG or not aH then
+local aH, aI, aJ, b = aA()
+			if not aH or not aI then
 				continue
 			end
 
 ar = os.clock()
-			aD.Status(nil, `Auto Quest: Using Royal Jelly on bee at {aI},{aJ}`)
-			aD.Log(`[Quest] RJ: {aF.Title} | RoyalJelly -> {aI},{aJ} | {aF.Description}`)
+			aE.Status(true, `Auto Quest: Using Royal Jelly on bee at {aJ},{b}`)
+			aE.Log(`[Quest] RJ: {aG.Title} | RoyalJelly -> {aJ},{b} | {aG.Description}`)
 			ag.Event.PlayerSettingsEvent("RollToLegendary", false)
 			ag.Event.PlayerSettingsEvent("RollToMythic", false)
 			ag.Event.PlayerSettingsEvent("RollToMutation", false)
 			ag.Event.PlayerSettingsEvent("RollToGifted", false)
 
-if not aw() then
+if not ax() then
 				return false
 			end
-local
-b, c =ag.Event.ConstructHiveCellFromEgg(aG, aH, "RoyalJelly", 1, false)
-			if c then
+
+local c, d, e = ag.Event.ConstructHiveCellFromEgg(aH, aI, "RoyalJelly", 1, false)
+			aE.Log(`[Quest] RJ result: ok={tostring(d)}, count={tostring(c)}, extra={tostring(e)}`)
+			if d then
 				task.wait(0.25)
 				aj.Reset()
+			else
+				at[`{aJ},{b}`] = os.clock() + 30
 			end
 			return true
 		end
@@ -56204,20 +56230,20 @@ b, c =ag.Event.ConstructHiveCellFromEgg(aG, aH, "RoyalJelly", 1, false)
 return true
 end)
 
-local function aC()
+local function aD()
 	ar = 0
 	as = 0
 	aj.Reset()
-	ab.Cancel("quest_feed", aB(), ac.Task1, "Cancelled", true)
+	ab.Cancel("quest_feed", aC(), ac.Task1, "Cancelled", true)
 end
 
-aC()
-ad.OnChange("quest_enabled", aC)
-ad.OnChange("quest_feed_bees", aC)
-ad.OnChange("quest_level_bees", aC)
-ad.OnChange("quest_treats", aC)
-ad.OnChange("quest_rj", aC)
-ad.OnChange("quest_rj_bee_bl", aC)
+aD()
+ad.OnChange("quest_enabled", aD)
+ad.OnChange("quest_feed_bees", aD)
+ad.OnChange("quest_level_bees", aD)
+ad.OnChange("quest_treats", aD)
+ad.OnChange("quest_rj", aD)
+ad.OnChange("quest_rj_bee_bl", aD)
 return nil
 end a.cF=function()local ab=a.cache.cF if not ab then ab={c=aa()}a.cache.cF=ab end return ab.c end end do local function aa()
 local ab = a.f()
@@ -56711,6 +56737,8 @@ local as
 local function at(au)
 if au.Type == "Duped" then
 		return "duped tokens"
+	elseif au.Type == "Tokens" then
+		return "tokens"
 	elseif au.Type == "Goo" then
 		return "goo"
 	end
