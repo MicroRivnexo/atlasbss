@@ -75,6 +75,7 @@ Manager.Add("lobs", function(context)
 			return false
 		end
 
+		context.SkipFlower = true
 		WaitWhile(function()
 			return not context.Cancelled and not context.Cancelled2 and id ~= nil and Bucket[id] ~= nil
 		end, 4)

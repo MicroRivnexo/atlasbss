@@ -68,6 +68,7 @@ Manager.Add("leaves", function(context)
 		return false
 	end
 
+	context.SkipFlower = true
 	while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
 		RunService.Heartbeat:Wait()
 	end

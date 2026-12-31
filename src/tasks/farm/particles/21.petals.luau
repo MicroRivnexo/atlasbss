@@ -58,6 +58,13 @@ Manager.Add("petals", function(context)
 		nearestd = distance
 	end
 
-	return if nearest and id then FarmParticle(nearest, 5, bucket, id, true) else true
+	if nearest and id then
+		if not FarmParticle(nearest, 5, bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+	return true
 end, true, { "NoFarm" })
 return nil

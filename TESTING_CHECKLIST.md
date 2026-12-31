@@ -72,7 +72,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 ### Реализовано (`stickers.luau`, `29.stickers.luau`, `31.quest_feed.luau`, `32.rbc.luau`)
 - [x] `stacker` + `stacker_stickers` + `stacker_tickets`: проверено в игре — активация стикером и fallback на 25 тикетов работают *(защита `Star Sign` и `Cub Skin`)*.
 - [x] `stacker_discard` + `discard_stickers`: проверено в игре — выбранные стикеры реально удаляются из книги (кд уменьшен со 120s до 10s + мгновенный сброс при включении).
-- [ ] `quest_feed_bees`: выполнение приоритетных квестов `Feed` на минимальной по bond пчеле в своём улье (`ConstructHiveCellFromEgg`), разрешены только безопасные корма (`Treat`, `Strawberry`, `Blueberry`, `SunflowerSeed`, `Pineapple`, `Bitterberry`, `MoonCharm`).
+- [x] `quest_feed_bees`: проверено в игре — выполнил `Feed any Treat to a Bee.` на `The Basics of Beesmas` (`ok=true, count=6028`), сдал квест и взял следующий.
 - [ ] `quest_level_bees` + `quest_treats`: прокачка пчелы до целевого уровня квеста по таблице bond (`BOND_TABLE`), при нехватке тритов докупает в `TreatShop` через `ItemPackageEvent` (с проверкой мёда и подтверждением покупки).
 - [ ] `quest_rj` + `quest_rj_bee_bl`: использование Royal Jelly на разрешённых не-`Gifted` пчёлах (`RollTo*` сбрасываются в `false` перед роллом).
 - [ ] `quest_bear_priority` + `Configure Bear Priority` модалка: сортировка `StateQuests.List` по приоритету медведей (1–14, больше число = выше приоритет).

@@ -65,6 +65,13 @@ Manager.Add("bubbles", function(context)
 		nearestd = distance
 	end
 
-	return if nearest and id then FarmParticle(nearest, RANGE, Bucket, id, true) else true
+	if nearest and id then
+		if not FarmParticle(nearest, RANGE, Bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+	return true
 end, true, { "NoFarm" })
 return nil
