@@ -3446,130 +3446,138 @@ end
 end a.L=function()local c=a.cache.L if not c then c={c=b()}a.cache.L=c end return c.c end end do local function b()
 local c = a.g()
 local d = a.e()
-local e = a.h().State
+local e = a.f()
+local f = a.h().State
+local g = a.j()
+.Find
 
-local f = a.x().Items
-local g = f.Cloud
+local h = a.x().Items
+local i = h.Cloud
 
-local function h(i)
+local function j(k)
 
-local j = i:WaitForChild("Plane", 2)
-	if not j or not j:IsA"Part"or not i.Parent or not d.Get"clouds1"then return end
+local l = k:WaitForChild("Plane", 2)
+	if not l or not l:IsA"Part"or not k.Parent or not d.Get"clouds1"then return end
 
-g[i] = {
-		Plane = j,
+i[k] = {
+		Plane = l,
 	}
 
 c.EnabledTasks.clouds = true
-	c.CancelTask2"clouds"
+	if g(l.Position) == e.FieldName then
+		c.CancelTask2"clouds"	end
 end
 
-local function i(j)
-	g[j] = nil
+local function k(l)
+	i[l] = nil
 end
 
 return function()
-	local j = e.clouds
+	local l = f.clouds
 
-if j and not d.Get"clouds1"then
-		local k = workspace:FindFirstChild"Clouds"
+if l and not d.Get"clouds1"then
+		local m = workspace:FindFirstChild"Clouds"
 
-if k then
-			d.Add("clouds1", k.ChildAdded:Connect(h))
-			d.Add("clouds2", k.ChildRemoved:Connect(i))
+if m then
+			d.Add("clouds1", m.ChildAdded:Connect(j))
+			d.Add("clouds2", m.ChildRemoved:Connect(k))
 
-for l, m in k:GetChildren() do
-				task.spawn(h, m)
+for n, o in m:GetChildren() do
+				task.spawn(j, o)
 			end
 		end
-	elseif not j then
+	elseif not l then
 		d.Disconnect"clouds1"
 d.Disconnect"clouds2"
 
-table.clear(g)
+table.clear(i)
 		c.EnabledTasks.clouds = nil
 	end
 end
 end a.M=function()local c=a.cache.M if not c then c={c=b()}a.cache.M=c end return c.c end end do local function b()
 local c = a.h().State
-local d = a.x().Items
-local e = a.e()
-local f = a.g()
+local d = a.f()
+local e = a.x().Items
+local f = a.e()
+local g = a.g()
+local h = a.j()
+.Find
 
-local g = d.Leaves
-local h = d.Sparkles
-local i = d.AntFire
+local i = e.Leaves
+local j = e.Sparkles
+local k = e.AntFire
 
-local function j(k)
-	local l = k.Name
-	local m = k.Parent
+local function l(m)
+	local n = m.Name
+	local o = m.Parent
 
-if not m then
+if not o then
 		return
 	end
 
-if l == "FireParticles" then
-		i[m] = true
-	elseif m:IsA"BasePart"then
-		if l == "LeafBurst" then
-			g[m] = {}
+if n == "FireParticles" then
+		k[o] = true
+	elseif o:IsA"BasePart"then
+		if n == "LeafBurst" then
+			i[o] = {}
 
 if c.leaves then
-				f.EnabledTasks.leaves = true
-				f.CancelTask2"leaves"
-end
-		elseif l == "Sparkles" then
-			h[m] = {}
+				g.EnabledTasks.leaves = true
+				if h(o.Position) == d.FieldName then
+					g.CancelTask2"leaves"				end
+			end
+		elseif n == "Sparkles" then
+			j[o] = {}
 		end
 	end
 end
 
-local function k(l)
-	local m = l.Name
-	local n = l.Parent
+local function m(n)
+	local o = n.Name
+	local p = n.Parent
 
-if not n then
+if not p then
 		return
 	end
 
-if m == "FireParticles" then
-		i[n] = nil
-	elseif n:IsA"BasePart"then
-		if m == "LeafBurst" then
-			g[n] = nil
-		elseif m == "Sparkles" then
-			h[n] = nil
+if o == "FireParticles" then
+		k[p] = nil
+	elseif p:IsA"BasePart"then
+		if o == "LeafBurst" then
+			i[p] = nil
+		elseif o == "Sparkles" then
+			j[p] = nil
 		end
 	end
 end
 
 return function()
 	if not c.leaves then
-		table.clear(g)
-		table.clear(h)
-		f.EnabledTasks.leaves = nil
+		table.clear(i)
+		table.clear(j)
+		g.EnabledTasks.leaves = nil
 	end
 
 if not c.ant and not c.quest_ants then
-		table.clear(i)
+		table.clear(k)
 	end
 
-local l = c.leaves or c.ant or c.quest_ants
+local n = c.leaves or c.ant or c.quest_ants
 
-if l and not e.Get"flowers1"then
-		local m = workspace:FindFirstChild"Flowers"
+if n and not f.Get"flowers1"then
+		local o = workspace:FindFirstChild"Flowers"
 
-if m then
-			e.Add("flowers1", m.DescendantAdded:Connect(j))
-			e.Add("flowers2", m.DescendantRemoving:Connect(k))
+if o then
+			f.Add("flowers1", o.DescendantAdded:Connect(l))
+			f.Add("flowers2", o.DescendantRemoving:Connect(m))
 
-for n, o in m:GetDescendants() do
-				j(o)
+for p, q in o:GetDescendants() do
+				l(q)
 			end
 		end
-	elseif not l then
-		e.Disconnect"flowers1"
-e.Disconnect"flowers2"
+	elseif not n then
+		f.Disconnect"flowers1"
+f.Disconnect"flowers2"
 end
 end
 end a.N=function()local c=a.cache.N if not c then c={c=b()}a.cache.N=c end return c.c end end do local function b()a.b()
@@ -3983,79 +3991,83 @@ end
 end a.R=function()local c=a.cache.R if not c then c={c=b()}a.cache.R=c end return c.c end end do local function b()a.b()
 
 local d = a.g()
-local e = a.h().State
+local e = a.f()
+local f = a.h().State
+local g = a.j()
+.Find
 
-local f = a.x()
-local g = f.List
-local h = f.Items.Bloom
+local h = a.x()local i = h.List
+local j = h.Items.Bloom
 
-local i = a.d()
+local k = a.d()
 .Events
-local j = getconnections(i.PoppablePlant_Spawn.OnClientEvent)[1].Function
-local k = getconnections(i.PoppablePlant_Update.OnClientEvent)[1].Function
-local l = getconnections(i.PoppablePlant_Remove.OnClientEvent)[1].Function
+local l = getconnections(k.PoppablePlant_Spawn.OnClientEvent)[1].Function
+local m = getconnections(k.PoppablePlant_Update.OnClientEvent)[1].Function
+local n = getconnections(k.PoppablePlant_Remove.OnClientEvent)[1].Function
 
-local m local n
-local o
-
-local function p(q, ...)
-local r = e.blooms or e.quest_near_blooms
-
-if r or e.face_blooms then
-		h[q.ID] = {
-			Position = q.Pos,
-			Petals = q.Petals,
-		}
-
-if r then
-			d.EnabledTasks.blooms = true
-			d.CancelTask2"blooms"
-end
-	end
-
-if not e.hide_blooms then
-		return m(q, ...)
-	end
-end
-
-local function q(...)
-if not e.hide_blooms then
-		return n(...)
-	end
-end
+local o local p
+local q
 
 local function r(s, ...)
-h[s] = nil
-	return o(s, ...)
+local t = f.blooms or f.quest_near_blooms
+
+if t or f.face_blooms then
+		j[s.ID] = {
+			Position = s.Pos,
+			Petals = s.Petals,
+		}
+
+if t then
+			d.EnabledTasks.blooms = true
+			if g(s.Pos) == e.FieldName then
+				d.CancelTask2"blooms"
+end
+		end
+	end
+
+if not f.hide_blooms then
+		return o(s, ...)
+	end
+end
+
+local function s(...)
+if not f.hide_blooms then
+		return p(...)
+	end
+end
+
+local function t(u, ...)
+j[u] = nil
+	return q(u, ...)
 end
 
 return function()
-	if j and k and l then
-		local s = isfunctionhooked(j)
+	if l and m and n then
+		local u = isfunctionhooked(l)
 
 if
-			not e.blooms
-			and not e.quest_near_blooms
-			and not e.face_blooms
-			and not e.hide_blooms
+			not f.blooms
+			and not f.quest_near_blooms
+			and not f.face_blooms
+			and not f.hide_blooms
 		then
-			if s then
-				for t, u in { j, k, l } do
-					restorefunction(u)
-					g[u] = nil
+			if u then
+				for v, w in { l, m, n } do
+					restorefunction(w)
+					i[w] = nil
 				end
 			end
 
-table.clear(h)
-		elseif not s then
-			m = hookfunction(j, newcclosure(p))
-			g[j] = true
+table.clear(j)
+		elseif not u then
+			o = hookfunction(l, newcclosure(r))
+			i[l] = true
 
-n = hookfunction(k, newcclosure(q))
-			g[k] = true
+p = hookfunction(m, newcclosure(s))
+			i[m] = true
 
-o = hookfunction(l, newcclosure(r))
-			g[l] = true
+q = hookfunction(n, newcclosure(t))
+			i[n] = true
 		end
 	end
 end
@@ -4104,180 +4116,184 @@ return c
 end a.U=function()local c=a.cache.U if not c then c={c=b()}a.cache.U=c end return c.c end end do local function b()a.b()
 
 local d = a.g()
-local e = a.h().State
+local e = a.f()
+local f = a.h().State
+local g = a.j()
+.Find
 
-local f = a.T()
-local g = a.U()
+local h = a.T()
+local i = a.U()
 
-local h = a.x()
-local i = h.List
-local j = h.Items
+local j = a.x()local k = j.List
+local l = j.Items
 
-local k = a.d()
+local m = a.d()
 .Events
-local l = getconnections(k.DupedTokenCreate.OnClientEvent)[1].Function
-local m = getconnections(k.DupedTokenDestroy.OnClientEvent)[1].Function
-local n = getconnections(k.DupedTokenCharge.OnClientEvent)[1].Function
-local o = getconnections(k.DupedTokenUncharge.OnClientEvent)[1].Function
+local n = getconnections(m.DupedTokenCreate.OnClientEvent)[1].Function
+local o = getconnections(m.DupedTokenDestroy.OnClientEvent)[1].Function
+local p = getconnections(m.DupedTokenCharge.OnClientEvent)[1].Function
+local q = getconnections(m.DupedTokenUncharge.OnClientEvent)[1].Function
 
-local p local q
-local r
-local s
+local r local s
+local t
+local u
 
-local t = j.DupedIdMap
-local u = j.DupedTokens
-local v = j.DupedBear
-local w = j.DupedSmiley
+local v = l.DupedIdMap
+local w = l.DupedTokens
+local x = l.DupedBear
+local y = l.DupedSmiley
 
-local x = {
-	Bucket = v,
+local z = {
+	Bucket = x,
 	Task = "dupedbear",
 }
 
-local y = {
-	Bucket = w,
+local A = {
+	Bucket = y,
 	Task = "dupedsmiley",
 }
 
-local z = {
-	Bucket = u,
+local B = {
+	Bucket = w,
 	Task = "dupedtokens",
 }
 
-local A= {
-	["rbxassetid://5877939956"] = y,
+local C= {
+	["rbxassetid://5877939956"] = A,
 }
 
-for B, C in g do
-	A[C] = x
+for D, E in i do
+	C[E] = z
 end
 
-local B= {}
-for C, D in f do
-	B[`rbxassetid://{D.Icon}`] = D.Name
-	B[`http://www.roblox.com/asset/?id={D.Icon}`] = D.Name
+local D= {}
+for E, F in h do
+	D[`rbxassetid://{F.Icon}`] = F.Name
+	D[`http://www.roblox.com/asset/?id={F.Icon}`] = F.Name
 end
 
-local function C(D, ...)
-if e.duped_tokens or e.quest_duped_tokens or e.smiley then
-		local E = A[D.Icon] or z
-		local F = E.Bucket
+local function E(F, ...)
+if f.duped_tokens or f.quest_duped_tokens or f.smiley then
+		local G = C[F.Icon] or B
+		local H = G.Bucket
 
-local G = E.Task
-		local H = D.ID
+local I = G.Task
+		local J = F.ID
 
-local I = os.clock()
-		local J = I + (D.EndTime - workspace.ServerTime.Value)
+local K = os.clock()
+		local L = K + (F.EndTime - workspace.ServerTime.Value)
 
-local K= {
-			Position = D.Pos,
-			Icon = D.Icon,
-			Name = B[D.Icon],
-			Start = I,
-			End = J,
-			Bucket = F,
+local M= {
+			Position = F.Pos,
+			Icon = F.Icon,
+			Name = D[F.Icon],
+			Start = K,
+			End = L,
+			Bucket = H,
 		}
 
-F[H] = K
-		t[H] = K
+H[J] = M
+		v[J] = M
 
-local L = if E == y
-			then e.smiley
-			else e.duped_tokens or e.quest_duped_tokens
+local N = if G == A
+			then f.smiley
+			else f.duped_tokens or f.quest_duped_tokens
 
-if L then
-			d.EnabledTasks[G] = true
+if N then
+			d.EnabledTasks[I] = true
 
-if E ~= z then
-				task.delay(J - I - 4, function()
-					d.CancelTask2(G)
+if G ~= B then
+				task.delay(L - K - 4, function()
+					if g(F.Pos) == e.FieldName then
+						d.CancelTask2(I)
+					end
 				end)
-			else
-				d.CancelTask2(G)
+			elseif g(F.Pos) == e.FieldName then
+				d.CancelTask2(I)
 			end
 		end
 	end
 
-if not e.hide_duped_tokens then
-		return p(D, ...)
-	end
-end
-
-local function D(E, F, ...)
-local G = t[E]
-
-if G then
-		t[E] = nil
-		local H = G.Bucket
-		H[E] = nil
-	end
-
-return q(E, F, ...)
-end
-
-local function E(F, ...)
-local G = t[F]
-
-if G and not G.ChargeStart then
-		G.ChargeStart = os.clock()
-	end
-
-if not e.hide_duped_tokens then
+if not f.hide_duped_tokens then
 		return r(F, ...)
 	end
 end
 
-local function F(G, ...)
-local H = t[G]
+local function F(G, H, ...)
+local I = v[G]
 
-if H then
-		H.ChargeStart = nil
+if I then
+		v[G] = nil
+		local J = I.Bucket
+		J[G] = nil
 	end
 
-if not e.hide_duped_tokens then
-		return s(G, ...)
+return s(G, H, ...)
+end
+
+local function G(H, ...)
+local I = v[H]
+
+if I and not I.ChargeStart then
+		I.ChargeStart = os.clock()
+	end
+
+if not f.hide_duped_tokens then
+		return t(H, ...)
+	end
+end
+
+local function H(I, ...)
+local J = v[I]
+
+if J then
+		J.ChargeStart = nil
+	end
+
+if not f.hide_duped_tokens then
+		return u(I, ...)
 	end
 end
 
 return function()
-	if l and m and n and o then
-		local G = isfunctionhooked(l)
+	if n and o and p and q then
+		local I = isfunctionhooked(n)
 
-local H = e.duped_tokens or e.quest_duped_tokens
+local J = f.duped_tokens or f.quest_duped_tokens
 
-if not H then
+if not J then
 			d.EnabledTasks.dupedbear = nil
 			d.EnabledTasks.dupedtokens = nil
 		end
 
-if not e.smiley then
+if not f.smiley then
 			d.EnabledTasks.dupedsmiley = nil
 		end
 
-if not H and not e.smiley and not e.hide_duped_tokens then
-			if G then
-				for I, J in { l, m, n, o } do
-					restorefunction(J)
-					i[J] = nil
+if not J and not f.smiley and not f.hide_duped_tokens then
+			if I then
+				for K, L in { n, o, p, q } do
+					restorefunction(L)
+					k[L] = nil
 				end
 			end
 
-table.clear(t)
-			table.clear(u)
-			table.clear(v)
+table.clear(v)
 			table.clear(w)
-		elseif not G then
-			p = hookfunction(l, newcclosure(C))
-			i[l] = true
-
-q = hookfunction(m, newcclosure(D))
-			i[m] = true
-
-r = hookfunction(n, newcclosure(E))
-			i[n] = true
+			table.clear(x)
+			table.clear(y)
+		elseif not I then
+			r = hookfunction(n, newcclosure(E))
+			k[n] = true
 
 s = hookfunction(o, newcclosure(F))
-			i[o] = true
+			k[o] = true
+
+t = hookfunction(p, newcclosure(G))
+			k[p] = true
+
+u = hookfunction(q, newcclosure(H))
+			k[q] = true
 		end
 	end
 end
@@ -48884,37 +48900,39 @@ local ag = af.Context
 local ah = a.j()
 local ai = ah.FieldNames
 local aj = ah.Find
+local ak = a.d()
+.GetBuffInfo
 
-local ak = a.x()local b = ak.List
-local c = ak.Items
+local b = a.x()local c = b.List
+local d = b.Items
 
-local d = a.P()
-local e = ac.EnabledTasks
-local f = ac.CancelTask1
-local g = ac.CancelTask2
+local e = a.P()
+local f = ac.EnabledTasks
+local g = ac.CancelTask1
+local h = ac.CancelTask2
 
-local h = c.Shower
-local i = c.Lob
-local j = c.Bubble
-local k = c.CogSaw
-local l = c.Flame
+local i = d.Shower
+local j = d.Lob
+local k = d.Bubble
+local l = d.CogSaw
+local m = d.Flame
 
-local m = c.CrabCoconut
-local n = c.ComboCoconut
-local o = c.Coconut
+local n = d.CrabCoconut
+local o = d.ComboCoconut
+local p = d.Coconut
 
-local p = c.Precise
-local q = c.PreciseGroup
+local q = d.Precise
+local r = d.PreciseGroup
 
-local r = c.Field
-local s = workspace.ServerTime
-local t = os.clock
+local s = d.Field
+local t = workspace.ServerTime
+local u = os.clock
 
-local u = a.d()
+local v = a.d()
 .Events
-local v = getconnections(u.LocalFX.OnClientEvent)[1].Function
-local w
-local x = {
+local w = getconnections(v.LocalFX.OnClientEvent)[1].Function
+local x
+local y = {
 	AquaWave = true,
 	BeamShot = true,
 	BubbleBloatCollect = true,
@@ -48954,166 +48972,178 @@ local x = {
 	WaterRipple = true,
 }
 
-local function y(z)
-return ad.hide_particles and not ad.hide_particles_bl[z]
+local function z(A)	return ad.hide_particles and not ad.hide_particles_bl[A]
 end
 
-local function z(A, B)
-if A == "FallingStar" or A == "BeesmasLightsFallingStar" then
-		local C = B
+local function A(B, C)
+if B == "FallingStar" or B == "BeesmasLightsFallingStar" then
+		local D = C
 
-if C.Target == ae and ad.showers then
-			local D = t()
-			h[C.Pos] = {
-				Start = D,
-				End = D + 2,
+if D.Target == ae and ad.showers then
+			local E = u()
+			i[D.Pos] = {
+				Start = E,
+				End = E + 2,
 			}
 
-e.showers = true
-			g"showers"
+f.showers = true
+			h"showers"
 end
 
-if y"Showers"then
+if z"Showers"then
 			return
 		end
-	elseif A == "PluckedPetal" then
-		local C = B
+	elseif B == "PluckedPetal" then
+		local D = C
 
-if (ad.petals or ad.quest_petals) and ai[C.ZoneName] then
-			local D = r[C.ZoneName]
-D.Petal[C.GoalPos] = {
-				End = t() + C.Duration,
-				Color = C.Color,
+if (ad.petals or ad.quest_petals) and ai[D.ZoneName] then
+			local E = s[D.ZoneName]
+E.Petal[D.GoalPos] = {
+				End = u() + D.Duration,
+				Color = D.Color,
 			}
 
-e.petals = true
-			g"petals"
+f.petals = true
+			if D.ZoneName == af.FieldName then
+				h"petals"
 end
+		end
 
-if y"Petals"then
+if z"Petals"then
 			return
 		end
-	elseif A == "Lob" then
-		local C = B
+	elseif B == "Lob" then
+		local D = C
 
-if C.Caught then
-			i[C.Caught] = nil
-		elseif ad.lobs and not C.Bounce and C.ID and C.Start and C.Goal and C.Icon then
-			local D = workspace:GetServerTimeNow()
-			local E = C.StartTime or D
+if D.Caught then
+			j[D.Caught] = nil
+		elseif ad.lobs and not D.Bounce and D.ID and D.Start and D.Goal and D.Icon then
+			local E = workspace:GetServerTimeNow()
+			local F = D.StartTime or E
 
-i[C.ID] = {
-				End = t() + (E + (C.FlightTime or 2) - D),
-				Icon = C.Icon,
-				Pos = C.Goal,
+j[D.ID] = {
+				End = u() + (F + (D.FlightTime or 2) - E),
+				Icon = D.Icon,
+				Pos = D.Goal,
 			}
 
-e.lobs = true
-			g"lobs"
+f.lobs = true
+			if aj(D.Goal) == af.FieldName then
+				h"lobs"
 end
+		end
 
-if y"Lobs"then
+if z"Lobs"then
 			return
 		end
-	elseif A == "Bubble" then
-		local C = B
-local D = C.Action or "Spawn"
+	elseif B == "Bubble" then
+		local D = C
+local E = D.Action or "Spawn"
 
-if D == "Pop" then
-			j[C.ID] = nil
-		elseif D == "TurnGold" then
-			local E = j[C.ID]
-			if E then
-				E.Gold = true
+if E == "Pop" then
+			k[D.ID] = nil
+		elseif E == "TurnGold" then
+			local F = k[D.ID]
+			if F then
+				F.Gold = true
 			end
 		elseif
-			D == "Spawn"
+			E == "Spawn"
 			and (ad.bubbles or ad.pop_star or ad.face_bubbles or ad.face_gbubbles)
 		then
-			j[C.ID] = {
-				Position = C.Pos,
-				Gold = C.Gold,
-				End = t() + (C.Dur or 4),
+			k[D.ID] = {
+				Position = D.Pos,
+				Gold = D.Gold,
+				End = u() + (D.Dur or 4),
 			}
 
-e.bubbles = true
-			g"bubbles"
+if
+				(ad.bubbles or ad.pop_star)
+			then
+				f.bubbles = true
+				if
+					aj(D.Pos) == af.FieldName
+					and (ad.bubbles or (ad.pop_star and (ak"Pop Star Aura"or ak"Tidal Surge")))
+				then
+					h"bubbles"
 end
+			end
+		end
 
-if y"Bubbles"then
+if z"Bubbles"then
 			return
 		end
-	elseif A == "CogSawProjectile" then
-		local C = B
+	elseif B == "CogSawProjectile" then
+		local D = C
 
-local D = {
-			Start = C.Pos1,
-			EndPos = C.Pos2,
-			End = t() + (C.EndTime - s.Value),
+local E = {
+			Start = D.Pos1,
+			EndPos = D.Pos2,
+			End = u() + (D.EndTime - t.Value),
 		}
 
-k[D] = true
-		local E = af.Task1
+l[E] = true
+		local F = af.Task1
 
-if af.Status == "farm" and E and E.Name == "rbc" then
+if af.Status == "farm" and F and F.Name == "rbc" then
 			ag.Cancelled2 = true
 		end
-	elseif A == "FallingCoconut" then
-		local C = B
-local D = C.Radius
+	elseif B == "FallingCoconut" then
+		local D = C
+local E = D.Radius
 
-if C.Target == ae or C.Combo then
-			if D == 20 then
-				m[C.Pos] = {
-					Start = t(),
-					End = t() + C.FallDuration,
+if D.Target == ae or D.Combo then
+			if E == 20 then
+				n[D.Pos] = {
+					Start = u(),
+					End = u() + D.FallDuration,
 				}
 
 if af.Status == "farm" then
 					ag.Cancelled2 = true
 				end
-			elseif D == 13 and C.Friendly then
-				if C.Points and ad.combo then
-					n[C.Pos] = {
-						End = t() + C.Dur,
-						Points = C.Points,
+			elseif E == 13 and D.Friendly then
+				if D.Points and ad.combo then
+					o[D.Pos] = {
+						End = u() + D.Dur,
+						Points = D.Points,
 					}
 
-e.combo = true
+f.combo = true
 					if ad.combo_field then
-						e.combococonutfield = true
-						f"combococonutfield"
+						f.combococonutfield = true
+						g"combococonutfield"
 else
-						g"combo"
+						h"combo"
 end
 				elseif ad.coconuts or ad.convert_coconut_stand then
-					o[C.Pos] = {
-						Start = t(),
-						End = t() + C.Dur,
+					p[D.Pos] = {
+						Start = u(),
+						End = u() + D.Dur,
 					}
 
-e.coconuts = true
-					g"coconuts"
+f.coconuts = true
+					h"coconuts"
 end
 			end
 		end
 
-if D ~= 20 and y(C.Combo and "Combo Coconuts" or "Coconuts") then
+if E ~= 20 and z(D.Combo and "Combo Coconuts" or "Coconuts") then
 			return
 		end
-	elseif A == "PrecisionPopUp" then
-		local C = B
+	elseif B == "PrecisionPopUp" then
+		local D = C
 
-if C.Player ~= ae or y"Precise Targets"then
+if D.Player ~= ae or z"Precise Targets"then
 			return
 		end
-	elseif A == "LocalTargetPracticeBeam" then
-		local C = B
-local D = C.Action
+	elseif B == "LocalTargetPracticeBeam" then
+		local D = C
+local E = D.Action
 
-if D == "Make" then
+if E == "Make" then
 			if
-				C.Player == ae
+				D.Player == ae
 				and (
 					ad.precise
 					or ad.precise_mark
@@ -49121,120 +49151,133 @@ if D == "Make" then
 					or ad.xflame
 				)
 			then
-				local E = C.Pos
-				local F = aj(E)
+				local F = D.Pos
+				local G = aj(F)
 
-if F then
-					local G = C.ID
-					q[G] = C.FEID
+if G then
+					local H = D.ID
+					r[H] = D.FEID
 
-p[G] = {
-						Field = F,
-						Position = E,
-						End = t() + 2.5,
-						Mark = C.Mark,
+q[H] = {
+						Field = G,
+						Position = F,
+						End = u() + 2.5,
+						Mark = D.Mark,
 					}
 
-e.precise = true
-					e.preciseavoid = true
-					e.precisemaintain = true
-					g"preciseavoid"
+f.precise = true
+					f.preciseavoid = true
+					f.precisemaintain = true
+					if G == af.FieldName then
+						h"preciseavoid"
 end
+				end
 			end
 
-if C.Player ~= ae or y"Precise Targets"then
+if D.Player ~= ae or z"Precise Targets"then
 				return
 			end
-		elseif D == "Touch" then
-			local E = p[C.ID]
-			if E then
-				E.Touched = true
+		elseif E == "Touch" then
+			local F = q[D.ID]
+			if F then
+				F.Touched = true
 			end
 
-if y"Precise Targets"then
+if z"Precise Targets"then
 				return
 			end
-		elseif D == "TurnPurple" and y"Precise Targets"then
+		elseif E == "TurnPurple" and z"Precise Targets"then
 			return
 		end
-	elseif A == "LocalFlames" then
-		local C = B
+	elseif B == "LocalFlames" then
+		local D = C
 
-if C.PID == ae.UserId and (ad.flames or ad.scorching or ad.face_fires) then
-			local D = C.P
-			local E = l[D]
-			local F = t() + math.min(C.T, 12)
+if D.PID == ae.UserId and (ad.flames or ad.scorching or ad.face_fires) then
+			local E = D.P
+			local F = m[E]
+			local G = u() + math.min(D.T, 12)
 
-if not E then
-				l[D] = {
+if not F then
+				m[E] = {
 					Active = true,
-					Position = D,
+					Position = E,
 
-Dark = C.D,
-					End = F,
+Dark = D.D,
+					End = G,
 				}
 
-e.flames = true
-				if ad.scorching then
-					g"xflame"
+if ad.flames or ad.scorching then
+					f.flames = true
+					if aj(E) == af.FieldName then
+						if ad.scorching then
+							h"xflame"
 end
-				g"flames"
-else
-				E.Active = true
-				E.Dark = C.D
-				E.End = F
+						local H = if ad.flames then ak"Flame Heat"else nil
+						local I = if ad.scorching then select(2, ak"Scorching Star Aura") else nil
+						if
+							(H and workspace:GetServerTimeNow() - H > 4)
+							or (I and (ad.scorching_score == 0 or I < ad.scorching_score))
+						then
+							h"flames"
+end
+					end
+				end
+			else
+				F.Active = true
+				F.Dark = D.D
+				F.End = G
 			end
 		end
 
-if y"Flames"then
+if z"Flames"then
 			return
 		end
-	elseif A == "PuffshroomSporeThrow" and ad.puffs_enabled then
-		local C = B
-local D, E = C.Start, C.End
+	elseif B == "PuffshroomSporeThrow" and ad.puffs_enabled then
+		local D = C
+local E, F = D.Start, D.End
 
-for F, G in c.Puffshroom do
-			if G.Pos.X ~= D.X or G.Pos.Z ~= D.Z then
+for G, H in d.Puffshroom do
+			if H.Pos.X ~= E.X or H.Pos.Z ~= E.Z then
 				continue
 			end
 
-local H = aj(E)
-			if H and d.IsAllowed(G) and d.IsFieldAllowed(H) then
+local I = aj(F)
+			if I and e.IsAllowed(H) and e.IsFieldAllowed(I) then
 
-local I = math.pow((E - D).Magnitude, 0.7) / 6 + 0.2
+local J = math.pow((F - E).Magnitude, 0.7) / 6 + 0.2
 
-c.PuffshroomSpore[E] = {
-					End = t() + I,
-					Field = H,
+d.PuffshroomSpore[F] = {
+					End = u() + J,
+					Field = I,
 				}
 
-e.puffshrooms = true
-				f"puffshrooms"
+f.puffshrooms = true
+				g"puffshrooms"
 end
 
 break
 		end
-	elseif A == "MythicMeteor" then
+	elseif B == "MythicMeteor" then
 
-elseif A == "Triangulate" then
+elseif B == "Triangulate" then
 
-if y"Triangulate"then
+if z"Triangulate"then
 			return
 		end
-	elseif A == "StarSaw" then
-		if y"Star Saw"then
+	elseif B == "StarSaw" then
+		if z"Star Saw"then
 			return
 		end
-	elseif x[A] and ad.hide_particles then
+	elseif y[B] and ad.hide_particles then
 		return
 	end
 
-return w(A, B)
+return x(B, C)
 end
 
-if v then
-	w = hookfunction(v, newcclosure(z))
-	b[v] = true
+if w then
+	x = hookfunction(w, newcclosure(A))
+	c[w] = true
 end
 return true
 end a.bX=function()local ab=a.cache.bX if not ab then ab={c=aa()}a.cache.bX=ab end return ab.c end end do local function aa()a.b()

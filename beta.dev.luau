@@ -7846,7 +7846,10 @@ end
 end __DARKLUA_BUNDLE_MODULES.L=function()local v=__DARKLUA_BUNDLE_MODULES.cache.L if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.L=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Listeners = __DARKLUA_BUNDLE_MODULES.e()
+local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
 
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Clouds = Items.Cloud
@@ -7861,7 +7864,8 @@ Clouds[instance] = {
 	}
 
 Manager.EnabledTasks.clouds = true
-	Manager.CancelTask2"clouds"
+	if FindField(plane.Position) == State.FieldName then
+		Manager.CancelTask2"clouds"	end
 end
 
 local function removed(instance: Instance)
@@ -7892,9 +7896,12 @@ table.clear(Clouds)
 end
 end __DARKLUA_BUNDLE_MODULES.M=function()local v=__DARKLUA_BUNDLE_MODULES.cache.M if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.M=v end return v.c end end do local function __modImpl()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local State = __DARKLUA_BUNDLE_MODULES.f()
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Listeners = __DARKLUA_BUNDLE_MODULES.e()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
 
 local Leaves = Items.Leaves
 local Sparkles = Items.Sparkles
@@ -7916,8 +7923,9 @@ if name == "FireParticles" then
 
 if StateConfig.leaves then
 				Manager.EnabledTasks.leaves = true
-				Manager.CancelTask2"leaves"
-end
+				if FindField(parent.Position) == State.FieldName then
+					Manager.CancelTask2"leaves"				end
+			end
 		elseif name == "Sparkles" then
 			Sparkles[parent] = {}
 		end
@@ -8383,10 +8391,12 @@ end
 end __DARKLUA_BUNDLE_MODULES.R=function()local v=__DARKLUA_BUNDLE_MODULES.cache.R if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.R=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
 
-local StateHooks = __DARKLUA_BUNDLE_MODULES.x()
-local Hooks = StateHooks.List
+local StateHooks = __DARKLUA_BUNDLE_MODULES.x()local Hooks = StateHooks.List
 local Blooms = StateHooks.Items.Bloom
 
 local Events = __DARKLUA_BUNDLE_MODULES.d()
@@ -8410,7 +8420,9 @@ if farm or StateConfig.face_blooms then
 
 if farm then
 			Manager.EnabledTasks.blooms = true
-			Manager.CancelTask2"blooms"		end
+			if FindField(data.Pos) == State.FieldName then
+				Manager.CancelTask2"blooms"			end
+		end
 	end
 
 if not StateConfig.hide_blooms then
@@ -8504,13 +8516,15 @@ return icons
 end __DARKLUA_BUNDLE_MODULES.U=function()local v=__DARKLUA_BUNDLE_MODULES.cache.U if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.U=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
 
 local DupedTokensIcons = __DARKLUA_BUNDLE_MODULES.T()
 local BearMorphIcons = __DARKLUA_BUNDLE_MODULES.U()
 
-local StateHooks = __DARKLUA_BUNDLE_MODULES.x()
-local Hooks = StateHooks.List
+local StateHooks = __DARKLUA_BUNDLE_MODULES.x()local Hooks = StateHooks.List
 local Items = StateHooks.Items
 
 local Events = __DARKLUA_BUNDLE_MODULES.d()
@@ -8591,9 +8605,11 @@ if farm then
 
 if route ~= default_bucket then
 				task.delay(end_time - now - 4, function()
-					Manager.CancelTask2(task_name)
+					if FindField(data.Pos) == State.FieldName then
+						Manager.CancelTask2(task_name)
+					end
 				end)
-			else
+			elseif FindField(data.Pos) == State.FieldName then
 				Manager.CancelTask2(task_name)
 			end
 		end
@@ -53629,6 +53645,8 @@ local Context = State.Context
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local FieldNames = Field.FieldNames
 local FindField = Field.Find
+local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
+.GetBuffInfo
 
 local StateHooks = __DARKLUA_BUNDLE_MODULES.x()local Hooks = StateHooks.List
 local Items = StateHooks.Items
@@ -53722,8 +53740,7 @@ if is_hidden"Showers"then
 		end
 	elseif name == "PluckedPetal" then
 		local data = t :: PetalEventData__DARKLUA_TYPE_3
-
-if (StateConfig.petals or StateConfig.quest_petals) and FieldNames[data.ZoneName] then
+		if (StateConfig.petals or StateConfig.quest_petals) and FieldNames[data.ZoneName] then
 			local bucket = Fields[data.ZoneName] :: FieldBucket__DARKLUA_TYPE_aC
 bucket.Petal[data.GoalPos] = {
 				End = clock() + data.Duration,
@@ -53731,8 +53748,10 @@ bucket.Petal[data.GoalPos] = {
 			}
 
 EnabledTasks.petals = true
-			CancelTask2"petals"
+			if data.ZoneName == State.FieldName then
+				CancelTask2"petals"
 end
+		end
 
 if is_hidden"Petals"then
 			return
@@ -53753,8 +53772,10 @@ Lobs[data.ID] = {
 			}
 
 EnabledTasks.lobs = true
-			CancelTask2"lobs"
+			if FindField(data.Goal) == State.FieldName then
+				CancelTask2"lobs"
 end
+		end
 
 if is_hidden"Lobs"then
 			return
@@ -53780,9 +53801,18 @@ if action == "Pop" then
 				End = clock() + (data.Dur or 4),
 			}
 
-EnabledTasks.bubbles = true
-			CancelTask2"bubbles"
+if
+				(StateConfig.bubbles or StateConfig.pop_star)
+			then
+				EnabledTasks.bubbles = true
+				if
+					FindField(data.Pos) == State.FieldName
+					and (StateConfig.bubbles or (StateConfig.pop_star and (GetBuffInfo"Pop Star Aura"or GetBuffInfo"Tidal Surge")))
+				then
+					CancelTask2"bubbles"
 end
+			end
+		end
 
 if is_hidden"Bubbles"then
 			return
@@ -53882,8 +53912,10 @@ Precise[id] = {
 EnabledTasks.precise = true
 					EnabledTasks.preciseavoid = true
 					EnabledTasks.precisemaintain = true
-					CancelTask2"preciseavoid"
+					if field == State.FieldName then
+						CancelTask2"preciseavoid"
 end
+				end
 			end
 
 if data.Player ~= Player or is_hidden"Precise Targets"then
@@ -53918,12 +53950,23 @@ Dark = data.D,
 					End = end_time,
 				}
 
-EnabledTasks.flames = true
-				if StateConfig.scorching then
-					CancelTask2"xflame"
+if StateConfig.flames or StateConfig.scorching then
+					EnabledTasks.flames = true
+					if FindField(id) == State.FieldName then
+						if StateConfig.scorching then
+							CancelTask2"xflame"
 end
-				CancelTask2"flames"
-else
+						local flame_buff = if StateConfig.flames then GetBuffInfo"Flame Heat"else nil
+						local scorching = if StateConfig.scorching then select(2, GetBuffInfo"Scorching Star Aura") else nil
+						if
+							(flame_buff and workspace:GetServerTimeNow() - flame_buff > 4)
+							or (scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score))
+						then
+							CancelTask2"flames"
+end
+					end
+				end
+			else
 				flame.Active = true
 				flame.Dark = data.D
 				flame.End = end_time
