@@ -314,18 +314,23 @@ Manager.Add("tunnel_bear", function()
 		return true
 	end
 
-	if os.clock() < retry_at or not Remotes.IsMobReady("TunnelBear") then
-		return true
-	end
+	const existing_boss = find_boss()
+	const already_inside = is_in_tunnel(State.Root.Position) and existing_boss ~= nil
 
-	if StateConfig.baby_love and not Remotes.GetBuffInfo("Baby Love") then
-		return true
+	if not already_inside then
+		if os.clock() < retry_at or not Remotes.IsMobReady("TunnelBear") then
+			return true
+		end
+
+		if StateConfig.baby_love and not Remotes.GetBuffInfo("Baby Love") then
+			return true
+		end
 	end
 
 	const console = assert(State.Console)
-	console.Status(nil, "Killing Tunnel Bear")
+	console.Status(nil, if already_inside then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
 
-	if not walk_to_spawn() then
+	if not already_inside and not walk_to_spawn() then
 		remove_ramp()
 		if StateConfig.autofarm and StateConfig.tunnel_bear then
 			retry_at = os.clock() + FAIL_RETRY
@@ -333,7 +338,7 @@ Manager.Add("tunnel_bear", function()
 		return false
 	end
 
-	local boss: Model?
+	local boss: Model? = existing_boss
 	const wait_end = os.clock() + 5
 	while not boss and active() and State.Humanoid.Health > 0 and os.clock() < wait_end do
 		boss = find_boss()

@@ -159,23 +159,27 @@ Manager.Add("king_beetle", function()
 		return true
 	end
 
-	if os.clock() < retry_at or not Remotes.IsMobReady("King Beetle Cave") then
-		return true
-	end
+	const existing_boss = find_boss()
 
-	if StateConfig.baby_love and not Remotes.GetBuffInfo("Baby Love") then
-		return true
+	if not existing_boss then
+		if os.clock() < retry_at or not Remotes.IsMobReady("King Beetle Cave") then
+			return true
+		end
+
+		if StateConfig.baby_love and not Remotes.GetBuffInfo("Baby Love") then
+			return true
+		end
 	end
 
 	const console = assert(State.Console)
-	console.Status(nil, "Killing King Beetle")
+	console.Status(nil, if existing_boss then "Resuming King Beetle" else "Killing King Beetle")
 
-	if not walk_to_spawn(SPAWN_POS) then
+	if not existing_boss and not walk_to_spawn(SPAWN_POS) then
 		retry_at = os.clock() + FAIL_RETRY
 		return false
 	end
 
-	local boss: Model?
+	local boss: Model? = existing_boss
 	const wait_end = os.clock() + 6
 	while not boss and not Context.Cancelled and os.clock() < wait_end do
 		boss = find_boss()

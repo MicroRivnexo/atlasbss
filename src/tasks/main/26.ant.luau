@@ -134,10 +134,6 @@ Manager.Add("antchallenge", function(context)
 		return true
 	end
 
-	if os.clock() < retry_at then
-		return true
-	end
-
 	const toy, platform = find_toy("Ant Challenge")
 	if not toy or not platform then
 		log_skip("Ant Challenge skipped: toy not found")
@@ -145,57 +141,67 @@ Manager.Add("antchallenge", function(context)
 	end
 
 	const busy = toy:FindFirstChild("Busy") :: BoolValue?
-	if busy and busy:IsA("BoolValue") and busy.Value then
-		log_skip("Ant Challenge skipped: busy")
-		return true
-	end
-
-	const data = Remotes.Cache()
-	const passes = get_ant_passes(data)
-	if passes < 1 then
-		-- Grab Free Ant Pass Dispenser immediately if available before falling back to ticket purchase
-		const free_toy, free_plat = find_toy("Free Ant Pass Dispenser")
-		if free_toy and free_plat and Toys.GetCooldown("Free Ant Pass Dispenser", free_toy, data) == 0 then
-			Toys.DoToy("Free Ant Pass Dispenser", { Instance = free_toy, Position = free_plat.Position })
-		end
-
-		if get_ant_passes(Remotes.Cache()) < 1 then
-			if not try_buy_pass() then
-				log_skip(`Ant Challenge skipped: no Ant Pass (count={get_ant_passes(Remotes.Cache())}, Auto Buy={StateConfig.ant_buy_pass})`)
-				return true
-			end
-			if get_ant_passes(Remotes.Cache()) < 1 then
-				log_skip("Ant Challenge skipped: failed to buy Ant Pass")
-				return true
-			end
-		end
-	end
-
 	const console = assert(State.Console)
-	console.Status(nil, "Starting Ant Challenge")
+	const already_in = in_ant_field()
 
-	if not Movement.Move(platform.Position, "Ant Challenge") then
-		retry_at = os.clock() + RETRY_COOLDOWN
-		return false
-	end
+	if not already_in then
+		if os.clock() < retry_at then
+			return true
+		end
 
-	task.wait(1.5)
-	if busy and busy:IsA("BoolValue") and busy.Value then
-		return true
-	end
+		if busy and busy:IsA("BoolValue") and busy.Value then
+			log_skip("Ant Challenge skipped: busy")
+			return true
+		end
 
-	-- IMPORTANT: Activatables.Toys.ButtonEffect expects (Player, toy)
-	Remotes.Button("Toys", false, Player, toy)
+		const data = Remotes.Cache()
+		const passes = get_ant_passes(data)
+		if passes < 1 then
+			-- Grab Free Ant Pass Dispenser immediately if available before falling back to ticket purchase
+			const free_toy, free_plat = find_toy("Free Ant Pass Dispenser")
+			if free_toy and free_plat and Toys.GetCooldown("Free Ant Pass Dispenser", free_toy, data) == 0 then
+				Toys.DoToy("Free Ant Pass Dispenser", { Instance = free_toy, Position = free_plat.Position })
+			end
 
-	const start_wait = os.clock() + 5
-	while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
-		RunService.Heartbeat:Wait()
-	end
+			if get_ant_passes(Remotes.Cache()) < 1 then
+				if not try_buy_pass() then
+					log_skip(`Ant Challenge skipped: no Ant Pass (count={get_ant_passes(Remotes.Cache())}, Auto Buy={StateConfig.ant_buy_pass})`)
+					return true
+				end
+				if get_ant_passes(Remotes.Cache()) < 1 then
+					log_skip("Ant Challenge skipped: failed to buy Ant Pass")
+					return true
+				end
+			end
+		end
 
-	if not in_ant_field() and (not busy or not busy.Value) then
-		console.Status(true, "Failed to activate Ant Challenge")
-		retry_at = os.clock() + RETRY_COOLDOWN
-		return true
+		console.Status(nil, "Starting Ant Challenge")
+
+		if not Movement.Move(platform.Position, "Ant Challenge") then
+			retry_at = os.clock() + RETRY_COOLDOWN
+			return false
+		end
+
+		task.wait(1.5)
+		if busy and busy:IsA("BoolValue") and busy.Value then
+			return true
+		end
+
+		-- IMPORTANT: Activatables.Toys.ButtonEffect expects (Player, toy)
+		Remotes.Button("Toys", false, Player, toy)
+
+		const start_wait = os.clock() + 5
+		while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
+			RunService.Heartbeat:Wait()
+		end
+
+		if not in_ant_field() and (not busy or not busy.Value) then
+			console.Status(true, "Failed to activate Ant Challenge")
+			retry_at = os.clock() + RETRY_COOLDOWN
+			return true
+		end
+	else
+		console.Status(true, "Resuming active Ant Challenge")
 	end
 
 	Field.Set("Ant Field", true)
