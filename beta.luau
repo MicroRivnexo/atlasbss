@@ -2655,83 +2655,133 @@ local z = false
 local C = p.TextBox.Text
 	local D = q.Visible
 	local E = os.clock()
+	local F = 0
+	local G = false
 
 while p.Visible and k.Heartbeat:Wait() do
 		if i.Cancelled then
 			return false
 		end
 
-local F = p.TextBox.Text
-		local G = q.Visible
+local H = p.TextBox.Text
+		local I = q.Visible
 
-if F ~= C or G ~= D then
-			C = F
-			D = G
+if H ~= C or I ~= D then
+			C = H
+			D = I
 			E = os.clock()
 		elseif os.clock() - E >= t then
-			local H = h.Console
-H.Warn"NPC dialog stalled"
+			local J = h.Console
+J.Warn"NPC dialog stalled"
 return false
 		end
 
 if q.Visible then
-			local H = q.Option1
-			local I = false
+			local J = q.Option1
+			local K = false
 
-if y then
-				local J = false
-				for K, L in q:GetChildren() do
-					if L:IsA"TextButton"and L.Visible and string.find(L.Text, "Present", 1, true) then
-						J = true
-						H = L
-						break
+local function L(M)
+if M:IsA"TextButton"and M.Text ~= "" then
+					return M.Text
+				end
+				for N, O in M:GetDescendants() do
+					if O:IsA"TextLabel"and O.Text ~= "" then
+						return O.Text
 					end
 				end
-				if not J then
-					for K, L in q:GetChildren() do
-						if L:IsA"TextButton"and L.Visible and string.find(L.Text, "Cancel", 1, true) then
-							I = true
-							H = L
-							break
+				return ""
+			end
+
+if y then
+				local M = false
+				for N, O in q:GetChildren() do
+					if O:IsA"GuiButton"and O.Visible then
+						local P = string.lower(L(O))
+						if string.find(P, "present", 1, true) then
+							M = true
+							J = O
+break
+						end
+					end
+				end
+				if not M then
+					for N, O in q:GetChildren() do
+						if O:IsA"GuiButton"and O.Visible then
+							local P = string.lower(L(O))
+							if string.find(P, "cancel", 1, true) or string.find(P, "talk", 1, true) then
+								K = true
+								J = O
+break
+							end
 						end
 					end
 				end
 			elseif A then
-				for J, K in q:GetChildren() do
-					if K:IsA"TextButton"and K.Visible and string.find(K.Text, "Cancel", 1, true) then
-						I = true
-						H = K
+				for M, N in q:GetChildren() do
+					if N:IsA"TextButton"and N.Visible and string.find(N.Text, "Cancel", 1, true) then
+						K = true
+						J = N
 						break
 					end
 				end
-			elseif B and string.find(H.Text, "Present", 1, true) and q.Option2.Visible then
-				H = q.Option2
+			elseif B and string.find(J.Text, "Present", 1, true) and q.Option2.Visible then
+				J = q.Option2
 			end
 
-if not y and not B and not I then
-				local J = if q.Option3.Visible
+if not y and not B and not K then
+				local M = if q.Option3.Visible
 					then q.Option3
 					elseif q.Option2.Visible then q.Option2
 					else nil
 
-if J then
-					H = J
+if M then
+					J = M
 				end
 			end
 
-local J = getconnections(H.MouseButton1Click)
+if y then
+				local M = os.clock()
+				if M - F >= 0.4 then
+					F = M
+					local N = getconnections(J.MouseButton1Click)
+					local O = getconnections(J.Activated)
+					if not G then
+						G = true
+						local P = h.Console
+						if P then
+							P.Log(`[Present] Clicking {J.Name}: "{L(J)}" (click={#N}, act={#O})`)
+						end
+					end
+					for P, Q in N do
+						local R = Q.Function
+						if R then
+							pcall(r, R, s)
+						end
+					end
+					for P, Q in O do
+						local R = Q.Function
+						if R then
+							pcall(r, R, s)
+						end
+					end
+					pcall(firesignal, J.MouseButton1Click)
+					pcall(firesignal, J.Activated)
+				end
+			else
+				local M = getconnections(J.MouseButton1Click)
+				for N, O in M do
+					local P = O.Function
+					if P then
+						r(P, s)
+					end
+				end
+			end
+		else
+			local J = getconnections(p.ButtonOverlay.MouseButton1Click)
 			for K, L in J do
 				local M = L.Function
 				if M then
 					r(M, s)
-				end
-			end
-		else
-			local H = getconnections(p.ButtonOverlay.MouseButton1Click)
-			for I, J in H do
-				local K = J.Function
-				if K then
-					r(K, s)
 				end
 			end
 		end

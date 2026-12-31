@@ -7092,6 +7092,8 @@ local function DoDialog(give_present: boolean?): boolean
 local last_text = Dialog.TextBox.Text
 	local last_options = Options.Visible
 	local last_change = os.clock()
+	local last_present_click = 0
+	local logged_present = false
 
 while Dialog.Visible and RunService.Heartbeat:Wait() do
 		if Context.Cancelled then
@@ -7115,21 +7117,39 @@ if Options.Visible then
 			local option = Options.Option1
 			local found_cancel = false
 
+local function get_btn_text(btn: Instance): string
+				if btn:IsA"TextButton"and btn.Text ~= "" then
+					return btn.Text
+				end
+				for _, child in btn:GetDescendants() do
+					if child:IsA"TextLabel"and child.Text ~= "" then
+						return child.Text
+					end
+				end
+				return ""
+			end
+
 if give_present then
 				local found_present = false
 				for _, v in Options:GetChildren() do
-					if v:IsA"TextButton"and v.Visible and string.find(v.Text, "Present", 1, true) then
-						found_present = true
-						option = v
-						break
+					if v:IsA"GuiButton"and v.Visible then
+						local txt = string.lower(get_btn_text(v))
+						if string.find(txt, "present", 1, true) then
+							found_present = true
+							option = v :: any
+							break
+						end
 					end
 				end
 				if not found_present then
 					for _, v in Options:GetChildren() do
-						if v:IsA"TextButton"and v.Visible and string.find(v.Text, "Cancel", 1, true) then
-							found_cancel = true
-							option = v
-							break
+						if v:IsA"GuiButton"and v.Visible then
+							local txt = string.lower(get_btn_text(v))
+							if string.find(txt, "cancel", 1, true) or string.find(txt, "talk", 1, true) then
+								found_cancel = true
+								option = v :: any
+								break
+							end
 						end
 					end
 				end
@@ -7156,11 +7176,41 @@ if new_option then
 				end
 			end
 
-local conns = getconnections(option.MouseButton1Click)
-			for _, conn in conns do
-				local fn = conn.Function
-				if fn then
-					SecureCall(fn, Mask)
+if give_present then
+				local now = os.clock()
+				if now - last_present_click >= 0.4 then
+					last_present_click = now
+					local conns = getconnections(option.MouseButton1Click)
+					local act_conns = getconnections(option.Activated)
+					if not logged_present then
+						logged_present = true
+						local console = State.Console
+						if console then
+							console.Log(`[Present] Clicking {option.Name}: "{get_btn_text(option)}" (click={#conns}, act={#act_conns})`)
+						end
+					end
+					for _, conn in conns do
+						local fn = conn.Function
+						if fn then
+							pcall(SecureCall, fn, Mask)
+						end
+					end
+					for _, conn in act_conns do
+						local fn = conn.Function
+						if fn then
+							pcall(SecureCall, fn, Mask)
+						end
+					end
+					pcall(firesignal, option.MouseButton1Click)
+					pcall(firesignal, option.Activated)
+				end
+			else
+				local conns = getconnections(option.MouseButton1Click)
+				for _, conn in conns do
+					local fn = conn.Function
+					if fn then
+						SecureCall(fn, Mask)
+					end
 				end
 			end
 		else
