@@ -23,14 +23,36 @@ const function autofarm(value: Types.ConfigValue?)
 
 	if value and not Tasks.Get("autodig") then
 		Tasks.Add("autodig", function()
-			while StateConfig.autofarm do
-				if State.StopDig or not State.Character or not State.Humanoid or State.Humanoid.Health <= 0 then
+			local last_err_log = 0
+			while true do
+				if
+					not StateConfig.autofarm
+					or State.StopDig
+					or not State.Character
+					or not State.Humanoid
+					or State.Humanoid.Health <= 0
+				then
 					task.wait(0.1)
 					continue
 				end
 
-				pcall(SecureCall, LocalCollect.Run, Mask)
+				const ok_run, err_run = pcall(SecureCall, LocalCollect.Run, Mask)
+				if not ok_run and os.clock() - last_err_log >= 15 then
+					last_err_log = os.clock()
+					const console = State.Console
+					if console then
+						console.Log(`[AutoDig] Run error: {tostring(err_run)}`)
+					end
+				end
+
 				const ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
+				if not ok and os.clock() - last_err_log >= 15 then
+					last_err_log = os.clock()
+					const console = State.Console
+					if console then
+						console.Log(`[AutoDig] Cooldown error: {tostring(t)}`)
+					end
+				end
 				const wait_t = if ok and type(t) == "number" then math.max(t, 0.1) else 0.35
 				task.wait(wait_t)
 			end
