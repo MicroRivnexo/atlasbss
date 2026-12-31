@@ -381,15 +381,26 @@ const function try_activate_runes(): boolean
 			continue
 		end
 
+		const rp = State.Root.Position
+		const bp = base.Position
+		const dist_3d = (rp - bp).Magnitude
+		const horiz_dist = math.sqrt((rp.X - bp.X) ^ 2 + (rp.Z - bp.Z) ^ 2)
+		const already_near = dist_3d <= 15 or (horiz_dist <= 12 and math.abs(rp.Y - bp.Y) <= 12)
+
 		console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `Activating Rune {rune.Name}`)
-		if not Movement.Move(base.Position, rune.Name) then
-			rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
-			return false
+		if not already_near then
+			const walk_target = Vector3.new(bp.X, math.max(bp.Y - 6, 4), bp.Z)
+			if not Movement.Move(walk_target, rune.Name) then
+				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — skipping 30s`)
+				rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
+				return false
+			end
+			task.wait(0.3)
 		end
 
-		task.wait(0.3)
 		const ok2, text2, color2, disabled2 = pcall(Remotes.Button, "Runes", true, Player, rune)
 		if not ok2 or not text2 or color2 == "Red" or disabled2 then
+			console.Log(`[Runes] {rune.Name} not ready after arriving (ok={tostring(ok2)}, col={tostring(color2)}, dis={tostring(disabled2)})`)
 			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 			continue
 		end
@@ -404,7 +415,10 @@ const function try_activate_runes(): boolean
 		const shape = tostring(rune:GetAttribute("Shape") or "?")
 		const action_label = if shape_btn2 then "Changing shape of" else "Activating"
 		console.Log(`[Runes] {action_label} {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
-		pcall(Remotes.Button, "Runes", false, Player, rune)
+		const press_ok, press_res = pcall(Remotes.Button, "Runes", false, Player, rune)
+		if not press_ok then
+			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
+		end
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 		task.wait(1)
 		return true
