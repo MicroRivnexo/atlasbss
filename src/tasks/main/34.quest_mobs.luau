@@ -222,83 +222,158 @@ const function pick_needed_entry(): (MobEntry?, string?)
 	return nil, nil
 end
 
+const function compute_kite_dir(primary_pos: Vector3, rp: Vector3): Vector3
+	const monsters = workspace:FindFirstChild("Monsters")
+	local repel_x, repel_z = 0, 0
+	local danger_count = 0
+
+	if monsters then
+		for _, child in monsters:GetChildren() do
+			if not child:IsA("Model") then
+				continue
+			end
+			const target = child:FindFirstChild("Target")
+			if not target or not target:IsA("ObjectValue") or target.Value ~= Player then
+				continue
+			end
+			const mr = child:FindFirstChild("HumanoidRootPart")
+			if not mr or not mr:IsA("BasePart") then
+				continue
+			end
+			const mp = mr.Position
+			const dx = rp.X - mp.X
+			const dz = rp.Z - mp.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+			if dist < 13 and dist > 0.05 then
+				const weight = (13 - dist) / 13
+				repel_x += (dx / dist) * weight
+				repel_z += (dz / dist) * weight
+				danger_count += 1
+			end
+		end
+	end
+
+	if danger_count > 0 then
+		const mag = math.sqrt(repel_x * repel_x + repel_z * repel_z)
+		if mag > 0.05 then
+			const dir_x = repel_x / mag
+			const dir_z = repel_z / mag
+			-- Keep inside current field bounds so we don't fall off ledges while kiting
+			const fp = State.FieldPosition
+			const fs = State.FieldSize
+			if fp and fs then
+				const hx = math.max(fs.X * 0.5 - 4, 4)
+				const hz = math.max(fs.Z * 0.5 - 4, 4)
+				const next_x = rp.X + dir_x * 4
+				const next_z = rp.Z + dir_z * 4
+				const clamped_x = math.clamp(next_x, fp.X - hx, fp.X + hx) - rp.X
+				const clamped_z = math.clamp(next_z, fp.Z - hz, fp.Z + hz) - rp.Z
+				const cmag = math.sqrt(clamped_x * clamped_x + clamped_z * clamped_z)
+				if cmag > 0.1 then
+					return Vector3.new(clamped_x / cmag, 0, clamped_z / cmag)
+				end
+			end
+			return Vector3.new(dir_x, 0, dir_z)
+		end
+	end
+
+	const dx = primary_pos.X - rp.X
+	const dz = primary_pos.Z - rp.Z
+	const dist = math.sqrt(dx * dx + dz * dz)
+	if dist > 22 and dist > 0.1 then
+		return Vector3.new(dx / dist, 0, dz / dist)
+	end
+
+	return Vector3.zero
+end
+
 Manager.Add("quest_mobs", function()
 	if not any_enabled() then
 		Manager.EnabledTasks.quest_mobs = nil
 		return true
 	end
 
-	const entry, reason = pick_needed_entry()
-	if not entry then
-		return true
-	end
-
 	const console = assert(State.Console)
-	console.Status(true, `Defeating {entry.Mob} in {entry.Field} ({reason})`)
-	console.Log(`[Mobs] {reason}: {entry.Mob} ({entry.Spawner}) -> {entry.Field}`)
+	local did_any = false
 
-	Field.Set(entry.Field, true)
-	const field_pos = State.FieldPosition
-	if not field_pos or not Movement.Move(field_pos, entry.Field) then
-		spawner_retry_at[entry.Spawner] = os.clock() + 30
-		return false
-	end
-
-	-- Wait briefly for the spawner to pop the monster
-	local mob: Model?
-	local mob_root: BasePart?
-	const spawn_deadline = os.clock() + 3.0
-	while not mob and StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < spawn_deadline do
-		mob, mob_root = find_monster(entry.Match)
-		if not mob then
-			RunService.Heartbeat:Wait()
-		end
-	end
-
-	if not mob or not mob_root then
-		spawner_retry_at[entry.Spawner] = os.clock() + 20
-		return true
-	end
-
-	-- Kite safely around the mob (~12 studs away) while bees kill it
-	local last_pos = mob_root.Position
-	const fight_deadline = os.clock() + 25
-	while
-		mob.Parent
-		and mob_root.Parent
-		and StateConfig.autofarm
-		and State.Humanoid.Health > 0
-		and os.clock() < fight_deadline
-	do
-		State.StopDig = nil
-		last_pos = mob_root.Position
-		const rp = State.Root.Position
-		const dx = rp.X - last_pos.X
-		const dz = rp.Z - last_pos.Z
-		const dist = math.sqrt(dx * dx + dz * dz)
-
-		if dist < 11 and dist > 0.1 then
-			State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-		elseif dist > 20 and dist > 0.1 then
-			State.Humanoid:Move(Vector3.new(-dx / dist, 0, -dz / dist), false)
-		else
-			State.Humanoid:Move(Vector3.zero, false)
+	-- Chain ALL ready needed mobs in one sweep without returning to the farm field in between
+	while StateConfig.autofarm and State.Humanoid.Health > 0 do
+		const entry, reason = pick_needed_entry()
+		if not entry then
+			break
 		end
 
-		RunService.Heartbeat:Wait()
-	end
+		did_any = true
+		console.Status(true, `Defeating {entry.Mob} in {entry.Field} ({reason})`)
+		console.Log(`[Mobs] {reason}: {entry.Mob} ({entry.Spawner}) -> {entry.Field}`)
 
-	pcall(function()
-		State.Humanoid:Move(Vector3.zero, false)
-	end)
+		Field.Set(entry.Field, true)
+		const field_pos = State.FieldPosition
+		if not field_pos or not Movement.Move(field_pos, entry.Field) then
+			spawner_retry_at[entry.Spawner] = os.clock() + 30
+			continue
+		end
 
-	if not mob.Parent and State.Humanoid.Health > 0 then
-		collect_mob_loot(last_pos)
-		console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
-		spawner_retry_at[entry.Spawner] = os.clock() + 15
-		Quests.Reset()
-	else
-		spawner_retry_at[entry.Spawner] = os.clock() + 25
+		-- Kill all spawned matching mobs in this field (e.g. Ladybug Bush 2 & 3 on Strawberry)
+		local kills_here = 0
+		while StateConfig.autofarm and State.Humanoid.Health > 0 do
+			local mob: Model?
+			local mob_root: BasePart?
+			const spawn_deadline = os.clock() + (if kills_here == 0 then 3.0 else 0.7)
+			while not mob and StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < spawn_deadline do
+				mob, mob_root = find_monster(entry.Match)
+				if not mob then
+					RunService.Heartbeat:Wait()
+				end
+			end
+
+			if not mob or not mob_root then
+				if kills_here == 0 then
+					spawner_retry_at[entry.Spawner] = os.clock() + 20
+				end
+				break
+			end
+
+			local last_pos = mob_root.Position
+			const fight_deadline = os.clock() + 25
+			while
+				mob.Parent
+				and mob_root.Parent
+				and StateConfig.autofarm
+				and State.Humanoid.Health > 0
+				and os.clock() < fight_deadline
+			do
+				State.StopDig = nil
+				last_pos = mob_root.Position
+				const move_dir = compute_kite_dir(last_pos, State.Root.Position)
+				State.Humanoid:Move(move_dir, false)
+				RunService.Heartbeat:Wait()
+			end
+
+			pcall(function()
+				State.Humanoid:Move(Vector3.zero, false)
+			end)
+
+			if not mob.Parent and State.Humanoid.Health > 0 then
+				kills_here += 1
+				collect_mob_loot(last_pos)
+				console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
+				spawner_retry_at[entry.Spawner] = os.clock() + 15
+				Quests.Reset()
+			else
+				spawner_retry_at[entry.Spawner] = os.clock() + 25
+				break
+			end
+		end
+
+		if kills_here > 0 then
+			-- Also mark sibling spawners on the same field as recently checked if none left
+			for _, other in MOB_SPAWNERS do
+				if other.Field == entry.Field and other.Mob == entry.Mob and not Remotes.IsMobReady(other.Spawner) then
+					spawner_retry_at[other.Spawner] = os.clock() + 15
+				end
+			end
+		end
 	end
 
 	return true
