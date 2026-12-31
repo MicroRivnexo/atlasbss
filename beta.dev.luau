@@ -58072,8 +58072,6 @@ local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 
 local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 local TUNNEL_START_X = 403
-local TUNNEL_MIN_X = 320
-local TUNNEL_END_X = 550
 
 local LOOT_RADIUS = 65
 local FAIL_RETRY = 30
@@ -58081,7 +58079,9 @@ local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
 local KITE_START_DIST = 48
 local KITE_STOP_DIST = 62
-local GLIDE_OPEN_DELAY = 0.24
+local APEX_MIN_ELAPSED = 0.12
+local APEX_MAX_ELAPSED = 0.45
+local APEX_VY = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -58177,17 +58177,17 @@ local gliding = root:FindFirstChild"SteeringVelocity"~= nil
 			if gliding then
 				humanoid.Jump = false
 				jump_started = nil
-			elseif on_ground then
-				if can_jump then
-					Walk.Jump()
-					jumps_used += 1
-					jump_started = os.clock()
-				end
-			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
-				humanoid.Jump = not humanoid.Jump
-			elseif not jump_started and can_jump then
+			elseif on_ground and can_jump then
+				Walk.Jump()
 				jumps_used += 1
 				jump_started = os.clock()
+			elseif jump_started then
+
+local elapsed = os.clock() - jump_started
+				local vy = root.AssemblyLinearVelocity.Y
+				if (elapsed >= APEX_MIN_ELAPSED and vy <= APEX_VY) or elapsed >= APEX_MAX_ELAPSED then
+					humanoid.Jump = not humanoid.Jump
+				end
 			end
 		end
 
@@ -58399,10 +58399,8 @@ if dist <= KITE_START_DIST then
 		end
 
 local away_sign = if dx >= 0 then 1 else -1
-local at_wall = (away_sign == 1 and root_pos.X >= TUNNEL_END_X - 5)
-			or (away_sign == -1 and root_pos.X <= TUNNEL_MIN_X + 5)
 
-if kiting and not at_wall then
+if kiting then
 			State.Humanoid:Move(Vector3.new(away_sign, 0, 0), false)
 		else
 			State.Humanoid:Move(Vector3.zero, false)

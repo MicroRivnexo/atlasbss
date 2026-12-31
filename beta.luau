@@ -53328,155 +53328,155 @@ local an = a.bO().Pathfind
 
 local ao = Vector3.new(284, 6, -46)
 local ap = 403
-local aq = 320
-local ar = 550
 
-local at = 65
-local au = 30
-local av = 60
-local aw = 150
-local ax = 48
-local ay = 62
-local az = 0.24
+local as = 65
+local at = 30
+local au = 60
+local av = 150
+local aw = 48
+local ax = 62
+local ay = 0.12
+local az = 0.45
+local aA = 2
 
-local aA = 0
-local aB
-
-local function aC()
-	if not aB or not aB.Parent then
-		local aD = Instance.new"Part"
-aD.Anchored = true
-		aD.CanCollide = true
-		aD.Transparency = 1
-		aD.Position = Vector3.new(284.25, 75, -61)
-		aD.Orientation = Vector3.new(135, 0, 0)
-		aD.Size = Vector3.new(10, 1, 30)
-		aD.Name = "AtlasTunnelRamp"
-		aD.Parent = workspace
-		aB = aD
-	else
-		aB.Position = Vector3.new(284.25, 75, -61)
-		aB.Orientation = Vector3.new(135, 0, 0)
-		aB.Size = Vector3.new(10, 1, 30)
-	end
-end
+local aB = 0
+local aC
 
 local function aD()
-	if aB then
-		aB:Destroy()
-		aB = nil
+	if not aC or not aC.Parent then
+		local aE = Instance.new"Part"
+aE.Anchored = true
+		aE.CanCollide = true
+		aE.Transparency = 1
+		aE.Position = Vector3.new(284.25, 75, -61)
+		aE.Orientation = Vector3.new(135, 0, 0)
+		aE.Size = Vector3.new(10, 1, 30)
+		aE.Name = "AtlasTunnelRamp"
+		aE.Parent = workspace
+		aC = aE
+	else
+		aC.Position = Vector3.new(284.25, 75, -61)
+		aC.Orientation = Vector3.new(135, 0, 0)
+		aC.Size = Vector3.new(10, 1, 30)
 	end
 end
 
 local function aE()
-return af.autofarm and af.tunnel_bear and not ad.Cancelled
+	if aC then
+		aC:Destroy()
+		aC = nil
+	end
 end
 
 local function aF()
+return af.autofarm and af.tunnel_bear and not ad.Cancelled
+end
+
+local function aG()
 return ak.Cache().EquippedParachute == "Glider"
 end
 
-local function aG(aH)
-return aH.X >= 270 and aH.Y <= 25 and aH.Z >= -75 and aH.Z <= -15
+local function aH(aI)
+return aI.X >= 270 and aI.Y <= 25 and aI.Z >= -75 and aI.Z <= -15
 end
 
-local function aH()
-	local aI = ac.Root
-	local aJ = ac.Humanoid
-	if aI:FindFirstChild"SteeringVelocity"== nil then
+local function aI()
+	local aJ = ac.Root
+	local b = ac.Humanoid
+	if aJ:FindFirstChild"SteeringVelocity"== nil then
 		return
 	end
 
-local b = os.clock() + 0.6
-	while aI:FindFirstChild"SteeringVelocity"~= nil and os.clock() < b do
-		aJ.Jump = not aJ.Jump
+local c = os.clock() + 0.6
+	while aJ:FindFirstChild"SteeringVelocity"~= nil and os.clock() < c do
+		b.Jump = not b.Jump
 		ai.PreRender:Wait()
 	end
-	aJ.Jump = false
+	b.Jump = false
 end
 
-local function aI(
-	aJ,
+local function aJ(
 	b,
 	c,
 	d,
-	e
+	e,
+	f
 )
-local f = ac.Humanoid
-	local g = ac.Root
-	local h = os.clock()
-	local i = h + b
-	local j = if aJ >= g.Position.X then 1 else -1
+local g = ac.Humanoid
+	local h = ac.Root
+	local i = os.clock()
+	local j = i + c
+	local k = if b >= h.Position.X then 1 else -1
 
-local k
-local l = 0
-	local m = g.Position.X
-	local n = 0
+local l
+local m = 0
+	local n = h.Position.X
+	local o = 0
 
-while aE() and f.Health > 0 and os.clock() < i do
-		if d and not d.Parent then
+while aF() and g.Health > 0 and os.clock() < j do
+		if e and not e.Parent then
 			break
 		end
 
-local o = g.Position
-		local p = (aJ - o.X) * j
-		if p <= 8 then
+local p = h.Position
+		local q = (b - p.X) * k
+		if q <= 8 then
 			break
 		end
 
-f:Move(Vector3.new(j, 0, 0), false)
+g:Move(Vector3.new(k, 0, 0), false)
 
-local q = g:FindFirstChild"SteeringVelocity"~= nil
-		local r = not e or l < e
-		if c then
-			local s = f.FloorMaterial ~= Enum.Material.Air
-			if q then
-				f.Jump = false
-				k = nil
-			elseif s then
-				if r then
-					am.Jump()
-					l += 1
-					k = os.clock()
+local r = h:FindFirstChild"SteeringVelocity"~= nil
+		local s = not f or m < f
+		if d then
+			local t = g.FloorMaterial ~= Enum.Material.Air
+			if r then
+				g.Jump = false
+				l = nil
+			elseif t and s then
+				am.Jump()
+				m += 1
+				l = os.clock()
+			elseif l then
+
+local u = os.clock() - l
+				local v = h.AssemblyLinearVelocity.Y
+				if (u >= ay and v <= aA) or u >= az then
+					g.Jump = not g.Jump
 				end
-			elseif k and os.clock() - k >= az then
-				f.Jump = not f.Jump
-			elseif not k and r then
-				l += 1
-				k = os.clock()
 			end
 		end
 
-local s = ai.PreRender:Wait()
-		local t = (g.Position.X - m) * j
-		if t < 0.08 then
-			n += s
-			if n >= 0.55 then
+local t = ai.PreRender:Wait()
+		local u = (h.Position.X - n) * k
+		if u < 0.08 then
+			o += t
+			if o >= 0.55 then
 				break
 			end
 		else
-			n = 0
-			m = g.Position.X
+			o = 0
+			n = h.Position.X
 		end
 	end
 
-aH()
-	f:Move(Vector3.zero, false)
-	return aE()
+aI()
+	g:Move(Vector3.zero, false)
+	return aF()
 end
 
-local function aJ()
+local function b()
 if ag.TunnelBear and ag.TunnelBear.Parent then
 		return ag.TunnelBear
 	end
 
-for b, c in workspace.Monsters:GetChildren() do
-		if c:IsA"Model"and string.find(c.Name, "Tunnel Bear", 1, true) then
-			local d = c:FindFirstChild"Target"
-if d and d:IsA"ObjectValue"then
-				local e = d.Value
-				if e == aj or (e and e.Name == aj.Name) then
-					return c
+for c, d in workspace.Monsters:GetChildren() do
+		if d:IsA"Model"and string.find(d.Name, "Tunnel Bear", 1, true) then
+			local e = d:FindFirstChild"Target"
+if e and e:IsA"ObjectValue"then
+				local f = e.Value
+				if f == aj or (f and f.Name == aj.Name) then
+					return d
 				end
 			end
 		end
@@ -53485,94 +53485,94 @@ if d and d:IsA"ObjectValue"then
 return nil
 end
 
-local function c()
-aC()
-	aH()
+local function d()
+aD()
+	aI()
 
 if not al.GummyLeave() then
 		return false
 	end
 
-if not aG(ac.Root.Position) then
+if not aH(ac.Root.Position) then
 		an(ao, "Tunnel Bear", nil, true)
-		aH()
-		if not aE() then
+		aI()
+		if not aF() then
 			return false
 		end
-		if not aG(ac.Root.Position) then
+		if not aH(ac.Root.Position) then
 			return false
 		end
 	end
 
-local d = ac.Console
-d.Status(true, "Tunnel Bear — 1 glider jump into tunnel")
-	return aI(ap, 6, aF(), nil, 1)
+local e = ac.Console
+e.Status(true, "Tunnel Bear — 1 glider jump into tunnel")
+	return aJ(ap, 6, aG(), nil, 1)
 end
 
-local function d(e, f)
-local g = workspace:FindFirstChild"Collectibles"
-if not g then
+local function e(f, g)
+local h = workspace:FindFirstChild"Collectibles"
+if not h then
 		return nil
 	end
 
-local h = os.clock()
-	local i = ac.Root.Position
-	local j
-local k = math.huge
+local i = os.clock()
+	local j = ac.Root.Position
+	local k
+local l = math.huge
 
-for l, m in g:GetChildren() do
-		if not m:IsA"BasePart"or m.Transparency >= 0.7 then
+for m, n in h:GetChildren() do
+		if not n:IsA"BasePart"or n.Transparency >= 0.7 then
 			continue
 		end
 
-local n = f[m]
-		if n and h < n then
+local o = g[n]
+		if o and i < o then
 			continue
 		end
 
-local o = m.Position.X - e.X
-		local p = m.Position.Z - e.Z
-		if o * o + p * p > at * at then
+local p = n.Position.X - f.X
+		local q = n.Position.Z - f.Z
+		if p * p + q * q > as * as then
 			continue
 		end
 
-local q = m.Position.X - i.X
-		local r = m.Position.Z - i.Z
-		local s = q * q + r * r
-		if s < k then
-			j = m
-			k = s
+local r = n.Position.X - j.X
+		local s = n.Position.Z - j.Z
+		local t = r * r + s * s
+		if t < l then
+			k = n
+			l = t
 		end
 	end
 
-return j
+return k
 end
 
-local function e(f)
-	local g = ac.Console
-g.Status(true, "Collecting Tunnel Bear loot")
+local function f(g)
+	local h = ac.Console
+h.Status(true, "Collecting Tunnel Bear loot")
 
-local h = os.clock()
-	local i = h
-	local j= {}
+local i = os.clock()
+	local j = i
+	local k= {}
 
-while aE() and ac.Humanoid.Health > 0 and os.clock() - h < 15 do
-		local k = d(f, j)
-		if k then
-			i = os.clock()
-			local l = ac.Root.Position
-			local m = k.Position.X - l.X
-			local n = k.Position.Z - l.Z
-			local o = math.sqrt(m * m + n * n)
+while aF() and ac.Humanoid.Health > 0 and os.clock() - i < 15 do
+		local l = e(g, k)
+		if l then
+			j = os.clock()
+			local m = ac.Root.Position
+			local n = l.Position.X - m.X
+			local o = l.Position.Z - m.Z
+			local p = math.sqrt(n * n + o * o)
 
-if o <= 4 then
-				j[k] = os.clock() + 1.5
+if p <= 4 then
+				k[l] = os.clock() + 1.5
 			else
-				ac.Humanoid:Move(Vector3.new(m / o, 0, n / o), false)
+				ac.Humanoid:Move(Vector3.new(n / p, 0, o / p), false)
 			end
 		else
 			ac.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - i > 2.0 then
+			if os.clock() - j > 2.0 then
 				break
 			end
 		end
@@ -53585,16 +53585,16 @@ end
 
 ab.Add("tunnel_bear", function()
 	if not af.autofarm or not af.tunnel_bear then
-		aD()
+		aE()
 		ab.EnabledTasks.tunnel_bear = nil
 		return true
 	end
 
-local f = aJ()
-	local g = aG(ac.Root.Position) and f ~= nil
+local g = b()
+	local h = aH(ac.Root.Position) and g ~= nil
 
-if not g then
-		if os.clock() < aA or not ak.IsMobReady"TunnelBear"then
+if not h then
+		if os.clock() < aB or not ak.IsMobReady"TunnelBear"then
 			return true
 		end
 
@@ -53603,63 +53603,61 @@ if af.baby_love and not ak.GetBuffInfo"Baby Love"then
 		end
 	end
 
-local h = ac.Console
-h.Status(nil, if g then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
+local i = ac.Console
+i.Status(nil, if h then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
 
-if not g and not c() then
-		aD()
+if not h and not d() then
+		aE()
 		if af.autofarm and af.tunnel_bear then
-			aA = os.clock() + au
+			aB = os.clock() + at
 		end
 		return false
 	end
 
-local i= f
-	local j = os.clock() + 5
-	while not i and aE() and ac.Humanoid.Health > 0 and os.clock() < j do
-		i = aJ()
-		if not i then
+local j= g
+	local k = os.clock() + 5
+	while not j and aF() and ac.Humanoid.Health > 0 and os.clock() < k do
+		j = b()
+		if not j then
 			ai.Heartbeat:Wait()
 		end
 	end
 
-local k = if i then i:FindFirstChild"HumanoidRootPart"else nil
-	if not i or not k or not k:IsA"BasePart"then
-		aD()
-		if aE() then
-			h.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
-			aA = os.clock() + au
+local l = if j then j:FindFirstChild"HumanoidRootPart"else nil
+	if not j or not l or not l:IsA"BasePart"then
+		aE()
+		if aF() then
+			i.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
+			aB = os.clock() + at
 		end
 		return true
 	end
 
-h.Status(true, "Tunnel Bear engaged — straight walk kite")
+i.Status(true, "Tunnel Bear engaged — straight walk kite")
 
-local l = k.Position
-	local m = false
-	local n = os.clock() + aw
+local m = l.Position
+	local n = false
+	local o = os.clock() + av
 
-while i.Parent and k.Parent and ac.Humanoid.Health > 0 and aE() and os.clock() < n do
-		aH()
-		l = k.Position
+while j.Parent and l.Parent and ac.Humanoid.Health > 0 and aF() and os.clock() < o do
+		aI()
+		m = l.Position
 
-local o = ac.Root.Position
-		local p = o.X - l.X
-		local q = o.Z - l.Z
-		local r = math.sqrt(p * p + q * q)
+local p = ac.Root.Position
+		local q = p.X - m.X
+		local r = p.Z - m.Z
+		local s = math.sqrt(q * q + r * r)
 
-if r <= ax then
-			m = true
-		elseif r >= ay then
-			m = false
+if s <= aw then
+			n = true
+		elseif s >= ax then
+			n = false
 		end
 
-local s = if p >= 0 then 1 else -1
-local t = (s == 1 and o.X >= ar - 5)
-			or (s == -1 and o.X <= aq + 5)
+local t = if q >= 0 then 1 else -1
 
-if m and not t then
-			ac.Humanoid:Move(Vector3.new(s, 0, 0), false)
+if n then
+			ac.Humanoid:Move(Vector3.new(t, 0, 0), false)
 		else
 			ac.Humanoid:Move(Vector3.zero, false)
 		end
@@ -53669,34 +53667,34 @@ ai.PreRender:Wait()
 
 ac.Humanoid:Move(Vector3.zero, false)
 
-if not aE() then
-		aD()
+if not aF() then
+		aE()
 		return false
 	end
 
-if ac.Humanoid.Health > 0 and not i.Parent then
-		e(l)
-		aA = os.clock() + av
+if ac.Humanoid.Health > 0 and not j.Parent then
+		f(m)
+		aB = os.clock() + au
 	else
-		aA = os.clock() + 2
+		aB = os.clock() + 2
 	end
 
-aD()
+aE()
 	return true
 end)
 
-local function f()
-	aA = 0
-	local g = af.autofarm and af.tunnel_bear
-	if not g then
-		aD()
+local function g()
+	aB = 0
+	local h = af.autofarm and af.tunnel_bear
+	if not h then
+		aE()
 	end
-	ab.Cancel("tunnel_bear", g, ac.Task1, "Cancelled", true)
+	ab.Cancel("tunnel_bear", h, ac.Task1, "Cancelled", true)
 end
 
-f()
-ae.OnChange("tunnel_bear", f)
-ae.OnChange("autofarm", f)
+g()
+ae.OnChange("tunnel_bear", g)
+ae.OnChange("autofarm", g)
 return nil
 end a.cr=function()local ab=a.cache.cr if not ab then ab={c=aa()}a.cache.cr=ab end return ab.c end end do local function aa()a.b()
 
