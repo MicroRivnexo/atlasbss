@@ -80,12 +80,17 @@ const BUY_RETRY_COOLDOWN = 60
 local last_action = 0
 local buy_retry_at = 0
 
+const rj_skip_until: { [string]: number } = {}
+
 const function normalize_item(raw: string): string
-	const mapped = PLURAL_MAP[raw]
+	local cleaned = string.gsub(raw, "^%s*[Aa]ny%s+", "")
+	cleaned = string.gsub(cleaned, "^%s+", "")
+	cleaned = string.gsub(cleaned, "%s+$", "")
+	const mapped = PLURAL_MAP[cleaned]
 	if mapped then
 		return mapped
 	end
-	return (string.gsub(raw, "%s", ""))
+	return (string.gsub(cleaned, "%s", ""))
 end
 
 const function parse_col_row(col_key: string, row_key: string): (number?, number?)
@@ -200,12 +205,18 @@ const function find_rj_cell(): (number?, number?, string?, string?)
 	end
 
 	const blacklist = StateConfig.quest_rj_bee_bl
+	const now = os.clock()
 	for col_key, rows in honeycomb do
 		if type(rows) ~= "table" then
 			continue
 		end
 		for row_key, cell in rows do
 			if type(cell) ~= "table" or type(cell.Type) ~= "string" then
+				continue
+			end
+			const cell_id = `{col_key},{row_key}`
+			const skip_at = rj_skip_until[cell_id]
+			if skip_at and now < skip_at then
 				continue
 			end
 			const bee_type = cell.Type
@@ -290,18 +301,21 @@ Manager.Add("quest_feed", function()
 	for _, quest in Quests.State.Priority do
 		if quest.Type == "Feed" and StateConfig.quest_feed_bees then
 			const raw_item = string.match(quest.Description, "Feed%s+%d*%s*([%a%s]-)%s+to")
-			const cur_s, goal_s = string.match(quest.Description, "(%d+)%s*/%s*(%d+)")
-			if not raw_item or not cur_s or not goal_s then
+			if not raw_item then
+				console.Log(`[Quest] Feed skipped (unmatched text): {quest.Description}`)
 				continue
 			end
 
 			const item = normalize_item(raw_item)
 			if not ALLOWED_ITEMS[item] then
+				console.Log(`[Quest] Feed skipped (item not allowed: {item}): {quest.Description}`)
 				continue
 			end
 
-			const cur = tonumber(cur_s) or 0
-			const goal = tonumber(goal_s) or 0
+			const cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
+			const prog = quest.Progress
+			const cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
+			const goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or 0
 			const needed = goal - cur
 			if needed <= 0 or (eggs[item] or 0) < needed then
 				continue
@@ -317,9 +331,10 @@ Manager.Add("quest_feed", function()
 			end
 
 			last_action = os.clock()
-			console.Status(nil, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
 			console.Log(`[Quest] Feed: {quest.Title} | x{needed} {item} -> {col_key},{row_key} | {quest.Description}`)
-			const _new_count, ok = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
+			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
+			console.Log(`[Quest] Feed result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
@@ -352,9 +367,10 @@ Manager.Add("quest_feed", function()
 			end
 
 			last_action = os.clock()
-			console.Status(nil, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
 			console.Log(`[Quest] Level: {quest.Title} | lvl {target_level}, x{treats_needed} Treats -> {col_key},{row_key}`)
-			const _new_count, ok = Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
+			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
+			console.Log(`[Quest] Level result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
@@ -371,7 +387,7 @@ Manager.Add("quest_feed", function()
 			end
 
 			last_action = os.clock()
-			console.Status(nil, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
+			console.Status(true, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
 			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {col_key},{row_key} | {quest.Description}`)
 			Remotes.Event.PlayerSettingsEvent("RollToLegendary", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMythic", false)
@@ -382,10 +398,13 @@ Manager.Add("quest_feed", function()
 				return false
 			end
 
-			const _new_count, ok = Remotes.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false)
+			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false)
+			console.Log(`[Quest] RJ result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
 				Quests.Reset()
+			else
+				rj_skip_until[`{col_key},{row_key}`] = os.clock() + 30
 			end
 			return true
 		end

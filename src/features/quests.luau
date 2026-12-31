@@ -100,6 +100,8 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 			return "Rage"
 		elseif StateConfig.quest_planters and task_info.Tag and string.find(task_info.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
+		elseif task_info.Zone and FieldNames[task_info.Zone] then
+			return if StateConfig.quest_pollen then "Tokens" else nil
 		end
 	elseif task_info.Type == "Use Toy" then
 		return if StateConfig.quest_toys then "Toy" else nil
@@ -309,6 +311,11 @@ const function Refresh()
 							quest.Color = color
 						end
 
+						table.insert(list, quest)
+					elseif quest_type == "Tokens" then
+						quest.Field = task_info.Zone
+						quest.NPC = quest_data.NPC
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(list, quest)
 					elseif quest_type == "Duped" then
 						const field = Items.CorruptedField

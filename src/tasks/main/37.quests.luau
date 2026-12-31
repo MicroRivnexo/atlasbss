@@ -81,6 +81,8 @@ local last_logged_key: string? = nil
 const function get_target(quest: Types.QuestData): string
 	if quest.Type == "Duped" then
 		return "duped tokens"
+	elseif quest.Type == "Tokens" then
+		return "tokens"
 	elseif quest.Type == "Goo" then
 		return "goo"
 	end
