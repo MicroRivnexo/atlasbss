@@ -133,7 +133,7 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 		else
 			return if StateConfig.quest_items then "Items" else nil
 		end
-	elseif task_info.Type == "Deliver Presents" then
+	elseif task_info.Type == "Deliver Presents" or task_info.Type == "Give Presents" then
 		return if StateConfig.quest_presents then "Present" else nil
 	elseif task_info.Type == "Feed Treats" then
 		return if StateConfig.quest_feed_bees then "Feed" else nil
