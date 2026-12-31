@@ -134,6 +134,7 @@ const function rush_tunnel_straight(
 			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
 				humanoid.Jump = not humanoid.Jump
 			elseif not jump_started and can_jump then
+				jumps_used += 1
 				jump_started = os.clock()
 			end
 		end
@@ -227,10 +228,10 @@ const function walk_to_spawn(): boolean
 		end
 	end
 
-	-- Walk straight down the tunnel to the spawn line (no jumping, no glider).
+	-- Upon entering the tunnel, do 1 jump + glider forward to clear the spawn safely (no extra jumps).
 	const console = assert(State.Console)
-	console.Status(true, "Tunnel Bear — walking into tunnel")
-	return rush_tunnel_straight(TUNNEL_START_X, 6, false)
+	console.Status(true, "Tunnel Bear — 1 glider jump into tunnel")
+	return rush_tunnel_straight(TUNNEL_START_X, 6, has_glider(), nil, 1)
 end
 
 const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
