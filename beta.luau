@@ -56792,92 +56792,167 @@ for au, av in am do
 return nil, nil
 end
 
+local function at(au, av)
+local aw = workspace:FindFirstChild"Monsters"
+local ax, ay = 0, 0
+	local az = 0
+
+if aw then
+		for aA, aB in aw:GetChildren() do
+			if not aB:IsA"Model"then
+				continue
+			end
+			local aC = aB:FindFirstChild"Target"
+if not aC or not aC:IsA"ObjectValue"or aC.Value ~= ah then
+				continue
+			end
+			local aD = aB:FindFirstChild"HumanoidRootPart"
+if not aD or not aD:IsA"BasePart"then
+				continue
+			end
+			local aE = aD.Position
+			local aF = av.X - aE.X
+			local aG = av.Z - aE.Z
+			local aH = math.sqrt(aF * aF + aG * aG)
+			if aH < 13 and aH > 0.05 then
+				local aI = (13 - aH) / 13
+				ax += (aF / aH) * aI
+				ay += (aG / aH) * aI
+				az += 1
+			end
+		end
+	end
+
+if az > 0 then
+		local aA = math.sqrt(ax * ax + ay * ay)
+		if aA > 0.05 then
+			local aB = ax / aA
+			local aC = ay / aA
+
+local aD = ac.FieldPosition
+			local aE = ac.FieldSize
+			if aD and aE then
+				local aF = math.max(aE.X * 0.5 - 4, 4)
+				local aG = math.max(aE.Z * 0.5 - 4, 4)
+				local aH = av.X + aB * 4
+				local aI = av.Z + aC * 4
+				local aJ = math.clamp(aH, aD.X - aF, aD.X + aF) - av.X
+				local b = math.clamp(aI, aD.Z - aG, aD.Z + aG) - av.Z
+				local c = math.sqrt(aJ * aJ + b * b)
+				if c > 0.1 then
+					return Vector3.new(aJ / c, 0, b / c)
+				end
+			end
+			return Vector3.new(aB, 0, aC)
+		end
+	end
+
+local aA = au.X - av.X
+	local aB = au.Z - av.Z
+	local aC = math.sqrt(aA * aA + aB * aB)
+	if aC > 22 and aC > 0.1 then
+		return Vector3.new(aA / aC, 0, aB / aC)
+	end
+
+return Vector3.zero
+end
+
 ab.Add("quest_mobs", function()
 	if not ap() then
 		ab.EnabledTasks.quest_mobs = nil
 		return true
 	end
 
-local at, au = as()
-	if not at then
-		return true
-	end
+local au = ac.Console
+local av = false
 
-local av = ac.Console
-av.Status(true, `Defeating {at.Mob} in {at.Field} ({au})`)
-	av.Log(`[Mobs] {au}: {at.Mob} ({at.Spawner}) -> {at.Field}`)
-
-ak.Set(at.Field, true)
-	local aw = ac.FieldPosition
-	if not aw or not aj.Move(aw, at.Field) then
-		an[at.Spawner] = os.clock() + 30
-		return false
-	end
-
-local ax
-local ay
-local az = os.clock() + 3.0
-	while not ax and ae.autofarm and ac.Humanoid.Health > 0 and os.clock() < az do
-		ax, ay = aq(at.Match)
-		if not ax then
-			ag.Heartbeat:Wait()
-		end
-	end
-
-if not ax or not ay then
-		an[at.Spawner] = os.clock() + 20
-		return true
-	end
-
-local aA = ay.Position
-	local aB = os.clock() + 25
-	while
-		ax.Parent
-		and ay.Parent
-		and ae.autofarm
-		and ac.Humanoid.Health > 0
-		and os.clock() < aB
-	do
-		ac.StopDig = nil
-		aA = ay.Position
-		local aC = ac.Root.Position
-		local aD = aC.X - aA.X
-		local aE = aC.Z - aA.Z
-		local aF = math.sqrt(aD * aD + aE * aE)
-
-if aF < 11 and aF > 0.1 then
-			ac.Humanoid:Move(Vector3.new(aD / aF, 0, aE / aF), false)
-		elseif aF > 20 and aF > 0.1 then
-			ac.Humanoid:Move(Vector3.new(-aD / aF, 0, -aE / aF), false)
-		else
-			ac.Humanoid:Move(Vector3.zero, false)
+while ae.autofarm and ac.Humanoid.Health > 0 do
+		local aw, ax = as()
+		if not aw then
+			break
 		end
 
-ag.Heartbeat:Wait()
-	end
+av = true
+		au.Status(true, `Defeating {aw.Mob} in {aw.Field} ({ax})`)
+		au.Log(`[Mobs] {ax}: {aw.Mob} ({aw.Spawner}) -> {aw.Field}`)
+
+ak.Set(aw.Field, true)
+		local ay = ac.FieldPosition
+		if not ay or not aj.Move(ay, aw.Field) then
+			an[aw.Spawner] = os.clock() + 30
+			continue
+		end
+
+local az = 0
+		while ae.autofarm and ac.Humanoid.Health > 0 do
+			local aA
+local aB
+local aC = os.clock() + (if az == 0 then 3.0 else 0.7)
+			while not aA and ae.autofarm and ac.Humanoid.Health > 0 and os.clock() < aC do
+				aA, aB = aq(aw.Match)
+				if not aA then
+					ag.Heartbeat:Wait()
+				end
+			end
+
+if not aA or not aB then
+				if az == 0 then
+					an[aw.Spawner] = os.clock() + 20
+				end
+				break
+			end
+
+local aD = aB.Position
+			local aE = os.clock() + 25
+			while
+				aA.Parent
+				and aB.Parent
+				and ae.autofarm
+				and ac.Humanoid.Health > 0
+				and os.clock() < aE
+			do
+				ac.StopDig = nil
+				aD = aB.Position
+				local aF = at(aD, ac.Root.Position)
+				ac.Humanoid:Move(aF, false)
+				ag.Heartbeat:Wait()
+			end
 
 pcall(function()
-		ac.Humanoid:Move(Vector3.zero, false)
-	end)
+				ac.Humanoid:Move(Vector3.zero, false)
+			end)
 
-if not ax.Parent and ac.Humanoid.Health > 0 then
-		ar(aA)
-		av.Log(`[Mobs] Defeated {at.Mob} ({at.Spawner}) in {at.Field}`)
-		an[at.Spawner] = os.clock() + 15
-		al.Reset()
-	else
-		an[at.Spawner] = os.clock() + 25
+if not aA.Parent and ac.Humanoid.Health > 0 then
+				az += 1
+				ar(aD)
+				au.Log(`[Mobs] Defeated {aw.Mob} ({aw.Spawner}) in {aw.Field}`)
+				an[aw.Spawner] = os.clock() + 15
+				al.Reset()
+			else
+				an[aw.Spawner] = os.clock() + 25
+				break
+			end
+		end
+
+if az > 0 then
+
+for aA, aB in am do
+				if aB.Field == aw.Field and aB.Mob == aw.Mob and not ai.IsMobReady(aB.Spawner) then
+					an[aB.Spawner] = os.clock() + 15
+				end
+			end
+		end
 	end
 
 return true
 end)
 
-local function at()
+local function au()
 	ab.Cancel("quest_mobs", ap(), ac.Task1, "Cancelled", true)
 end
 
-at()
-for au, av in
+au()
+for av, aw in
 	{
 		"autofarm",
 		"quest_enabled",
@@ -56891,7 +56966,7 @@ for au, av in
 		"werewolf",
 	}
 do
-	ad.OnChange(av, at)
+	ad.OnChange(aw, au)
 end
 return nil
 end a.cK=function()local ab=a.cache.cK if not ab then ab={c=aa()}a.cache.cK=ab end return ab.c end end do local function aa()
@@ -58340,6 +58415,103 @@ return true
 end, true, { "NoField" })
 return nil
 end a.c_=function()local ab=a.cache.c_ if not ab then ab={c=aa()}a.cache.c_=ab end return ab.c end end do local function aa()
+local ab = a.g()
+local ac = a.f()
+local ad = a.h().State
+local ae = a.a()
+.LocalPlayer
+local af = a.x().Items
+local ag = a.cW()
+
+local ah = af.Mob
+
+local function ai(aj, ak)	return math.floor(aj / ak + 0.5) * ak
+end
+
+local function aj(ak)
+if string.find(ak, "Ladybug", 1, true) or string.find(ak, "Rhino", 1, true) then
+		return 10
+	elseif
+		ak == "Spider (Lvl 4)"
+		or string.find(ak, "Mantis", 1, true)
+		or string.find(ak, "Scorpion", 1, true)
+		or ak == "Werewolf (Lvl 7)"
+	then
+		return 14
+	end
+	return nil
+end
+
+local function ak()
+local al = ac.FieldPosition
+	local am = ac.FieldSize
+	if al and am then
+		return math.floor(al.Y - am.Y * 0.5 + 1)
+	end
+	return math.floor(ac.Root.Position.Y)
+end
+
+ab.Add("avoidmobs", function(al)
+	if not ad.avoid_mobs then
+		ab.EnabledTasks.avoidmobs = nil
+		return true
+	end
+
+local am = ac.FieldPosition
+	local an = ac.FieldSize
+	if not am or not an then
+		return true
+	end
+
+local ao = an.X * 0.5 + 12
+	local ap = an.Z * 0.5 + 12
+	local aq = ak()
+	local ar
+local as = false
+
+for at in ah do
+		if not at.Parent then
+			ah[at] = nil
+			continue
+		end
+
+local au = aj(at.Name)
+		if not au then
+			continue
+		end
+
+local av = at:FindFirstChild"Target"
+if not av or not av:IsA"ObjectValue"or av.Value ~= ae then
+			continue
+		end
+
+local aw = at:FindFirstChild"HumanoidRootPart"
+if not aw or not aw:IsA"BasePart"then
+			continue
+		end
+
+local ax = aw.Position
+		if
+			math.abs(ax.X - am.X) > ao
+			or math.abs(ax.Z - am.Z) > ap
+			or math.abs(ax.Y - aq) > 16
+		then
+			continue
+		end
+
+as = true
+		if not ar then
+			ar = ag(al)
+		end
+		(ar )[Vector3.new(ai(ax.X, 2), aq, ai(ax.Z, 2))] = au
+	end
+
+if not as then
+		ab.EnabledTasks.avoidmobs = nil
+	end
+
+return true
+end, true, { "NoField", "SkipAvoidMobs" })
 
 return nil
 end a.c0=function()local ab=a.cache.c0 if not ab then ab={c=aa()}a.cache.c0=ab end return ab.c end end do local function aa()a.b()

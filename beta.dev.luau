@@ -61576,81 +61576,156 @@ for _, entry in MOB_SPAWNERS do
 return nil, nil
 end
 
+local function compute_kite_dir(primary_pos: Vector3, rp: Vector3): Vector3
+	local monsters = workspace:FindFirstChild"Monsters"
+local repel_x, repel_z = 0, 0
+	local danger_count = 0
+
+if monsters then
+		for _, child in monsters:GetChildren() do
+			if not child:IsA"Model"then
+				continue
+			end
+			local target = child:FindFirstChild"Target"
+if not target or not target:IsA"ObjectValue"or target.Value ~= Player then
+				continue
+			end
+			local mr = child:FindFirstChild"HumanoidRootPart"
+if not mr or not mr:IsA"BasePart"then
+				continue
+			end
+			local mp = mr.Position
+			local dx = rp.X - mp.X
+			local dz = rp.Z - mp.Z
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if dist < 13 and dist > 0.05 then
+				local weight = (13 - dist) / 13
+				repel_x += (dx / dist) * weight
+				repel_z += (dz / dist) * weight
+				danger_count += 1
+			end
+		end
+	end
+
+if danger_count > 0 then
+		local mag = math.sqrt(repel_x * repel_x + repel_z * repel_z)
+		if mag > 0.05 then
+			local dir_x = repel_x / mag
+			local dir_z = repel_z / mag
+
+local fp = State.FieldPosition
+			local fs = State.FieldSize
+			if fp and fs then
+				local hx = math.max(fs.X * 0.5 - 4, 4)
+				local hz = math.max(fs.Z * 0.5 - 4, 4)
+				local next_x = rp.X + dir_x * 4
+				local next_z = rp.Z + dir_z * 4
+				local clamped_x = math.clamp(next_x, fp.X - hx, fp.X + hx) - rp.X
+				local clamped_z = math.clamp(next_z, fp.Z - hz, fp.Z + hz) - rp.Z
+				local cmag = math.sqrt(clamped_x * clamped_x + clamped_z * clamped_z)
+				if cmag > 0.1 then
+					return Vector3.new(clamped_x / cmag, 0, clamped_z / cmag)
+				end
+			end
+			return Vector3.new(dir_x, 0, dir_z)
+		end
+	end
+
+local dx = primary_pos.X - rp.X
+	local dz = primary_pos.Z - rp.Z
+	local dist = math.sqrt(dx * dx + dz * dz)
+	if dist > 22 and dist > 0.1 then
+		return Vector3.new(dx / dist, 0, dz / dist)
+	end
+
+return Vector3.zero
+end
+
 Manager.Add("quest_mobs", function()
 	if not any_enabled() then
 		Manager.EnabledTasks.quest_mobs = nil
 		return true
 	end
 
-local entry, reason = pick_needed_entry()
-	if not entry then
-		return true
-	end
-
 local console = assert(State.Console)
-	console.Status(true, `Defeating {entry.Mob} in {entry.Field} ({reason})`)
-	console.Log(`[Mobs] {reason}: {entry.Mob} ({entry.Spawner}) -> {entry.Field}`)
+	local did_any = false
+
+while StateConfig.autofarm and State.Humanoid.Health > 0 do
+		local entry, reason = pick_needed_entry()
+		if not entry then
+			break
+		end
+
+did_any = true
+		console.Status(true, `Defeating {entry.Mob} in {entry.Field} ({reason})`)
+		console.Log(`[Mobs] {reason}: {entry.Mob} ({entry.Spawner}) -> {entry.Field}`)
 
 Field.Set(entry.Field, true)
-	local field_pos = State.FieldPosition
-	if not field_pos or not Movement.Move(field_pos, entry.Field) then
-		spawner_retry_at[entry.Spawner] = os.clock() + 30
-		return false
-	end
-
-local mob: Model?
-	local mob_root: BasePart?
-	local spawn_deadline = os.clock() + 3.0
-	while not mob and StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < spawn_deadline do
-		mob, mob_root = find_monster(entry.Match)
-		if not mob then
-			RunService.Heartbeat:Wait()
+		local field_pos = State.FieldPosition
+		if not field_pos or not Movement.Move(field_pos, entry.Field) then
+			spawner_retry_at[entry.Spawner] = os.clock() + 30
+			continue
 		end
-	end
+
+local kills_here = 0
+		while StateConfig.autofarm and State.Humanoid.Health > 0 do
+			local mob: Model?
+			local mob_root: BasePart?
+			local spawn_deadline = os.clock() + (if kills_here == 0 then 3.0 else 0.7)
+			while not mob and StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < spawn_deadline do
+				mob, mob_root = find_monster(entry.Match)
+				if not mob then
+					RunService.Heartbeat:Wait()
+				end
+			end
 
 if not mob or not mob_root then
-		spawner_retry_at[entry.Spawner] = os.clock() + 20
-		return true
-	end
+				if kills_here == 0 then
+					spawner_retry_at[entry.Spawner] = os.clock() + 20
+				end
+				break
+			end
 
 local last_pos = mob_root.Position
-	local fight_deadline = os.clock() + 25
-	while
-		mob.Parent
-		and mob_root.Parent
-		and StateConfig.autofarm
-		and State.Humanoid.Health > 0
-		and os.clock() < fight_deadline
-	do
-		State.StopDig = nil
-		last_pos = mob_root.Position
-		local rp = State.Root.Position
-		local dx = rp.X - last_pos.X
-		local dz = rp.Z - last_pos.Z
-		local dist = math.sqrt(dx * dx + dz * dz)
-
-if dist < 11 and dist > 0.1 then
-			State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-		elseif dist > 20 and dist > 0.1 then
-			State.Humanoid:Move(Vector3.new(-dx / dist, 0, -dz / dist), false)
-		else
-			State.Humanoid:Move(Vector3.zero, false)
-		end
-
-RunService.Heartbeat:Wait()
-	end
+			local fight_deadline = os.clock() + 25
+			while
+				mob.Parent
+				and mob_root.Parent
+				and StateConfig.autofarm
+				and State.Humanoid.Health > 0
+				and os.clock() < fight_deadline
+			do
+				State.StopDig = nil
+				last_pos = mob_root.Position
+				local move_dir = compute_kite_dir(last_pos, State.Root.Position)
+				State.Humanoid:Move(move_dir, false)
+				RunService.Heartbeat:Wait()
+			end
 
 pcall(function()
-		State.Humanoid:Move(Vector3.zero, false)
-	end)
+				State.Humanoid:Move(Vector3.zero, false)
+			end)
 
 if not mob.Parent and State.Humanoid.Health > 0 then
-		collect_mob_loot(last_pos)
-		console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
-		spawner_retry_at[entry.Spawner] = os.clock() + 15
-		Quests.Reset()
-	else
-		spawner_retry_at[entry.Spawner] = os.clock() + 25
+				kills_here += 1
+				collect_mob_loot(last_pos)
+				console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
+				spawner_retry_at[entry.Spawner] = os.clock() + 15
+				Quests.Reset()
+			else
+				spawner_retry_at[entry.Spawner] = os.clock() + 25
+				break
+			end
+		end
+
+if kills_here > 0 then
+
+for _, other in MOB_SPAWNERS do
+				if other.Field == entry.Field and other.Mob == entry.Mob and not Remotes.IsMobReady(other.Spawner) then
+					spawner_retry_at[other.Spawner] = os.clock() + 15
+				end
+			end
+		end
 	end
 
 return true
@@ -63124,6 +63199,103 @@ return true
 end, true, { "NoField" })
 return nil
 end __DARKLUA_BUNDLE_MODULES.c2=function()local v=__DARKLUA_BUNDLE_MODULES.cache.c2 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.c2=v end return v.c end end do local function __modImpl()
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local Player = __DARKLUA_BUNDLE_MODULES.a()
+.LocalPlayer
+local Items = __DARKLUA_BUNDLE_MODULES.x().Items
+local AvoidContext = __DARKLUA_BUNDLE_MODULES.cZ()
+
+local Mobs = Items.Mob
+
+local function snap(n: number, step: number): number
+	return math.floor(n / step + 0.5) * step
+end
+
+local function get_mob_radius(name: string): number?
+	if string.find(name, "Ladybug", 1, true) or string.find(name, "Rhino", 1, true) then
+		return 10
+	elseif
+		name == "Spider (Lvl 4)"
+		or string.find(name, "Mantis", 1, true)
+		or string.find(name, "Scorpion", 1, true)
+		or name == "Werewolf (Lvl 7)"
+	then
+		return 14
+	end
+	return nil
+end
+
+local function get_floor_y(): number
+	local field_pos = State.FieldPosition
+	local field_size = State.FieldSize
+	if field_pos and field_size then
+		return math.floor(field_pos.Y - field_size.Y * 0.5 + 1)
+	end
+	return math.floor(State.Root.Position.Y)
+end
+
+Manager.Add("avoidmobs", function(context)
+	if not StateConfig.avoid_mobs then
+		Manager.EnabledTasks.avoidmobs = nil
+		return true
+	end
+
+local field_pos = State.FieldPosition
+	local field_size = State.FieldSize
+	if not field_pos or not field_size then
+		return true
+	end
+
+local half_x = field_size.X * 0.5 + 12
+	local half_z = field_size.Z * 0.5 + 12
+	local floor_y = get_floor_y()
+	local avoid: { [any]: number }? 	local found_any = false
+
+for mob in Mobs do
+		if not mob.Parent then
+			Mobs[mob] = nil
+			continue
+		end
+
+local radius = get_mob_radius(mob.Name)
+		if not radius then
+			continue
+		end
+
+local target = mob:FindFirstChild"Target"
+if not target or not target:IsA"ObjectValue"or target.Value ~= Player then
+			continue
+		end
+
+local body = mob:FindFirstChild"HumanoidRootPart"
+if not body or not body:IsA"BasePart"then
+			continue
+		end
+
+local mp = body.Position
+		if
+			math.abs(mp.X - field_pos.X) > half_x
+			or math.abs(mp.Z - field_pos.Z) > half_z
+			or math.abs(mp.Y - floor_y) > 16
+		then
+			continue
+		end
+
+found_any = true
+		if not avoid then
+			avoid = AvoidContext(context)
+		end
+		(avoid :: any)[Vector3.new(snap(mp.X, 2), floor_y, snap(mp.Z, 2))] = radius
+	end
+
+if not found_any then
+		Manager.EnabledTasks.avoidmobs = nil
+	end
+
+return true
+end, true, { "NoField", "SkipAvoidMobs" })
 
 return nil
 end __DARKLUA_BUNDLE_MODULES.c3=function()local v=__DARKLUA_BUNDLE_MODULES.cache.c3 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.c3=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
