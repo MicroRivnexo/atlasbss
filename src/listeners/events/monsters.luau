@@ -122,11 +122,6 @@ const function added(instance: Instance)
 		end
 	else
 		Mobs[instance] = true
-		const t1 = State.Task1
-
-		if t1 and t1.Name == "antchallenge" then
-			Context.Cancelled = true
-		end
 
 		if
 			StateConfig.avoid_mobs

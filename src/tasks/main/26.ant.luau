@@ -71,7 +71,16 @@ const function try_buy_pass(): boolean
 end
 
 const function in_ant_field(): boolean
-	return Field.Find(State.Root.Position) == "Ant Field"
+	const zone = workspace.FlowerZones:FindFirstChild("Ant Field")
+	if not zone or not zone:IsA("BasePart") then
+		return false
+	end
+	const p = State.Root.Position
+	const zp = zone.Position
+	const zs = zone.Size
+	return math.abs(p.X - zp.X) <= zs.X * 0.5 + 6
+		and math.abs(p.Z - zp.Z) <= zs.Z * 0.5 + 6
+		and math.abs(p.Y - zp.Y) <= 25
 end
 
 const function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } }): boolean
@@ -144,13 +153,21 @@ Manager.Add("antchallenge", function(context)
 	const data = Remotes.Cache()
 	const passes = get_ant_passes(data)
 	if passes < 1 then
-		if not try_buy_pass() then
-			log_skip(`Ant Challenge skipped: no Ant Pass (count={passes}, Auto Buy={StateConfig.ant_buy_pass})`)
-			return true
+		-- Grab Free Ant Pass Dispenser immediately if available before falling back to ticket purchase
+		const free_toy, free_plat = find_toy("Free Ant Pass Dispenser")
+		if free_toy and free_plat and Toys.GetCooldown("Free Ant Pass Dispenser", free_toy, data) == 0 then
+			Toys.DoToy("Free Ant Pass Dispenser", { Instance = free_toy, Position = free_plat.Position })
 		end
+
 		if get_ant_passes(Remotes.Cache()) < 1 then
-			log_skip("Ant Challenge skipped: failed to buy Ant Pass")
-			return true
+			if not try_buy_pass() then
+				log_skip(`Ant Challenge skipped: no Ant Pass (count={get_ant_passes(Remotes.Cache())}, Auto Buy={StateConfig.ant_buy_pass})`)
+				return true
+			end
+			if get_ant_passes(Remotes.Cache()) < 1 then
+				log_skip("Ant Challenge skipped: failed to buy Ant Pass")
+				return true
+			end
 		end
 	end
 
@@ -170,12 +187,12 @@ Manager.Add("antchallenge", function(context)
 	-- IMPORTANT: Activatables.Toys.ButtonEffect expects (Player, toy)
 	Remotes.Button("Toys", false, Player, toy)
 
-	const start_wait = os.clock() + 4
-	while not in_ant_field() and not Context.Cancelled and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
+	const start_wait = os.clock() + 5
+	while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
 		RunService.Heartbeat:Wait()
 	end
 
-	if not in_ant_field() then
+	if not in_ant_field() and (not busy or not busy.Value) then
 		console.Status(true, "Failed to activate Ant Challenge")
 		retry_at = os.clock() + RETRY_COOLDOWN
 		return true
@@ -216,9 +233,10 @@ Manager.Add("antchallenge", function(context)
 		and State.Humanoid.Health > 0
 		and StateConfig.autofarm
 		and StateConfig.ant
-		and not Context.Cancelled
 		and os.clock() < deadline
 	do
+		-- Clear stale cancel flag so spawning ants never kick us out of an active round
+		Context.Cancelled = nil
 		const now = os.clock()
 		if (stingers or starsaw) and now - last_mat >= 0.4 then
 			last_mat = now
