@@ -6516,9 +6516,60 @@ stat("crit_chance", "Critical Chance %", "critical chance", "Crit & Ability", 1,
 	),
 }
 
+local function format_num(n: number): string
+	if n >= 1000 then
+		local s = tostring(math.floor(n + 0.5))
+		return (string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2"))
+	end
+	return tostring(n)
+end
+
+local function format_stat_val(s: AmuletStat__DARKLUA_TYPE_dH, quality: string): string
+	local val = Threshold(s, quality)
+	local suffix = if string.find(s.Label, "%", 1, true) or s.Group == "Fields" then "%" else ""
+	return `{format_num(val)}{suffix}`
+end
+
+local function FormatPreset(def: AmuletDef__DARKLUA_TYPE_dJ, preset: string, quality: string): string
+	if preset == "Custom" then
+		return "Mode: Custom — uses slots/stats configured below."
+	end
+
+local rules = def.PresetRules[preset]
+	if not rules then
+		return ""
+	end
+
+local lines: { string } = { `Required for {preset} ({quality}):` }
+	for _, rule in rules do
+		if rule.AnyOf then
+			local names: { string } = {}
+			local sample: AmuletStat__DARKLUA_TYPE_dH?
+for _, key in rule.AnyOf do
+				local s = def.ByKey[key]
+				if s then
+					sample = sample or s
+					table.insert(names, s.Label)
+				end
+			end
+			if sample then
+				table.insert(lines, `• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)}`)
+			end
+		else
+			local s = def.ByKey[rule.Key]
+			if s then
+				table.insert(lines, `• {s.Label}: >= {format_stat_val(s, quality)}`)
+			end
+		end
+	end
+
+return table.concat(lines, "\n")
+end
+
 return {
 	List = Amulets,
 	Threshold = Threshold,
+	FormatPreset = FormatPreset,
 	KBFields = KB_FIELDS,
 	KBAttacks = KB_ATTACKS,
 }
@@ -46752,7 +46803,7 @@ local function set_value(id: string, value: ConfigValue__DARKLUA_TYPE_c, silent:
 	Config.Set(id, value, silent)
 end
 
-return function(schema: SchemaTab__DARKLUA_TYPE_b4, note: string?)
+return function(schema: SchemaTab__DARKLUA_TYPE_b4, note: string?, on_open: (() -> ())?)
 	local modal_instance: Frame?
 
 return function(library: UI__DARKLUA_TYPE_B)
@@ -46814,7 +46865,11 @@ if kind ~= "dropdown" then
 						instance.Size = UDim2.new(1, 0, 0, 20)
 					end
 				elseif kind == "label" then
-					CreateLabel(group, item.Text, item.ID, item.Options)
+					local label = CreateLabel(group, item.Text, item.ID, item.Options)
+					if item.ID then
+						label.AutomaticSize = Enum.AutomaticSize.Y
+						label.TextWrapped = true
+					end
 				end
 			end
 
@@ -46840,6 +46895,10 @@ apply_pending = ShowIf.Track(group, refresh_group).ApplyPending
 			if folder.Options and folder.Options.ShowIf then
 				ShowIf.Bind(group, folder.Options.ShowIf)
 			end
+		end
+
+if on_open then
+			on_open()
 		end
 
 modal.Instance.Destroying:Once(function()
@@ -47102,6 +47161,7 @@ end
 local function build_schema(def: AmuletDef__DARKLUA_TYPE_dJ): SchemaTab__DARKLUA_TYPE_b4
 local preset_id = `amulet_{def.Id}_preset`
 	local quality_id = `amulet_{def.Id}_quality`
+	local preview_id = `amulet_{def.Id}_preset_preview`
 
 local folders: { SchemaFolder__DARKLUA_TYPE_b7} = {
 		UI.Folder("Preset", {
@@ -47109,6 +47169,7 @@ local folders: { SchemaFolder__DARKLUA_TYPE_b7} = {
 			UI.Dropdown("Quality (for presets)", quality_id, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
+			UI.Label("Mode: Custom — uses slots/stats configured below.", preview_id),
 		}),
 	}
 
@@ -48667,8 +48728,38 @@ return UI.Tab("Stickers", "", {
 		UI.Dropdown("Discard Stickers", "discard_stickers", {}, nil, { Multiple = true }),
 	}),
 })end __DARKLUA_BUNDLE_MODULES.bi=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bi if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bi=v end return v.c end end do local function __modImpl()
+local Config = __DARKLUA_BUNDLE_MODULES.h()
 local CreateSettings = __DARKLUA_BUNDLE_MODULES.aU()
 local AmuletSchemas = __DARKLUA_BUNDLE_MODULES.aW()
+local Amulets = __DARKLUA_BUNDLE_MODULES.A()
+
+local function make_amulet_preview(id: string): () -> ()
+	local target_def: AmuletDef__DARKLUA_TYPE_dJ?
+for _, def in Amulets.List do
+		if def.Id == id then
+			target_def = def
+			break
+		end
+	end
+	local def = assert(target_def)
+	local preset_id = `amulet_{id}_preset`
+	local quality_id = `amulet_{id}_quality`
+	local preview_id = `amulet_{id}_preset_preview`
+
+local function update_preview()
+		local ev = Config.GetEvents(preview_id)
+		if not ev or not ev.Update then
+			return
+		end
+		local preset = tostring(Config.Values[preset_id] or "Custom")
+		local quality = tostring(Config.Values[quality_id] or "Good")
+		ev.Update(Amulets.FormatPreset(def, preset, quality))
+	end
+
+Config.OnChange(preset_id, update_preview)
+	Config.OnChange(quality_id, update_preview)
+	return update_preview
+end
 
 return {
 
@@ -48689,10 +48780,26 @@ __DARKLUA_BUNDLE_MODULES.be(),
 		"Will always collect if smiley expires in less than 6 seconds"
 	),
 
-AmuletKB = CreateSettings(AmuletSchemas.kb, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletSnail = CreateSettings(AmuletSchemas.snail, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletAnt = CreateSettings(AmuletSchemas.ant, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletCog = CreateSettings(AmuletSchemas.cog, "Accept amulet only if selected stats fall in Min-Max."),
+AmuletKB = CreateSettings(
+		AmuletSchemas.kb,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		make_amulet_preview"kb"
+),
+	AmuletSnail = CreateSettings(
+		AmuletSchemas.snail,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		make_amulet_preview"snail"
+),
+	AmuletAnt = CreateSettings(
+		AmuletSchemas.ant,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		make_amulet_preview"ant"
+),
+	AmuletCog = CreateSettings(
+		AmuletSchemas.cog,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		make_amulet_preview"cog"
+),
 
 Schemas = {
 		AmuletSchemas.kb,

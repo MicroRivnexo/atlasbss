@@ -2117,9 +2117,60 @@ c("crit_chance", "Critical Chance %", "critical chance", "Crit & Ability", 1, 10
 	),
 }
 
+local function j(k)
+if k >= 1000 then
+		local l = tostring(math.floor(k + 0.5))
+		return (string.gsub(l, "^(-?%d+)(%d%d%d)", "%1,%2"))
+	end
+	return tostring(k)
+end
+
+local function k(l, m)
+local n = e(l, m)
+	local o = if string.find(l.Label, "%", 1, true) or l.Group == "Fields" then "%" else ""
+	return `{j(n)}{o}`
+end
+
+local function l(m, n, o)
+if n == "Custom" then
+		return "Mode: Custom — uses slots/stats configured below."
+	end
+
+local p = m.PresetRules[n]
+	if not p then
+		return ""
+	end
+
+local q= { `Required for {n} ({o}):` }
+	for r, s in p do
+		if s.AnyOf then
+			local t= {}
+			local u
+for v, w in s.AnyOf do
+				local x = m.ByKey[w]
+				if x then
+					u = u or x
+					table.insert(t, x.Label)
+				end
+			end
+			if u then
+				table.insert(q, `• Any of {table.concat(t, " / ")}: >= {k(u, o)}`)
+			end
+		else
+			local t = m.ByKey[s.Key]
+			if t then
+				table.insert(q, `• {t.Label}: >= {k(t, o)}`)
+			end
+		end
+	end
+
+return table.concat(q, "\n")
+end
+
 return {
 	List = i,
 	Threshold = e,
+	FormatPreset = l,
 	KBFields = g,
 	KBAttacks = h,
 }
@@ -7541,98 +7592,106 @@ local function c(d, e, f)
 	ac.Set(d, e, f)
 end
 
-return function(d, e)
-	local f
+return function(d, e, f)
+	local g
 
-return function(g)
-		if f then
-			f:Destroy()
-			f = nil
+return function(h)
+		if g then
+			g:Destroy()
+			g = nil
 			return
 		end
 
-local h = ad(g.Screen, g.Main, d.Title)
-		f = h.Instance
+local i = ad(h.Screen, h.Main, d.Title)
+		g = i.Instance
 
-local i = h.Box
-		i.TextBox:Destroy()
+local j = i.Box
+		j.TextBox:Destroy()
 
-for j, k in d.Children do
-			local l = k.Children
+for k, l in d.Children do
+			local m = l.Children
 
-if not l or #l == 0 then
+if not m or #m == 0 then
 				continue
 			end
 
-local m = Instance.new"Frame"
-m.AutomaticSize = Enum.AutomaticSize.Y
-			m.BackgroundTransparency = 1
-			m.Size = UDim2.new(1, -20, 0, 0)
-			ak(m, b)
-			m.Parent = i
+local n = Instance.new"Frame"
+n.AutomaticSize = Enum.AutomaticSize.Y
+			n.BackgroundTransparency = 1
+			n.Size = UDim2.new(1, -20, 0, 0)
+			ak(n, b)
+			n.Parent = j
 
-if j == 1 then
-				local n = ah(m, e or "Higher priority is farmed first.")
+if k == 1 then
+				local o = ah(n, e or "Higher priority is farmed first.")
 				if e then
-					n.AutomaticSize = Enum.AutomaticSize.Y
-					n.TextWrapped = true
+					o.AutomaticSize = Enum.AutomaticSize.Y
+					o.TextWrapped = true
 				end
 			end
 
-for n, o in l do
-				local p = o.Kind
+for o, p in m do
+				local q = p.Kind
 
-if p == "switch" or p == "slider" or p == "dropdown" then
-					local q = o.ID
-					local r = ac.Values[q]
-					local s
+if q == "switch" or q == "slider" or q == "dropdown" then
+					local r = p.ID
+					local s = ac.Values[r]
+					local t
 
-if p == "switch" then
+if q == "switch" then
 
-s = af(m, o.Title, q, r == true, c, o.Options)
-					elseif p == "slider" then
+t = af(n, p.Title, r, s == true, c, p.Options)
+					elseif q == "slider" then
 
-local t = if type(r) == "number" then r else o.Default or o.Min
-						s = ae(m, o.Title, q, o.Min, o.Max, t, c, o.Options)
-					elseif p == "dropdown" then
-						local t = if r ~= nil then r else o.Default
-						s = ag(m, o.Title, q, o.Values, t, c, o.Options)
+local u = if type(s) == "number" then s else p.Default or p.Min
+						t = ae(n, p.Title, r, p.Min, p.Max, u, c, p.Options)
+					elseif q == "dropdown" then
+						local u = if s ~= nil then s else p.Default
+						t = ag(n, p.Title, r, p.Values, u, c, p.Options)
 					end
 
-if p ~= "dropdown" then
-						s.Size = UDim2.new(1, 0, 0, 20)
+if q ~= "dropdown" then
+						t.Size = UDim2.new(1, 0, 0, 20)
 					end
-				elseif p == "label" then
-					ah(m, o.Text, o.ID, o.Options)
+				elseif q == "label" then
+					local r = ah(n, p.Text, p.ID, p.Options)
+					if p.ID then
+						r.AutomaticSize = Enum.AutomaticSize.Y
+						r.TextWrapped = true
+					end
 				end
 			end
 
-local n
-local o = false
+local o
+local p = false
 
-local function p()
-				if o then
+local function q()
+				if p then
 					return
 				end
 
-o = true
+p = true
 				task.defer(function()
-					o = false
+					p = false
 
-if m.Parent then
-						n(true)
+if n.Parent then
+						o(true)
 					end
 				end)
 			end
 
-n = ai.Track(m, p).ApplyPending
-			if k.Options and k.Options.ShowIf then
-				ai.Bind(m, k.Options.ShowIf)
+o = ai.Track(n, q).ApplyPending
+			if l.Options and l.Options.ShowIf then
+				ai.Bind(n, l.Options.ShowIf)
 			end
 		end
 
-h.Instance.Destroying:Once(function()
-			f = nil
+if f then
+			f()
+		end
+
+i.Instance.Destroying:Once(function()
+			g = nil
 		end)
 	end
 end
@@ -7891,25 +7950,27 @@ end
 local function ag(ah)
 local ai = `amulet_{ah.Id}_preset`
 	local aj = `amulet_{ah.Id}_quality`
+	local ak = `amulet_{ah.Id}_preset_preview`
 
-local ak= {
+local b= {
 		ac.Folder("Preset", {
 			ac.Dropdown("Profile", ai, ah.Presets, "Custom"),
 			ac.Dropdown("Quality (for presets)", aj, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
+			ac.Label("Mode: Custom — uses slots/stats configured below.", ak),
 		}),
 	}
 
-local b = if ah.Id == "kb"
+local c = if ah.Id == "kb"
 		then ae(ai)
 		else af(ah, ai)
 
-for c, d in b do
-		table.insert(ak, d)
+for d, e in c do
+		table.insert(b, e)
 	end
 
-return ac.Tab(`{ah.Title} Filter`, "", ak)
+return ac.Tab(`{ah.Title} Filter`, "", b)
 end
 
 local ah= {}
@@ -9446,8 +9507,38 @@ return ab.Tab("Stickers", "", {
 		ab.Dropdown("Discard Stickers", "discard_stickers", {}, nil, { Multiple = true }),
 	}),
 })end a.aV=function()local ab=a.cache.aV if not ab then ab={c=aa()}a.cache.aV=ab end return ab.c end end do local function aa()
-local ab = a.aw()
-local ac = a.ay()
+local ab = a.h()
+local ac = a.aw()
+local ad = a.ay()
+local ae = a.A()
+
+local function af(ag)
+local ah
+for ai, aj in ae.List do
+		if aj.Id == ag then
+			ah = aj
+			break
+		end
+	end
+	local ai = ah
+local aj = `amulet_{ag}_preset`
+	local ak = `amulet_{ag}_quality`
+	local b = `amulet_{ag}_preset_preview`
+
+local function c()
+		local d = ab.GetEvents(b)
+		if not d or not d.Update then
+			return
+		end
+		local e = tostring(ab.Values[aj] or "Custom")
+		local f = tostring(ab.Values[ak] or "Good")
+		d.Update(ae.FormatPreset(ai, e, f))
+	end
+
+ab.OnChange(aj, c)
+	ab.OnChange(ak, c)
+	return c
+end
 
 return {
 
@@ -9460,24 +9551,40 @@ Materials = a.aI(),
 	MemoryMatch = a.aJ(),
 	Stickers = a.aK(),
 
-Blooms = ab(a.aM()),
-	Lobs = ab(a.aO()),
-	Petals = ab(a.aP()),
-	Smiley = ab(
+Blooms = ac(a.aM()),
+	Lobs = ac(a.aO()),
+	Petals = ac(a.aP()),
+	Smiley = ac(
 a.aR(),
 		"Will always collect if smiley expires in less than 6 seconds"
 	),
 
-AmuletKB = ab(ac.kb, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletSnail = ab(ac.snail, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletAnt = ab(ac.ant, "Accept amulet only if selected stats fall in Min-Max."),
-	AmuletCog = ab(ac.cog, "Accept amulet only if selected stats fall in Min-Max."),
+AmuletKB = ac(
+		ad.kb,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		af"kb"
+),
+	AmuletSnail = ac(
+		ad.snail,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		af"snail"
+),
+	AmuletAnt = ac(
+		ad.ant,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		af"ant"
+),
+	AmuletCog = ac(
+		ad.cog,
+		"Accept amulet only if selected stats fall in Min-Max.",
+		af"cog"
+),
 
 Schemas = {
-		ac.kb,
-		ac.snail,
-		ac.ant,
-		ac.cog,
+		ad.kb,
+		ad.snail,
+		ad.ant,
+		ad.cog,
 a.aM(),
 a.aS(),
 a.aO(),
