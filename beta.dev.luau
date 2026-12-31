@@ -6202,7 +6202,10 @@ local conns = getconnections(button.Activated)
 	end
 
 local ready = WaitWhile(function()
-		return not Context.Cancelled and not grid.InputActive and not active_game.Finished and grid.Alive
+		return not Context.Cancelled
+			and (not grid.InputActive or active_game.WaitingForResponse)
+			and not active_game.Finished
+			and grid.Alive
 	end, 4)
 
 if Context.Cancelled then
@@ -6237,7 +6240,10 @@ return false
 console.Status(true, `Doing {map[active_game.GameType.Name]}: {active_game.Chances} chances remaining`)
 
 local ready = WaitWhile(function()
-		return not Context.Cancelled and not grid.InputActive and not active_game.Finished and grid.Alive
+		return not Context.Cancelled
+			and (not grid.InputActive or active_game.WaitingForResponse)
+			and not active_game.Finished
+			and grid.Alive
 	end, 4)
 
 if Context.Cancelled or not ready or active_game.Finished or not grid.Alive then
@@ -7277,8 +7283,10 @@ and chances_label.Text ~= "0"
 if os.clock() >= next_match then
 							local ok = MemoryMatch()
 
-if not ok and not Context.Cancelled then
-								next_match = os.clock() + STALL_COOLDOWN
+if not ok then
+								if not Context.Cancelled then
+									next_match = os.clock() + STALL_COOLDOWN
+								end
 								break
 							end
 
@@ -7292,6 +7300,8 @@ return false
 if not has_match then
 			next_match = 0
 		end
+	else
+		next_match = 0
 	end
 
 return true
@@ -63980,6 +63990,7 @@ local StateFollow = __DARKLUA_BUNDLE_MODULES.i()
 
 local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aI().FarmParticle
+local Hit = __DARKLUA_BUNDLE_MODULES.c5()
 
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Event = Remotes.Event
@@ -64031,6 +64042,14 @@ local offsets = if sprinkler then SPRINKLER_POSITIONS[sprinkler] else nil
 positions = {}
 		for i, offset in offsets do
 			positions[i] = field_pos + offset
+		end
+	end
+
+if context.Avoid then
+		for _, pos in positions do
+			if Hit(context.Avoid, State.Root.Position, pos) then
+				return true
+			end
 		end
 	end
 

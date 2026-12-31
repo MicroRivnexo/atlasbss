@@ -1765,7 +1765,10 @@ local z = getconnections(u.Activated)
 	end
 
 local A = h(function()
-		return not f.Cancelled and not v.InputActive and not t.Finished and v.Alive
+		return not f.Cancelled
+			and (not v.InputActive or t.WaitingForResponse)
+			and not t.Finished
+			and v.Alive
 	end, 4)
 
 if f.Cancelled then
@@ -1800,7 +1803,10 @@ return false
 s.Status(true, `Doing {m[t.GameType.Name]}: {t.Chances} chances remaining`)
 
 local v = h(function()
-		return not f.Cancelled and not u.InputActive and not t.Finished and u.Alive
+		return not f.Cancelled
+			and (not u.InputActive or t.WaitingForResponse)
+			and not t.Finished
+			and u.Alive
 	end, 4)
 
 if f.Cancelled or not v or t.Finished or not u.Alive then
@@ -2840,8 +2846,10 @@ and E.Text ~= "0"
 if os.clock() >= w then
 							local H = m()
 
-if not H and not i.Cancelled then
-								w = os.clock() + u
+if not H then
+								if not i.Cancelled then
+									w = os.clock() + u
+								end
 								break
 							end
 
@@ -2855,6 +2863,8 @@ return false
 if not z then
 			w = 0
 		end
+	else
+		w = 0
 	end
 
 return true
@@ -59188,12 +59198,13 @@ local ae = a.i()
 
 local af = a.G()
 local ag = a.bQ().FarmParticle
+local ah = a.c2()
 
-local ah = a.d()
-local ai = ah.Event
-local aj = ah.Cache
+local ai = a.d()
+local aj = ai.Event
+local ak = ai.Cache
 
-local ak= {
+local al= {
 	["Silver Soakers"] = {
 		Vector3.new(-12, 0, -12),
 		Vector3.new(12, 0, 12),
@@ -59211,64 +59222,72 @@ local ak= {
 	},
 }
 
-ab.Add("sprinklers", function(al)
-	local am = ac.FieldName
-	local an = ac.FieldPosition
+ab.Add("sprinklers", function(am)
+	local an = ac.FieldName
+	local ao = ac.FieldPosition
 
-if not am or not an then
+if not an or not ao then
 		return true
 	end
 
-local ao = ad.follow ~= "None" and ad.follow_sprinkler_only
-	if ac.SprinklersField == am or ao and ae.Field ~= am then
+local ap = ad.follow ~= "None" and ad.follow_sprinkler_only
+	if ac.SprinklersField == an or ap and ae.Field ~= an then
 		return true
 	end
 
-local ap = aj().EquippedSprinkler
-	local aq
+local aq = ak().EquippedSprinkler
+	local ar
 
-if al.OneSprinkler and al.Origin then
-		aq = { al.Origin }
-	elseif ap == "The Supreme Saturator" or ap == "Basic Sprinkler" then
-		aq = { an }
+if am.OneSprinkler and am.Origin then
+		ar = { am.Origin }
+	elseif aq == "The Supreme Saturator" or aq == "Basic Sprinkler" then
+		ar = { ao }
 	else
 
-local ar = if ap then ak[ap] else nil
-		if not ar then return true end
+local as = if aq then al[aq] else nil
+		if not as then return true end
 
-aq = {}
-		for as, at in ar do
-			aq[as] = an + at
+ar = {}
+		for at, au in as do
+			ar[at] = ao + au
 		end
 	end
 
-local ar = #aq
-	for as, at in aq do
-		if al.Cancelled or al.Cancelled2 or not ag(at, 4) then
+if am.Avoid then
+		for as, at in ar do
+			if ah(am.Avoid, ac.Root.Position, at) then
+				return true
+			end
+		end
+	end
+
+local as = #ar
+	for at, au in ar do
+		if am.Cancelled or am.Cancelled2 or not ag(au, 4) then
 			return false
 		end
 
 task.wait(0.1)
-		if as > 1 then
+		if at > 1 then
 			af.Jump()
 			task.wait(0.2)
 		end
 
 af.WaitUntilLanded(ac.Character, ac.Humanoid)
-		if al.Cancelled or al.Cancelled2 then
+		if am.Cancelled or am.Cancelled2 then
 			return false
 		end
 
-ai.PlayerActivesCommand{
+aj.PlayerActivesCommand{
 			Name = "Sprinkler Builder",
 		}
 
-if as < ar then
+if at < as then
 			task.wait(0.8)
 		end
 	end
 
-ac.SprinklersField = am
+ac.SprinklersField = an
 	return true
 end, true, { "ComboField", "NoFarm", "SkipSprinklers" })
 return nil
