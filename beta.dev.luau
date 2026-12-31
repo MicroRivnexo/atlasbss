@@ -4350,49 +4350,7 @@ type PlanterItemSource__DARKLUA_TYPE_eC = {
 	read Fields: { string }?,
 }
 
-type NectarPreset__DARKLUA_TYPE_eD = {
-	read Name: string,
-	read Minimum: number,
-}
-
-type WantedNectar__DARKLUA_TYPE_eE = {
-	Name: string,
-	Hours: number,
-	Low: boolean,
-	Priority: number,
-}
-
-type Method__DARKLUA_TYPE_eF = {
-	read Check: () -> string?,
-	read Harvest: (planters: { Planter__DARKLUA_TYPE_a3}) -> boolean,
-	read Plant: () -> boolean,
-}
-
-type Toy__DARKLUA_TYPE_eG = {
-	Instance: Instance,
-	Position: Vector3,
-}
-
-type Route__DARKLUA_TYPE_eH = {
-	Name: string,
-	Waypoints: Path__DARKLUA_TYPE_aF?,
-}
-
-type MobEntry__DARKLUA_TYPE_eI = {
-	read Mob: string,
-	read Match: string,
-	read Spawner: string,
-	read Field: string,
-	read Bees: number,
-}
-
-type PresentTarget__DARKLUA_TYPE_eJ = {
-	read Name: string,
-	read Bees: number,
-	read RequiresMask: string?,
-}
-
-type BambooShootInfo__DARKLUA_TYPE_eK = {
+type BambooShootInfo__DARKLUA_TYPE_eD = {
 	Model: Model,
 	Top: Vector3,
 	Column: number,
@@ -4400,6 +4358,48 @@ type BambooShootInfo__DARKLUA_TYPE_eK = {
 	Locked: boolean,
 	IsToken: boolean,
 	HasLoot: boolean,
+}
+
+type NectarPreset__DARKLUA_TYPE_eE = {
+	read Name: string,
+	read Minimum: number,
+}
+
+type WantedNectar__DARKLUA_TYPE_eF = {
+	Name: string,
+	Hours: number,
+	Low: boolean,
+	Priority: number,
+}
+
+type Method__DARKLUA_TYPE_eG = {
+	read Check: () -> string?,
+	read Harvest: (planters: { Planter__DARKLUA_TYPE_a3}) -> boolean,
+	read Plant: () -> boolean,
+}
+
+type Toy__DARKLUA_TYPE_eH = {
+	Instance: Instance,
+	Position: Vector3,
+}
+
+type Route__DARKLUA_TYPE_eI = {
+	Name: string,
+	Waypoints: Path__DARKLUA_TYPE_aF?,
+}
+
+type MobEntry__DARKLUA_TYPE_eJ = {
+	read Mob: string,
+	read Match: string,
+	read Spawner: string,
+	read Field: string,
+	read Bees: number,
+}
+
+type PresentTarget__DARKLUA_TYPE_eK = {
+	read Name: string,
+	read Bees: number,
+	read RequiresMask: string?,
 }
 
 type Target__DARKLUA_TYPE_eL = {
@@ -56007,6 +56007,567 @@ return true
 end __DARKLUA_BUNDLE_MODULES.cg=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cg if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cg=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
+
+local Config = __DARKLUA_BUNDLE_MODULES.h()
+local StateConfig = Config.State
+
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local RunService = Services.RunService
+local Player = Services.LocalPlayer
+local ReplicatedStorage = Services.ReplicatedStorage
+
+local Remotes = __DARKLUA_BUNDLE_MODULES.d()
+local Movement = __DARKLUA_BUNDLE_MODULES.aI()
+local Walk = __DARKLUA_BUNDLE_MODULES.G()
+local Field = __DARKLUA_BUNDLE_MODULES.j()
+
+local RUNE_RETRY_COOLDOWN = 30
+local EVENT_LOG_THROTTLE = 5
+local BAMBOO_JUMP_COOLDOWN = 0.65
+
+local rune_retry_at: { [Instance]: number } = {}
+local last_event_log = 0
+local sunflower_conn: RBXScriptConnection?
+local bramble_conn: RBXScriptConnection?
+
+local function log_anomaly_event(event_name: string, ...: unknown)
+	if not StateConfig.anomalies_farm then
+		return
+	end
+	local now = os.clock()
+	if now - last_event_log < EVENT_LOG_THROTTLE then
+		return
+	end
+	last_event_log = now
+	local console = State.Console
+	if console then
+		local parts: { string } = {}
+		for i = 1, select("#", ...) do
+			local v = select(i, ...)
+			parts[i] = tostring(v)
+		end
+		console.Log(`[Anomaly] {event_name}: {table.concat(parts, ", ")}`)
+	end
+end
+
+local ANOMALY_FIELDS = { "Bamboo Field", "Sunflower Field", "Rose Field" }
+
+local function nearest_anomaly_field(pos: Vector3): string?
+	local zones = workspace:FindFirstChild"FlowerZones"
+if not zones then
+		return nil
+	end
+
+local best: string?
+	local best_dsq = math.huge
+	for _, field_name in ANOMALY_FIELDS do
+		local zone = zones:FindFirstChild(field_name)
+		if zone and zone:IsA"BasePart"then
+			local zp = zone.Position
+			local dx = pos.X - zp.X
+			local dz = pos.Z - zp.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < best_dsq then
+				best_dsq = dsq
+				best = field_name
+			end
+		end
+	end
+
+return best
+end
+
+local function rune_field_enabled(field_name: string?): boolean
+	if field_name == "Bamboo Field" then
+		return StateConfig.runes_bamboo
+	elseif field_name == "Sunflower Field" then
+		return StateConfig.runes_sunflower
+	elseif field_name == "Rose Field" then
+		return StateConfig.runes_rose
+	end
+	return false
+end
+
+local function sync_event_loggers()
+	local events = ReplicatedStorage:FindFirstChild"Events"
+if not events then
+		return
+	end
+
+local want_sunflower = StateConfig.anomalies_farm and StateConfig.anomalies_sunflower
+	if want_sunflower then
+		if not sunflower_conn then
+			local ev = events:FindFirstChild"SunflowerBeamsAnomalyEvent"
+if ev and ev:IsA"RemoteEvent"then
+				sunflower_conn = ev.OnClientEvent:Connect(function(...)
+					log_anomaly_event("SunflowerBeams", ...)
+				end)
+			end
+		end
+	elseif sunflower_conn then
+		sunflower_conn:Disconnect()
+		sunflower_conn = nil
+	end
+
+local want_rose = StateConfig.anomalies_farm and StateConfig.anomalies_rose
+	if want_rose then
+		if not bramble_conn then
+			local ev = events:FindFirstChild"BrambleAnomalyEvent"
+if ev and ev:IsA"RemoteEvent"then
+				bramble_conn = ev.OnClientEvent:Connect(function(...)
+					log_anomaly_event("Bramble", ...)
+				end)
+			end
+		end
+	elseif bramble_conn then
+		bramble_conn:Disconnect()
+		bramble_conn = nil
+	end
+end
+
+local function get_bamboo_minigame(): Instance?
+	local happenings = workspace:FindFirstChild"Happenings"
+return if happenings then happenings:FindFirstChild"BambooMinigame"else nil
+end
+
+local function has_loot_above(top: Vector3, collectibles: Instance?): boolean
+	if not collectibles then
+		return false
+	end
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA"BasePart"or item.Transparency >= 0.7 then
+			continue
+		end
+		local p = item.Position
+		if
+			math.abs(p.X - top.X) <= 3.5
+			and math.abs(p.Z - top.Z) <= 3.5
+			and math.abs(p.Y - (top.Y + 3)) <= 3.5
+		then
+			return true
+		end
+	end
+	return false
+end
+
+local function scan_bamboo_shoots(minigame: Instance): ({ BambooShootInfo__DARKLUA_TYPE_eD }, boolean)
+	local collectibles = workspace:FindFirstChild"Collectibles"
+local shoots: { BambooShootInfo__DARKLUA_TYPE_eD } = {}
+	local has_growing = false
+
+for _, child in minigame:GetChildren() do
+		if not child:IsA"Model"or not string.find(child.Name, "BambooShoot", 1, true) then
+			continue
+		end
+
+local top = child:FindFirstChild"Top"
+local pos = if top and top:IsA"BasePart"then top.Position else child:GetPivot().Position
+		local solid = child:GetAttribute"Solid"== true
+		local locked = child:GetAttribute"Locked"== true
+		local col_raw = child:GetAttribute"Column"
+local col = if type(col_raw) == "number" then col_raw else 0
+		local is_token = child:GetAttribute"TokenShoot"== true
+
+if not solid and not locked then
+			has_growing = true
+		end
+
+table.insert(shoots, {
+			Model = child,
+			Top = pos,
+			Column = col,
+			Solid = solid,
+			Locked = locked,
+			IsToken = is_token,
+			HasLoot = solid and has_loot_above(pos, collectibles),
+		})
+	end
+
+table.sort(shoots, function(a, b)
+		if a.Column ~= b.Column then
+			return a.Column < b.Column
+		end
+		return a.Top.Z < b.Top.Z
+	end)
+
+return shoots, has_growing
+end
+
+local function pick_growing_shoot(shoots: { BambooShootInfo__DARKLUA_TYPE_eD }): BambooShootInfo__DARKLUA_TYPE_eD?
+	local root_pos = State.Root.Position
+	local best: BambooShootInfo__DARKLUA_TYPE_eD?
+	local best_dist_sq = math.huge
+
+for _, s in shoots do
+		if s.Solid or s.Locked then
+			continue
+		end
+		local dx = s.Top.X - root_pos.X
+		local dz = s.Top.Z - root_pos.Z
+		local dist_sq = dx * dx + dz * dz
+		local better = if not best
+			then true
+			elseif s.IsToken and not best.IsToken then true
+			elseif s.IsToken == best.IsToken and dist_sq < best_dist_sq then true
+			else false
+		if better then
+			best = s
+			best_dist_sq = dist_sq
+		end
+	end
+
+return best
+end
+
+local function pick_next_climb_shoot(
+	shoots: { BambooShootInfo__DARKLUA_TYPE_eD },
+	visited: { [Instance]: boolean }
+): (BambooShootInfo__DARKLUA_TYPE_eD?, boolean)
+	local any_loot_remaining = false
+	for _, s in shoots do
+		if s.HasLoot and not visited[s.Model] then
+			any_loot_remaining = true
+			break
+		end
+	end
+	if not any_loot_remaining then
+		return nil, false
+	end
+
+local root_pos = State.Root.Position
+
+local cur_col = 0
+	local cur_dist_sq = math.huge
+	for _, s in shoots do
+		if not s.Solid then
+			continue
+		end
+		if root_pos.Y >= s.Top.Y - 3 then
+			local dx = s.Top.X - root_pos.X
+			local dz = s.Top.Z - root_pos.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < cur_dist_sq then
+				cur_dist_sq = dsq
+				cur_col = s.Column
+			end
+		end
+	end
+
+if cur_dist_sq <= 256 then
+		local side_best: BambooShootInfo__DARKLUA_TYPE_eD?
+		local side_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.Column == cur_col and s.HasLoot and not visited[s.Model] then
+				local dx = s.Top.X - root_pos.X
+				local dz = s.Top.Z - root_pos.Z
+				local dsq = dx * dx + dz * dz
+				if dsq < side_dsq then
+					side_dsq = dsq
+					side_best = s
+				end
+			end
+		end
+		if side_best then
+			return side_best, true
+		end
+	end
+
+local target_col = math.huge
+	for _, s in shoots do
+		if s.Solid and s.Column > cur_col and s.Column < target_col then
+			target_col = s.Column
+		end
+	end
+
+if target_col == math.huge then
+
+local fallback: BambooShootInfo__DARKLUA_TYPE_eD?
+		local fb_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.HasLoot and not visited[s.Model] then
+				local dx = s.Top.X - root_pos.X
+				local dz = s.Top.Z - root_pos.Z
+				local dsq = dx * dx + dz * dz
+				if dsq < fb_dsq then
+					fb_dsq = dsq
+					fallback = s
+				end
+			end
+		end
+		return fallback, true
+	end
+
+local best: BambooShootInfo__DARKLUA_TYPE_eD?
+	local best_has_loot = false
+	local best_dsq = math.huge
+	for _, s in shoots do
+		if not s.Solid or s.Column ~= target_col then
+			continue
+		end
+		local has_loot = s.HasLoot and not visited[s.Model]
+		local dx = s.Top.X - root_pos.X
+		local dz = s.Top.Z - root_pos.Z
+		local dsq = dx * dx + dz * dz
+		local better = if not best
+			then true
+			elseif has_loot and not best_has_loot then true
+			elseif has_loot == best_has_loot and dsq < best_dsq then true
+			else false
+		if better then
+			best = s
+			best_has_loot = has_loot
+			best_dsq = dsq
+		end
+	end
+
+return best, true
+end
+
+local function is_shape_button(text: unknown): boolean
+	local lower = string.lower(tostring(text or ""))
+	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
+end
+
+local function try_activate_runes(): boolean
+	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
+		return false
+	end
+
+local folder = workspace:FindFirstChild"PlayerRunes"
+if not folder then
+		return false
+	end
+
+local now = os.clock()
+	local console = assert(State.Console)
+
+for _, rune in folder:GetChildren() do
+		if not rune:IsA"Model"then
+			continue
+		end
+
+local retry = rune_retry_at[rune]
+		if retry and now < retry then
+			continue
+		end
+
+local base = rune:FindFirstChild"Base"
+if not base or not base:IsA"BasePart"then
+			continue
+		end
+
+local rune_field = nearest_anomaly_field(base.Position)
+		if not rune_field_enabled(rune_field) then
+			continue
+		end
+
+local ok, text, color, disabled = pcall(Remotes.Button, "Runes", true, Player, rune)
+		if not ok or not text or color == "Red" or disabled then
+			continue
+		end
+
+local shape_btn = is_shape_button(text)
+		if shape_btn and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn and not StateConfig.runes_activate then
+			continue
+		end
+
+local rp = State.Root.Position
+		local bp = base.Position
+		local dist_3d = (rp - bp).Magnitude
+		local horiz_dist = math.sqrt((rp.X - bp.X) ^ 2 + (rp.Z - bp.Z) ^ 2)
+		local already_near = dist_3d <= 15 or (horiz_dist <= 12 and math.abs(rp.Y - bp.Y) <= 12)
+
+console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `Activating Rune {rune.Name}`)
+		if not already_near then
+			local walk_target = Vector3.new(bp.X, math.max(bp.Y - 6, 4), bp.Z)
+			if not Movement.Move(walk_target, rune.Name) then
+				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — skipping 30s`)
+				rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
+				return false
+			end
+			task.wait(0.3)
+		end
+
+local ok2, text2, color2, disabled2 = pcall(Remotes.Button, "Runes", true, Player, rune)
+		if not ok2 or not text2 or color2 == "Red" or disabled2 then
+			console.Log(`[Runes] {rune.Name} not ready after arriving (ok={tostring(ok2)}, col={tostring(color2)}, dis={tostring(disabled2)})`)
+			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+			continue
+		end
+
+local shape_btn2 = is_shape_button(text2)
+		if shape_btn2 and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn2 and not StateConfig.runes_activate then
+			continue
+		end
+
+local shape = tostring(rune:GetAttribute"Shape"or "?")
+		local action_label = if shape_btn2 then "Changing shape of" else "Activating"
+		console.Log(`[Runes] {action_label} {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
+		local press_ok, press_res = pcall(Remotes.Button, "Runes", false, Player, rune)
+		if not press_ok then
+			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
+		end
+		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+		task.wait(1)
+		return true
+	end
+
+return false
+end
+
+local function farm_bamboo_anomaly(minigame: Instance): boolean
+	local console = assert(State.Console)
+	console.Status(true, "Farming Bamboo Anomaly")
+	console.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
+
+if Field.Find(State.Root.Position) ~= "Bamboo Field" then
+		Field.Set("Bamboo Field", true)
+		local field_pos = State.FieldPosition
+		if not field_pos or not Movement.Move(field_pos, "Bamboo Field") then
+			return false
+		end
+	end
+
+local deadline = os.clock() + 180
+	local visited_loot: { [Instance]: boolean } = {}
+	local next_jump = 0
+	local phase2_logged = false
+	local loot_wait_until: number?
+
+while
+		minigame.Parent
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and State.Humanoid.Health > 0
+		and os.clock() < deadline
+	do
+		State.StopDig = nil
+		local now = os.clock()
+		local shoots, has_growing = scan_bamboo_shoots(minigame)
+
+if has_growing then
+			loot_wait_until = nil
+			local shoot = pick_growing_shoot(shoots)
+			if shoot then
+				local root_pos = State.Root.Position
+				local dx = shoot.Top.X - root_pos.X
+				local dz = shoot.Top.Z - root_pos.Z
+				local dist = math.sqrt(dx * dx + dz * dz)
+
+if dist > 6 then
+					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				else
+					State.Humanoid:Move(Vector3.zero, false)
+				end
+			else
+				State.Humanoid:Move(Vector3.zero, false)
+			end
+		else
+
+if not phase2_logged then
+				phase2_logged = true
+				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
+			end
+
+local target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
+			if target and has_loot then
+				loot_wait_until = nil
+				local root_pos = State.Root.Position
+				local dx = target.Top.X - root_pos.X
+				local dz = target.Top.Z - root_pos.Z
+				local horiz = math.sqrt(dx * dx + dz * dz)
+				local dy = target.Top.Y - root_pos.Y
+
+if horiz <= 3.5 and math.abs(dy) <= 4.5 then
+					State.Humanoid:Move(Vector3.zero, false)
+					if target.HasLoot then
+						task.wait(0.2)
+						visited_loot[target.Model] = true
+						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+					end
+				else
+					if horiz > 0.5 then
+						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
+					end
+					if
+						now >= next_jump
+						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
+						and (dy > 2 or horiz > 6)
+					then
+						Walk.Jump()
+						next_jump = now + BAMBOO_JUMP_COOLDOWN
+					end
+				end
+			else
+				State.Humanoid:Move(Vector3.zero, false)
+				if not loot_wait_until then
+					loot_wait_until = now + 4
+				elseif now >= loot_wait_until then
+					console.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
+break
+				end
+			end
+		end
+
+RunService.PreRender:Wait()
+	end
+
+pcall(function()
+		State.Humanoid:Move(Vector3.zero, false)
+	end)
+	console.Log"[Anomaly] BambooMinigame ended"
+return true
+end
+
+Manager.Add("anomalies", function()
+	if
+		not StateConfig.autofarm
+		or (not StateConfig.runes_activate and not StateConfig.runes_change_shape and not StateConfig.anomalies_farm)
+	then
+		Manager.EnabledTasks.anomalies = nil
+		return true
+	end
+
+if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
+		local bamboo = get_bamboo_minigame()
+		if bamboo then
+			return farm_bamboo_anomaly(bamboo)
+		end
+	end
+
+if StateConfig.runes_activate or StateConfig.runes_change_shape then
+		try_activate_runes()
+	end
+
+return true
+end)
+
+local function refresh()
+	sync_event_loggers()
+	local enabled = StateConfig.autofarm
+		and (StateConfig.runes_activate or StateConfig.runes_change_shape or StateConfig.anomalies_farm)
+	Manager.Cancel("anomalies", enabled, State.Task1, "Cancelled", true)
+end
+
+refresh()
+Config.OnChange("runes_activate", refresh)
+Config.OnChange("runes_change_shape", refresh)
+Config.OnChange("runes_bamboo", refresh)
+Config.OnChange("runes_sunflower", refresh)
+Config.OnChange("runes_rose", refresh)
+Config.OnChange("anomalies_farm", refresh)
+Config.OnChange("anomalies_bamboo", refresh)
+Config.OnChange("anomalies_sunflower", refresh)
+Config.OnChange("anomalies_rose", refresh)
+Config.OnChange("autofarm", refresh)
+return nil
+end __DARKLUA_BUNDLE_MODULES.ch=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ch if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ch=v end return v.c end end do local function __modImpl()
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
@@ -56493,7 +57054,7 @@ refresh()
 Config.OnChange("crab", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.ch=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ch if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ch=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.ci=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ci if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ci=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -56801,7 +57362,7 @@ if
 return true
 end)
 return nil
-end __DARKLUA_BUNDLE_MODULES.ci=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ci if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ci=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cj=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cj if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cj=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -56965,7 +57526,7 @@ if field then
 return true
 end)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cj=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cj if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cj=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.ck=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ck if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ck=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
@@ -56993,7 +57554,7 @@ end)
 
 Manager.EnabledTasks.interrupt = StateConfig.scorching or StateConfig.pop_star or StateConfig.gummy_star or nil
 return nil
-end __DARKLUA_BUNDLE_MODULES.ck=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ck if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ck=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cl=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -57114,9 +57675,9 @@ end
 Config.OnChange("combo", refresh)
 Config.OnChange("combo_field", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cl=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cm=v end return v.c end end do local function __modImpl()
 
-local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eD }? } = {
+local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eE }? } = {
 	Blue = {
 		{ Name = "Comforting", Minimum = 18 },
 		{ Name = "Motivating", Minimum = 18 },
@@ -57141,7 +57702,7 @@ local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eD }? } = {
 }
 
 return presets
-end __DARKLUA_BUNDLE_MODULES.cm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cm=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cn=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local GetPlanters = __DARKLUA_BUNDLE_MODULES.d()
@@ -57200,7 +57761,7 @@ return false
 end
 
 local function find_best(): (PlanterTypeName__DARKLUA_TYPE_bv?, string?, string?)
-	local wanted: { WantedNectar__DARKLUA_TYPE_eE } = {}
+	local wanted: { WantedNectar__DARKLUA_TYPE_eF } = {}
 
 for _, nectar in Nectars do
 
@@ -57229,7 +57790,7 @@ if growing == 0 or growing == 1 and low then
 		end
 	end
 
-table.sort(wanted, function(a: WantedNectar__DARKLUA_TYPE_eE, b: WantedNectar__DARKLUA_TYPE_eE)
+table.sort(wanted, function(a: WantedNectar__DARKLUA_TYPE_eF, b: WantedNectar__DARKLUA_TYPE_eF)
 		if a.Low ~= b.Low then
 			return a.Low
 		elseif a.Low and a.Priority ~= b.Priority then
@@ -57283,7 +57844,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.cn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cn=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.co=function()local v=__DARKLUA_BUNDLE_MODULES.cache.co if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.co=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Values = __DARKLUA_BUNDLE_MODULES.h().Values
 
@@ -57425,7 +57986,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.co=function()local v=__DARKLUA_BUNDLE_MODULES.cache.co if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.co=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cp=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cp if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cp=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Values = __DARKLUA_BUNDLE_MODULES.h().Values
 
@@ -57525,7 +58086,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.cp=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cp if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cp=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cq=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cq if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cq=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -57543,12 +58104,12 @@ local Quests = __DARKLUA_BUNDLE_MODULES.y()
 local QuestPlanters = __DARKLUA_BUNDLE_MODULES.cc()
 
 local Nectars = __DARKLUA_BUNDLE_MODULES.bs()
-local NectarPresets = __DARKLUA_BUNDLE_MODULES.cm()
+local NectarPresets = __DARKLUA_BUNDLE_MODULES.cn()
 
-local methods: { [string]: Method__DARKLUA_TYPE_eF? } = {
-	Nectar = __DARKLUA_BUNDLE_MODULES.cn(),
-	Cycles = __DARKLUA_BUNDLE_MODULES.co(),
-	Manual = __DARKLUA_BUNDLE_MODULES.cp(),
+local methods: { [string]: Method__DARKLUA_TYPE_eG? } = {
+	Nectar = __DARKLUA_BUNDLE_MODULES.co(),
+	Cycles = __DARKLUA_BUNDLE_MODULES.cp(),
+	Manual = __DARKLUA_BUNDLE_MODULES.cq(),
 }
 
 local CHECK_INTERVAL = 1
@@ -57675,7 +58236,7 @@ end
 
 refresh()
 return nil
-end __DARKLUA_BUNDLE_MODULES.cq=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cq if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cq=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cr=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -57838,7 +58399,7 @@ refresh()
 Config.OnChange("quest_claim", refresh)
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cr=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cs=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cs if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cs=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -57918,7 +58479,7 @@ refresh()
 Config.OnChange("vicious", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cs=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cs if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cs=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.ct=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ct if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ct=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -58104,7 +58665,7 @@ refresh()
 Config.OnChange("mondo", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.ct=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ct if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ct=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cu=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cu if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cu=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -58345,7 +58906,7 @@ refresh()
 Config.OnChange("king_beetle", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cu=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cu if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cu=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cv=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -58738,7 +59299,7 @@ refresh()
 Config.OnChange("tunnel_bear", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cv=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cw=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Sprouts = __DARKLUA_BUNDLE_MODULES.x().Items.Sprout
 
@@ -59001,7 +59562,7 @@ if scene then
 	end
 end
 
-local function DoToy(name: string, toy: Toy__DARKLUA_TYPE_eG, waypoints: Path__DARKLUA_TYPE_aF?): boolean
+local function DoToy(name: string, toy: Toy__DARKLUA_TYPE_eH, waypoints: Path__DARKLUA_TYPE_aF?): boolean
 	local console = assert(State.Console)
 	console.Status(true, "Doing", name)
 
@@ -59100,7 +59661,7 @@ return {
 	DoToy = DoToy,
 	GetCooldown = GetCooldown,
 }
-end __DARKLUA_BUNDLE_MODULES.cw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cw=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cx=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
@@ -59140,7 +59701,7 @@ local ready = math.max(bears // 1, 1)
 	local next_bear = FormatTime((ready + 1 - bears) * cooldown.Value)
 	notify(NAME, `Gingerbread Bears ready: {ready}\nNext one in {next_bear}`)
 end
-end __DARKLUA_BUNDLE_MODULES.cx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cx=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cy=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -59153,7 +59714,7 @@ local GetPath = __DARKLUA_BUNDLE_MODULES.aH().GetPath
 local Shops = __DARKLUA_BUNDLE_MODULES.am()
 
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
-local Toys = __DARKLUA_BUNDLE_MODULES.cw()
+local Toys = __DARKLUA_BUNDLE_MODULES.cx()
 local WindShrine = __DARKLUA_BUNDLE_MODULES.aa()
 
 local next_wake, next_wealth_wake = 0, 0
@@ -59242,9 +59803,9 @@ if remaining > 0 then
 return ready, cooldown
 end
 
-local function get_next(ready: { [string]: Toy__DARKLUA_TYPE_n}): Route__DARKLUA_TYPE_eH?
+local function get_next(ready: { [string]: Toy__DARKLUA_TYPE_n}): Route__DARKLUA_TYPE_eI?
 	local start_pos = State.Root.Position
-	local best: Route__DARKLUA_TYPE_eH?
+	local best: Route__DARKLUA_TYPE_eI?
 	local best_cost = math.huge
 
 for name, toy in ready do
@@ -59294,7 +59855,7 @@ if name == "Night Memory Match" then
 		end
 
 if cost < best_cost then
-			local route: Route__DARKLUA_TYPE_eH = {
+			local route: Route__DARKLUA_TYPE_eI = {
 				Name = name,
 				Waypoints = if glue then nil else path,
 			}
@@ -59324,7 +59885,7 @@ while next(ready) and not context.Cancelled do
 			return false
 		end
 
-local route: Route__DARKLUA_TYPE_eH? = if in_cave and ready["Glue Dispenser"]
+local route: Route__DARKLUA_TYPE_eI? = if in_cave and ready["Glue Dispenser"]
 			then { Name = "Glue Dispenser" }
 			else get_next(ready)
 
@@ -59393,10 +59954,10 @@ Config.OnChange("windshrine_item", function(value, _, loaded)
 	recheck()
 end)
 
-Config.OnChange("check_gingerbread_house", __DARKLUA_BUNDLE_MODULES.cx())
+Config.OnChange("check_gingerbread_house", __DARKLUA_BUNDLE_MODULES.cy())
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cy=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cz=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -59520,7 +60081,7 @@ refresh()
 Config.OnChange("windy", refresh)
 Config.OnChange("vials_donate", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cz=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cA=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local _=__DARKLUA_BUNDLE_MODULES.h()
 .State
 
@@ -59622,15 +60183,15 @@ return {
 	Equip = Equip,
 
 }
-end __DARKLUA_BUNDLE_MODULES.cA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cA=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cB=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Cache = __DARKLUA_BUNDLE_MODULES.d()
 .Cache
-local Toys = __DARKLUA_BUNDLE_MODULES.cw()
-local Equip = __DARKLUA_BUNDLE_MODULES.cA().Equip
+local Toys = __DARKLUA_BUNDLE_MODULES.cx()
+local Equip = __DARKLUA_BUNDLE_MODULES.cB().Equip
 local GummyLeave = __DARKLUA_BUNDLE_MODULES.aI().GummyLeave
 
 local NAME = "Honey Wreath"
@@ -59638,7 +60199,7 @@ local RETRY_COOLDOWN = 60
 
 local retry_at = 0
 
-local function find_toy(): Toy__DARKLUA_TYPE_eG?
+local function find_toy(): Toy__DARKLUA_TYPE_eH?
 	local toy = workspace.Toys:FindFirstChild(NAME)
 	local platform = if toy then toy:FindFirstChild"Platform"else nil
 
@@ -59684,7 +60245,7 @@ end, nil, { "Passive" })
 return {
 	Ready = Ready,
 }
-end __DARKLUA_BUNDLE_MODULES.cB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cB=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cC=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -59698,7 +60259,7 @@ local Player = Services.LocalPlayer
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
-local Toys = __DARKLUA_BUNDLE_MODULES.cw()
+local Toys = __DARKLUA_BUNDLE_MODULES.cx()
 local Materials = __DARKLUA_BUNDLE_MODULES.a3()
 .Run
 
@@ -60258,7 +60819,7 @@ refresh()
 Config.OnChange("ant", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cC=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cD=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -60271,7 +60832,7 @@ local RunService = __DARKLUA_BUNDLE_MODULES.a()
 .RunService
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
-local Toys = __DARKLUA_BUNDLE_MODULES.cw()
+local Toys = __DARKLUA_BUNDLE_MODULES.cx()
 local Farm = __DARKLUA_BUNDLE_MODULES.b8().Farm
 
 local PARTY_MOBS: { read [string]: boolean } = {
@@ -60386,7 +60947,7 @@ end
 refresh()
 Config.OnChange("roboparty", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cD=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cE=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -60542,7 +61103,7 @@ refresh()
 Config.OnChange("badges", refresh)
 Config.OnChange("badges_claim", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cE=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cF=v end return v.c end end do local function __modImpl()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local Config = __DARKLUA_BUNDLE_MODULES.h()
@@ -60691,13 +61252,13 @@ return {
 	Discard = Discard,
 	ResetTimers = ResetTimers,
 }
-end __DARKLUA_BUNDLE_MODULES.cF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cF=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cG=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
-local Stickers = __DARKLUA_BUNDLE_MODULES.cF()
+local Stickers = __DARKLUA_BUNDLE_MODULES.cG()
 
 Manager.Add("stickers", function()
 	if not StateConfig.stacker and not StateConfig.stacker_discard then
@@ -60722,7 +61283,7 @@ Config.OnChange("stacker_discard", refresh)
 Config.OnChange("discard_stickers", refresh)
 Config.OnChange("stacker_stickers", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cG=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cH=v end return v.c end end do local function __modImpl()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
@@ -60780,7 +61341,7 @@ refresh()
 end)
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cH=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.cI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cI=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
@@ -61209,7 +61770,7 @@ Config.OnChange("quest_treats", refresh)
 Config.OnChange("quest_rj", refresh)
 Config.OnChange("quest_rj_bee_bl", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cI=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cJ=v end return v.c end end do local function __modImpl()
 local Context = __DARKLUA_BUNDLE_MODULES.f()
 .Context
 local EnabledTasks = __DARKLUA_BUNDLE_MODULES.g()
@@ -61238,7 +61799,7 @@ return function(enabled: boolean)
 	else
 		Listeners.Disconnect"rbc1"		Listeners.Disconnect"rbc2"	end
 end
-end __DARKLUA_BUNDLE_MODULES.cJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cJ=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.cK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cK=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
 
@@ -61246,8 +61807,8 @@ local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
 
 local Field = __DARKLUA_BUNDLE_MODULES.j()
-local Equip = __DARKLUA_BUNDLE_MODULES.cA().Equip
-local RbcToggle = __DARKLUA_BUNDLE_MODULES.cJ()
+local Equip = __DARKLUA_BUNDLE_MODULES.cB().Equip
+local RbcToggle = __DARKLUA_BUNDLE_MODULES.cK()
 
 local function pick_rbc_field(): string
 	local configured = StateConfig.rbc_best_blue_field
@@ -61291,7 +61852,7 @@ end
 refresh()
 Config.OnChange("rbc_enabled", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cK=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cL=v end return v.c end end do local function __modImpl()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local Integrations = __DARKLUA_BUNDLE_MODULES.af()
@@ -61449,12 +62010,12 @@ return {
 	SendStatus = SendStatus,
 	SendTest = SendTest,
 }
-end __DARKLUA_BUNDLE_MODULES.cL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cL=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cM=v end return v.c end end do local function __modImpl()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
 local Tasks = __DARKLUA_BUNDLE_MODULES.F()
-local Webhook = __DARKLUA_BUNDLE_MODULES.cL()
+local Webhook = __DARKLUA_BUNDLE_MODULES.cM()
 
 local next_send = 0
 
@@ -61504,7 +62065,7 @@ task.spawn(function()
 end)
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cM=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cN=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -61520,7 +62081,7 @@ local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local Quests = __DARKLUA_BUNDLE_MODULES.y()
 
-local MOB_SPAWNERS: { MobEntry__DARKLUA_TYPE_eI } = {
+local MOB_SPAWNERS: { MobEntry__DARKLUA_TYPE_eJ } = {
 	{ Mob = "Ladybug", Match = "Ladybug", Spawner = "MushroomBush", Field = "Mushroom Field", Bees = 0 },
 	{ Mob = "Ladybug", Match = "Ladybug", Spawner = "Ladybug Bush", Field = "Clover Field", Bees = 0 },
 	{ Mob = "Ladybug", Match = "Ladybug", Spawner = "Ladybug Bush 2", Field = "Strawberry Field", Bees = 5 },
@@ -61671,7 +62232,7 @@ pcall(function()
 	end)
 end
 
-local function pick_needed_entry(): (MobEntry__DARKLUA_TYPE_eI?, string?)
+local function pick_needed_entry(): (MobEntry__DARKLUA_TYPE_eJ?, string?)
 	local now = os.clock()
 
 if StateConfig.quest_enabled and (StateConfig.quest_mobs or StateConfig.quest_rage_tokens) then
@@ -61895,7 +62456,7 @@ do
 	Config.OnChange(key, refresh)
 end
 return nil
-end __DARKLUA_BUNDLE_MODULES.cN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cN=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cO=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -61913,7 +62474,7 @@ local Quests = __DARKLUA_BUNDLE_MODULES.y()
 local MenuTask = __DARKLUA_BUNDLE_MODULES.C()
 local Dialog = MenuTask.Dialog
 
-local PRESENT_ORDER: { PresentTarget__DARKLUA_TYPE_eJ } = {
+local PRESENT_ORDER: { PresentTarget__DARKLUA_TYPE_eK } = {
 	{ Name = "Bucko Bee", Bees = 5 },
 	{ Name = "Bubble Bee Man", Bees = 30 },
 	{ Name = "Robo Bear", Bees = 25 },
@@ -62115,7 +62676,7 @@ Config.OnChange("quest_enabled", refresh)
 Config.OnChange("quest_presents", refresh)
 Config.OnChange("quest_presents_panda", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cO=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cP=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
@@ -62149,7 +62710,7 @@ return true
 end)
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cP=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cQ=v end return v.c end end do local function __modImpl()
 local FieldNames = __DARKLUA_BUNDLE_MODULES.j()
 .FieldNames
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
@@ -62162,12 +62723,12 @@ return function(field: string): boolean
 		and (field ~= "Coconut Field" or not IsMobReady"CoconutCrab")
 		and (field ~= "Mountain Top Field" or not Items.Mondo)
 end
-end __DARKLUA_BUNDLE_MODULES.cQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cQ=v end return v.c end end do local function __modImpl()local State = __DARKLUA_BUNDLE_MODULES.f()
+end __DARKLUA_BUNDLE_MODULES.cR=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cR if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cR=v end return v.c end end do local function __modImpl()local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 
 local FieldNames = __DARKLUA_BUNDLE_MODULES.j()
 .FieldNames
-local FieldAvailable = __DARKLUA_BUNDLE_MODULES.cQ()
+local FieldAvailable = __DARKLUA_BUNDLE_MODULES.cR()
 local GetBuffTile = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffTile
 
@@ -62213,7 +62774,7 @@ best, best_stacks, best_time = field, stacks, time_left
 
 return best, best_stacks
 end
-end __DARKLUA_BUNDLE_MODULES.cR=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cR if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cR=v end return v.c end end do local function __modImpl()local fields: { [string]: { string }? } = {
+end __DARKLUA_BUNDLE_MODULES.cS=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cS if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cS=v end return v.c end end do local function __modImpl()local fields: { [string]: { string }? } = {
 
 White = { "Dandelion Field", "Spider Field", "Coconut Field" },
 	Red = { "Pepper Patch", "Mushroom Field", "Strawberry Field", "Rose Field" },
@@ -62230,7 +62791,7 @@ White = { "Dandelion Field", "Spider Field", "Coconut Field" },
 }
 
 return fields
-end __DARKLUA_BUNDLE_MODULES.cS=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cS if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cS=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cT=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cT if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cT=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -62243,9 +62804,9 @@ local QuestTasks = StateQuests.Tasks
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local FieldNames = Field.FieldNames
 
-local FieldAvailable = __DARKLUA_BUNDLE_MODULES.cQ()
-local FindWinds = __DARKLUA_BUNDLE_MODULES.cR()
-local PetalFields = __DARKLUA_BUNDLE_MODULES.cS()
+local FieldAvailable = __DARKLUA_BUNDLE_MODULES.cR()
+local FindWinds = __DARKLUA_BUNDLE_MODULES.cS()
+local PetalFields = __DARKLUA_BUNDLE_MODULES.cT()
 local TaskPrioTokens = __DARKLUA_BUNDLE_MODULES.x().Items.TaskPrioTokens
 
 local field_fallbacks: { [string]: { string }? } = {
@@ -62430,13 +62991,13 @@ end)
 
 refresh()
 return nil
-end __DARKLUA_BUNDLE_MODULES.cT=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cT if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cT=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cU=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cU if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cU=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
-local FindWinds = __DARKLUA_BUNDLE_MODULES.cR()
+local FindWinds = __DARKLUA_BUNDLE_MODULES.cS()
 
 Manager.Add("winds", function()
 	local field, stacks = FindWinds()
@@ -62460,7 +63021,7 @@ end
 refresh()
 Config.OnChange("winds_farm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cU=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cU if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cU=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cV=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cV if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cV=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local Field = __DARKLUA_BUNDLE_MODULES.j()
@@ -62480,567 +63041,6 @@ end)
 
 Manager.EnabledTasks.set_field = true
 return true
-end __DARKLUA_BUNDLE_MODULES.cV=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cV if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cV=v end return v.c end end do local function __modImpl()
-local Manager = __DARKLUA_BUNDLE_MODULES.g()
-local State = __DARKLUA_BUNDLE_MODULES.f()
-
-local Config = __DARKLUA_BUNDLE_MODULES.h()
-local StateConfig = Config.State
-
-local Services = __DARKLUA_BUNDLE_MODULES.a()
-local RunService = Services.RunService
-local Player = Services.LocalPlayer
-local ReplicatedStorage = Services.ReplicatedStorage
-
-local Remotes = __DARKLUA_BUNDLE_MODULES.d()
-local Movement = __DARKLUA_BUNDLE_MODULES.aI()
-local Walk = __DARKLUA_BUNDLE_MODULES.G()
-local Field = __DARKLUA_BUNDLE_MODULES.j()
-
-local RUNE_RETRY_COOLDOWN = 30
-local EVENT_LOG_THROTTLE = 5
-local BAMBOO_JUMP_COOLDOWN = 0.65
-
-local rune_retry_at: { [Instance]: number } = {}
-local last_event_log = 0
-local sunflower_conn: RBXScriptConnection?
-local bramble_conn: RBXScriptConnection?
-
-local function log_anomaly_event(event_name: string, ...: unknown)
-	if not StateConfig.anomalies_farm then
-		return
-	end
-	local now = os.clock()
-	if now - last_event_log < EVENT_LOG_THROTTLE then
-		return
-	end
-	last_event_log = now
-	local console = State.Console
-	if console then
-		local parts: { string } = {}
-		for i = 1, select("#", ...) do
-			local v = select(i, ...)
-			parts[i] = tostring(v)
-		end
-		console.Log(`[Anomaly] {event_name}: {table.concat(parts, ", ")}`)
-	end
-end
-
-local ANOMALY_FIELDS = { "Bamboo Field", "Sunflower Field", "Rose Field" }
-
-local function nearest_anomaly_field(pos: Vector3): string?
-	local zones = workspace:FindFirstChild"FlowerZones"
-if not zones then
-		return nil
-	end
-
-local best: string?
-	local best_dsq = math.huge
-	for _, field_name in ANOMALY_FIELDS do
-		local zone = zones:FindFirstChild(field_name)
-		if zone and zone:IsA"BasePart"then
-			local zp = zone.Position
-			local dx = pos.X - zp.X
-			local dz = pos.Z - zp.Z
-			local dsq = dx * dx + dz * dz
-			if dsq < best_dsq then
-				best_dsq = dsq
-				best = field_name
-			end
-		end
-	end
-
-return best
-end
-
-local function rune_field_enabled(field_name: string?): boolean
-	if field_name == "Bamboo Field" then
-		return StateConfig.runes_bamboo
-	elseif field_name == "Sunflower Field" then
-		return StateConfig.runes_sunflower
-	elseif field_name == "Rose Field" then
-		return StateConfig.runes_rose
-	end
-	return false
-end
-
-local function sync_event_loggers()
-	local events = ReplicatedStorage:FindFirstChild"Events"
-if not events then
-		return
-	end
-
-local want_sunflower = StateConfig.anomalies_farm and StateConfig.anomalies_sunflower
-	if want_sunflower then
-		if not sunflower_conn then
-			local ev = events:FindFirstChild"SunflowerBeamsAnomalyEvent"
-if ev and ev:IsA"RemoteEvent"then
-				sunflower_conn = ev.OnClientEvent:Connect(function(...)
-					log_anomaly_event("SunflowerBeams", ...)
-				end)
-			end
-		end
-	elseif sunflower_conn then
-		sunflower_conn:Disconnect()
-		sunflower_conn = nil
-	end
-
-local want_rose = StateConfig.anomalies_farm and StateConfig.anomalies_rose
-	if want_rose then
-		if not bramble_conn then
-			local ev = events:FindFirstChild"BrambleAnomalyEvent"
-if ev and ev:IsA"RemoteEvent"then
-				bramble_conn = ev.OnClientEvent:Connect(function(...)
-					log_anomaly_event("Bramble", ...)
-				end)
-			end
-		end
-	elseif bramble_conn then
-		bramble_conn:Disconnect()
-		bramble_conn = nil
-	end
-end
-
-local function get_bamboo_minigame(): Instance?
-	local happenings = workspace:FindFirstChild"Happenings"
-return if happenings then happenings:FindFirstChild"BambooMinigame"else nil
-end
-
-local function has_loot_above(top: Vector3, collectibles: Instance?): boolean
-	if not collectibles then
-		return false
-	end
-	for _, item in collectibles:GetChildren() do
-		if not item:IsA"BasePart"or item.Transparency >= 0.7 then
-			continue
-		end
-		local p = item.Position
-		if
-			math.abs(p.X - top.X) <= 3.5
-			and math.abs(p.Z - top.Z) <= 3.5
-			and math.abs(p.Y - (top.Y + 3)) <= 3.5
-		then
-			return true
-		end
-	end
-	return false
-end
-
-local function scan_bamboo_shoots(minigame: Instance): ({ BambooShootInfo__DARKLUA_TYPE_eK }, boolean)
-	local collectibles = workspace:FindFirstChild"Collectibles"
-local shoots: { BambooShootInfo__DARKLUA_TYPE_eK } = {}
-	local has_growing = false
-
-for _, child in minigame:GetChildren() do
-		if not child:IsA"Model"or not string.find(child.Name, "BambooShoot", 1, true) then
-			continue
-		end
-
-local top = child:FindFirstChild"Top"
-local pos = if top and top:IsA"BasePart"then top.Position else child:GetPivot().Position
-		local solid = child:GetAttribute"Solid"== true
-		local locked = child:GetAttribute"Locked"== true
-		local col_raw = child:GetAttribute"Column"
-local col = if type(col_raw) == "number" then col_raw else 0
-		local is_token = child:GetAttribute"TokenShoot"== true
-
-if not solid and not locked then
-			has_growing = true
-		end
-
-table.insert(shoots, {
-			Model = child,
-			Top = pos,
-			Column = col,
-			Solid = solid,
-			Locked = locked,
-			IsToken = is_token,
-			HasLoot = solid and has_loot_above(pos, collectibles),
-		})
-	end
-
-table.sort(shoots, function(a, b)
-		if a.Column ~= b.Column then
-			return a.Column < b.Column
-		end
-		return a.Top.Z < b.Top.Z
-	end)
-
-return shoots, has_growing
-end
-
-local function pick_growing_shoot(shoots: { BambooShootInfo__DARKLUA_TYPE_eK }): BambooShootInfo__DARKLUA_TYPE_eK?
-	local root_pos = State.Root.Position
-	local best: BambooShootInfo__DARKLUA_TYPE_eK?
-	local best_dist_sq = math.huge
-
-for _, s in shoots do
-		if s.Solid or s.Locked then
-			continue
-		end
-		local dx = s.Top.X - root_pos.X
-		local dz = s.Top.Z - root_pos.Z
-		local dist_sq = dx * dx + dz * dz
-		local better = if not best
-			then true
-			elseif s.IsToken and not best.IsToken then true
-			elseif s.IsToken == best.IsToken and dist_sq < best_dist_sq then true
-			else false
-		if better then
-			best = s
-			best_dist_sq = dist_sq
-		end
-	end
-
-return best
-end
-
-local function pick_next_climb_shoot(
-	shoots: { BambooShootInfo__DARKLUA_TYPE_eK },
-	visited: { [Instance]: boolean }
-): (BambooShootInfo__DARKLUA_TYPE_eK?, boolean)
-	local any_loot_remaining = false
-	for _, s in shoots do
-		if s.HasLoot and not visited[s.Model] then
-			any_loot_remaining = true
-			break
-		end
-	end
-	if not any_loot_remaining then
-		return nil, false
-	end
-
-local root_pos = State.Root.Position
-
-local cur_col = 0
-	local cur_dist_sq = math.huge
-	for _, s in shoots do
-		if not s.Solid then
-			continue
-		end
-		if root_pos.Y >= s.Top.Y - 3 then
-			local dx = s.Top.X - root_pos.X
-			local dz = s.Top.Z - root_pos.Z
-			local dsq = dx * dx + dz * dz
-			if dsq < cur_dist_sq then
-				cur_dist_sq = dsq
-				cur_col = s.Column
-			end
-		end
-	end
-
-if cur_dist_sq <= 256 then
-		local side_best: BambooShootInfo__DARKLUA_TYPE_eK?
-		local side_dsq = math.huge
-		for _, s in shoots do
-			if s.Solid and s.Column == cur_col and s.HasLoot and not visited[s.Model] then
-				local dx = s.Top.X - root_pos.X
-				local dz = s.Top.Z - root_pos.Z
-				local dsq = dx * dx + dz * dz
-				if dsq < side_dsq then
-					side_dsq = dsq
-					side_best = s
-				end
-			end
-		end
-		if side_best then
-			return side_best, true
-		end
-	end
-
-local target_col = math.huge
-	for _, s in shoots do
-		if s.Solid and s.Column > cur_col and s.Column < target_col then
-			target_col = s.Column
-		end
-	end
-
-if target_col == math.huge then
-
-local fallback: BambooShootInfo__DARKLUA_TYPE_eK?
-		local fb_dsq = math.huge
-		for _, s in shoots do
-			if s.Solid and s.HasLoot and not visited[s.Model] then
-				local dx = s.Top.X - root_pos.X
-				local dz = s.Top.Z - root_pos.Z
-				local dsq = dx * dx + dz * dz
-				if dsq < fb_dsq then
-					fb_dsq = dsq
-					fallback = s
-				end
-			end
-		end
-		return fallback, true
-	end
-
-local best: BambooShootInfo__DARKLUA_TYPE_eK?
-	local best_has_loot = false
-	local best_dsq = math.huge
-	for _, s in shoots do
-		if not s.Solid or s.Column ~= target_col then
-			continue
-		end
-		local has_loot = s.HasLoot and not visited[s.Model]
-		local dx = s.Top.X - root_pos.X
-		local dz = s.Top.Z - root_pos.Z
-		local dsq = dx * dx + dz * dz
-		local better = if not best
-			then true
-			elseif has_loot and not best_has_loot then true
-			elseif has_loot == best_has_loot and dsq < best_dsq then true
-			else false
-		if better then
-			best = s
-			best_has_loot = has_loot
-			best_dsq = dsq
-		end
-	end
-
-return best, true
-end
-
-local function is_shape_button(text: unknown): boolean
-	local lower = string.lower(tostring(text or ""))
-	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
-end
-
-local function try_activate_runes(): boolean
-	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
-		return false
-	end
-
-local folder = workspace:FindFirstChild"PlayerRunes"
-if not folder then
-		return false
-	end
-
-local now = os.clock()
-	local console = assert(State.Console)
-
-for _, rune in folder:GetChildren() do
-		if not rune:IsA"Model"then
-			continue
-		end
-
-local retry = rune_retry_at[rune]
-		if retry and now < retry then
-			continue
-		end
-
-local base = rune:FindFirstChild"Base"
-if not base or not base:IsA"BasePart"then
-			continue
-		end
-
-local rune_field = nearest_anomaly_field(base.Position)
-		if not rune_field_enabled(rune_field) then
-			continue
-		end
-
-local ok, text, color, disabled = pcall(Remotes.Button, "Runes", true, Player, rune)
-		if not ok or not text or color == "Red" or disabled then
-			continue
-		end
-
-local shape_btn = is_shape_button(text)
-		if shape_btn and not StateConfig.runes_change_shape then
-			continue
-		elseif not shape_btn and not StateConfig.runes_activate then
-			continue
-		end
-
-local rp = State.Root.Position
-		local bp = base.Position
-		local dist_3d = (rp - bp).Magnitude
-		local horiz_dist = math.sqrt((rp.X - bp.X) ^ 2 + (rp.Z - bp.Z) ^ 2)
-		local already_near = dist_3d <= 15 or (horiz_dist <= 12 and math.abs(rp.Y - bp.Y) <= 12)
-
-console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `Activating Rune {rune.Name}`)
-		if not already_near then
-			local walk_target = Vector3.new(bp.X, math.max(bp.Y - 6, 4), bp.Z)
-			if not Movement.Move(walk_target, rune.Name) then
-				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — skipping 30s`)
-				rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
-				return false
-			end
-			task.wait(0.3)
-		end
-
-local ok2, text2, color2, disabled2 = pcall(Remotes.Button, "Runes", true, Player, rune)
-		if not ok2 or not text2 or color2 == "Red" or disabled2 then
-			console.Log(`[Runes] {rune.Name} not ready after arriving (ok={tostring(ok2)}, col={tostring(color2)}, dis={tostring(disabled2)})`)
-			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-			continue
-		end
-
-local shape_btn2 = is_shape_button(text2)
-		if shape_btn2 and not StateConfig.runes_change_shape then
-			continue
-		elseif not shape_btn2 and not StateConfig.runes_activate then
-			continue
-		end
-
-local shape = tostring(rune:GetAttribute"Shape"or "?")
-		local action_label = if shape_btn2 then "Changing shape of" else "Activating"
-		console.Log(`[Runes] {action_label} {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
-		local press_ok, press_res = pcall(Remotes.Button, "Runes", false, Player, rune)
-		if not press_ok then
-			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
-		end
-		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-		task.wait(1)
-		return true
-	end
-
-return false
-end
-
-local function farm_bamboo_anomaly(minigame: Instance): boolean
-	local console = assert(State.Console)
-	console.Status(true, "Farming Bamboo Anomaly")
-	console.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
-
-if Field.Find(State.Root.Position) ~= "Bamboo Field" then
-		Field.Set("Bamboo Field", true)
-		local field_pos = State.FieldPosition
-		if not field_pos or not Movement.Move(field_pos, "Bamboo Field") then
-			return false
-		end
-	end
-
-local deadline = os.clock() + 180
-	local visited_loot: { [Instance]: boolean } = {}
-	local next_jump = 0
-	local phase2_logged = false
-	local loot_wait_until: number?
-
-while
-		minigame.Parent
-		and StateConfig.autofarm
-		and StateConfig.anomalies_farm
-		and State.Humanoid.Health > 0
-		and os.clock() < deadline
-	do
-		State.StopDig = nil
-		local now = os.clock()
-		local shoots, has_growing = scan_bamboo_shoots(minigame)
-
-if has_growing then
-			loot_wait_until = nil
-			local shoot = pick_growing_shoot(shoots)
-			if shoot then
-				local root_pos = State.Root.Position
-				local dx = shoot.Top.X - root_pos.X
-				local dz = shoot.Top.Z - root_pos.Z
-				local dist = math.sqrt(dx * dx + dz * dz)
-
-if dist > 6 then
-					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-				else
-					State.Humanoid:Move(Vector3.zero, false)
-				end
-			else
-				State.Humanoid:Move(Vector3.zero, false)
-			end
-		else
-
-if not phase2_logged then
-				phase2_logged = true
-				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
-			end
-
-local target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
-			if target and has_loot then
-				loot_wait_until = nil
-				local root_pos = State.Root.Position
-				local dx = target.Top.X - root_pos.X
-				local dz = target.Top.Z - root_pos.Z
-				local horiz = math.sqrt(dx * dx + dz * dz)
-				local dy = target.Top.Y - root_pos.Y
-
-if horiz <= 3.5 and math.abs(dy) <= 4.5 then
-					State.Humanoid:Move(Vector3.zero, false)
-					if target.HasLoot then
-						task.wait(0.2)
-						visited_loot[target.Model] = true
-						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
-					end
-				else
-					if horiz > 0.5 then
-						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
-					end
-					if
-						now >= next_jump
-						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
-						and (dy > 2 or horiz > 6)
-					then
-						Walk.Jump()
-						next_jump = now + BAMBOO_JUMP_COOLDOWN
-					end
-				end
-			else
-				State.Humanoid:Move(Vector3.zero, false)
-				if not loot_wait_until then
-					loot_wait_until = now + 4
-				elseif now >= loot_wait_until then
-					console.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
-break
-				end
-			end
-		end
-
-RunService.PreRender:Wait()
-	end
-
-pcall(function()
-		State.Humanoid:Move(Vector3.zero, false)
-	end)
-	console.Log"[Anomaly] BambooMinigame ended"
-return true
-end
-
-Manager.Add("anomalies", function()
-	if
-		not StateConfig.autofarm
-		or (not StateConfig.runes_activate and not StateConfig.runes_change_shape and not StateConfig.anomalies_farm)
-	then
-		Manager.EnabledTasks.anomalies = nil
-		return true
-	end
-
-if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
-		local bamboo = get_bamboo_minigame()
-		if bamboo then
-			return farm_bamboo_anomaly(bamboo)
-		end
-	end
-
-if StateConfig.runes_activate or StateConfig.runes_change_shape then
-		try_activate_runes()
-	end
-
-return true
-end)
-
-local function refresh()
-	sync_event_loggers()
-	local enabled = StateConfig.autofarm
-		and (StateConfig.runes_activate or StateConfig.runes_change_shape or StateConfig.anomalies_farm)
-	Manager.Cancel("anomalies", enabled, State.Task1, "Cancelled", true)
-end
-
-refresh()
-Config.OnChange("runes_activate", refresh)
-Config.OnChange("runes_change_shape", refresh)
-Config.OnChange("runes_bamboo", refresh)
-Config.OnChange("runes_sunflower", refresh)
-Config.OnChange("runes_rose", refresh)
-Config.OnChange("anomalies_farm", refresh)
-Config.OnChange("anomalies_bamboo", refresh)
-Config.OnChange("anomalies_sunflower", refresh)
-Config.OnChange("anomalies_rose", refresh)
-Config.OnChange("autofarm", refresh)
-return nil
 end __DARKLUA_BUNDLE_MODULES.cW=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cW if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cW=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -63054,9 +63054,9 @@ local Materials = __DARKLUA_BUNDLE_MODULES.a3()
 .Run
 local FindField = __DARKLUA_BUNDLE_MODULES.j()
 .Find
-local Equip = __DARKLUA_BUNDLE_MODULES.cA().Equip
+local Equip = __DARKLUA_BUNDLE_MODULES.cB().Equip
 local Move = __DARKLUA_BUNDLE_MODULES.aI().Move
-local WreathReady = __DARKLUA_BUNDLE_MODULES.cB()
+local WreathReady = __DARKLUA_BUNDLE_MODULES.cC()
 .Ready
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -63372,7 +63372,7 @@ Manager.EnabledTasks.convert = true
 return nil
 end __DARKLUA_BUNDLE_MODULES.cX=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cX if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cX=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
-local Equip = __DARKLUA_BUNDLE_MODULES.cA().Equip
+local Equip = __DARKLUA_BUNDLE_MODULES.cB().Equip
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
@@ -66956,27 +66956,27 @@ __DARKLUA_BUNDLE_MODULES.ci()
 __DARKLUA_BUNDLE_MODULES.cj()
 __DARKLUA_BUNDLE_MODULES.ck()
 __DARKLUA_BUNDLE_MODULES.cl()
-__DARKLUA_BUNDLE_MODULES.cq()
+__DARKLUA_BUNDLE_MODULES.cm()
 __DARKLUA_BUNDLE_MODULES.cr()
 __DARKLUA_BUNDLE_MODULES.cs()
 __DARKLUA_BUNDLE_MODULES.ct()
 __DARKLUA_BUNDLE_MODULES.cu()
 __DARKLUA_BUNDLE_MODULES.cv()
-__DARKLUA_BUNDLE_MODULES.cy()
+__DARKLUA_BUNDLE_MODULES.cw()
 __DARKLUA_BUNDLE_MODULES.cz()
-__DARKLUA_BUNDLE_MODULES.cB()
+__DARKLUA_BUNDLE_MODULES.cA()
 __DARKLUA_BUNDLE_MODULES.cC()
 __DARKLUA_BUNDLE_MODULES.cD()
 __DARKLUA_BUNDLE_MODULES.cE()
-__DARKLUA_BUNDLE_MODULES.cG()
+__DARKLUA_BUNDLE_MODULES.cF()
 __DARKLUA_BUNDLE_MODULES.cH()
 __DARKLUA_BUNDLE_MODULES.cI()
-__DARKLUA_BUNDLE_MODULES.cK()
-__DARKLUA_BUNDLE_MODULES.cM()
+__DARKLUA_BUNDLE_MODULES.cJ()
+__DARKLUA_BUNDLE_MODULES.cL()
 __DARKLUA_BUNDLE_MODULES.cN()
 __DARKLUA_BUNDLE_MODULES.cO()
 __DARKLUA_BUNDLE_MODULES.cP()
-__DARKLUA_BUNDLE_MODULES.cT()
+__DARKLUA_BUNDLE_MODULES.cQ()
 __DARKLUA_BUNDLE_MODULES.cU()
 __DARKLUA_BUNDLE_MODULES.cV()
 __DARKLUA_BUNDLE_MODULES.cW()
