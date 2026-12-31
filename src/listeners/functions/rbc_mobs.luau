@@ -151,11 +151,11 @@ return function(enabled: Types.ConfigValue?)
 		const hooked = isfunctionhooked(func_move)
 
 		if not enabled then
-			if hooked then
-				for _, func in { func_move, func_move_to_part, func_create, func_destroy } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_move, func_move_to_part, func_create, func_destroy } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 			table.clear(RbcMobsIdToBucket)

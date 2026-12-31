@@ -60,11 +60,11 @@ return function()
 			and not StateConfig.face_blooms
 			and not StateConfig.hide_blooms
 		then
-			if hooked then
-				for _, func in { func_spawn, func_update, func_remove } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_spawn, func_update, func_remove } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 			table.clear(Blooms)

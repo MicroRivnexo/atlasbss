@@ -155,11 +155,11 @@ return function()
 		end
 
 		if not farm and not StateConfig.smiley and not StateConfig.hide_duped_tokens then
-			if hooked then
-				for _, func in { func_create, func_destroy, func_charge, func_uncharge } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_create, func_destroy, func_charge, func_uncharge } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 			table.clear(DupedIdMap)

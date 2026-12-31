@@ -173,8 +173,11 @@ return function(title_text: string): Types.UI
 		end, 2)
 
 		for hook in Hooks do
-			restorefunction(hook)
+			if isfunctionhooked(hook) then
+				pcall(restorefunction, hook)
+			end
 		end
+		table.clear(Hooks)
 
 		if _G.atlas == screen then
 			_G.atlas = nil

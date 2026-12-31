@@ -103,10 +103,10 @@ return function()
 			and not StateConfig.smiley_marks
 			and not StateConfig.scorching
 		then
-			if hooked then
-				restorefunction(func)
-				Hooks[func] = nil
+			if isfunctionhooked(func) then
+				pcall(restorefunction, func)
 			end
+			Hooks[func] = nil
 
 			table.clear(Marks)
 			table.clear(PreciseMarks)

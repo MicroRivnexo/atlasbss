@@ -47,7 +47,7 @@ do -- Anti Lag
 			Listeners.Disconnect("hide_bees")
 
 			if isfunctionhooked(fn) then
-				restorefunction(fn)
+				pcall(restorefunction, fn)
 				Hooks[fn] = nil
 
 				for _, bees in SecureCall(LocalBees.GetOwnerBeeArrays, Mask) do
