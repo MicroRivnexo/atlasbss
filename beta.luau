@@ -53372,6 +53372,10 @@ local function aE()
 return af.autofarm and af.tunnel_bear and not ad.Cancelled
 end
 
+local function aF()
+return ak.Cache().EquippedParachute == "Glider"
+end
+
 local function aG(aH)
 return aH.X >= 270 and aH.Y <= 25 and aH.Z >= -75 and aH.Z <= -15
 end
@@ -53438,6 +53442,7 @@ local q = g:FindFirstChild"SteeringVelocity"~= nil
 			elseif k and os.clock() - k >= az then
 				f.Jump = not f.Jump
 			elseif not k and r then
+				l += 1
 				k = os.clock()
 			end
 		end
@@ -53500,8 +53505,8 @@ if not aG(ac.Root.Position) then
 	end
 
 local d = ac.Console
-d.Status(true, "Tunnel Bear — walking into tunnel")
-	return aI(ap, 6, false)
+d.Status(true, "Tunnel Bear — 1 glider jump into tunnel")
+	return aI(ap, 6, aF(), nil, 1)
 end
 
 local function d(e, f)

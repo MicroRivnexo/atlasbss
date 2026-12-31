@@ -58116,6 +58116,10 @@ local function active(): boolean
 	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
 end
 
+local function has_glider(): boolean
+	return Remotes.Cache().EquippedParachute == "Glider"
+end
+
 local function is_in_tunnel(pos: Vector3): boolean
 	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -75 and pos.Z <= -15
 end
@@ -58182,6 +58186,7 @@ local gliding = root:FindFirstChild"SteeringVelocity"~= nil
 			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
 				humanoid.Jump = not humanoid.Jump
 			elseif not jump_started and can_jump then
+				jumps_used += 1
 				jump_started = os.clock()
 			end
 		end
@@ -58244,8 +58249,8 @@ if not is_in_tunnel(State.Root.Position) then
 	end
 
 local console = assert(State.Console)
-	console.Status(true, "Tunnel Bear — walking into tunnel")
-	return rush_tunnel_straight(TUNNEL_START_X, 6, false)
+	console.Status(true, "Tunnel Bear — 1 glider jump into tunnel")
+	return rush_tunnel_straight(TUNNEL_START_X, 6, has_glider(), nil, 1)
 end
 
 local function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
