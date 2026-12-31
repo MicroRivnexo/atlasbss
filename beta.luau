@@ -10935,8 +10935,35 @@ ab.Folder("Wind Shrine", {
 
 ab.Folder("Runes & Anomalies", {
 			ab.Switch("Auto Activate Runes", "runes_activate", false),
-			ab.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
-				Tooltip = "Farms Bamboo Shoots anomaly when active (logs Sunflower/Rose events for support)",
+			ab.Switch("Bamboo Rune", "runes_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			ab.Switch("Sunflower Rune", "runes_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			ab.Switch("Rose Rune", "runes_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+
+ab.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
+				Tooltip = "Select which anomalies to farm / log",
+			}),
+			ab.Switch("Bamboo Anomaly (Shoots)", "anomalies_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+			}),
+			ab.Switch("Sunflower Anomaly (Log Only)", "anomalies_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs SunflowerBeamsAnomalyEvent until farming support is added",
+			}),
+			ab.Switch("Rose Anomaly (Log Only)", "anomalies_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs BrambleAnomalyEvent until farming support is added",
 			}),
 		}, { Right = true }),
 	}),
@@ -57697,59 +57724,99 @@ local function au(av, ...)
 	end
 end
 
-local function av()
-	local aw = ai:FindFirstChild"Events"
-if not aw then
+local av = { "Bamboo Field", "Sunflower Field", "Rose Field" }
+
+local function aw(ax)
+local ay = workspace:FindFirstChild"FlowerZones"
+if not ay then
+		return nil
+	end
+
+local az
+local aA = math.huge
+	for aB, aC in av do
+		local aD = ay:FindFirstChild(aC)
+		if aD and aD:IsA"BasePart"then
+			local aE = aD.Position
+			local aF = ax.X - aE.X
+			local aG = ax.Z - aE.Z
+			local aH = aF * aF + aG * aG
+			if aH < aA then
+				aA = aH
+				az = aC
+			end
+		end
+	end
+
+return az
+end
+
+local function ax(ay)
+if ay == "Bamboo Field" then
+		return ae.runes_bamboo
+	elseif ay == "Sunflower Field" then
+		return ae.runes_sunflower
+	elseif ay == "Rose Field" then
+		return ae.runes_rose
+	end
+	return false
+end
+
+local function ay()
+	local az = ai:FindFirstChild"Events"
+if not az then
 		return
 	end
 
-if ae.anomalies_farm then
+local aA = ae.anomalies_farm and ae.anomalies_sunflower
+	if aA then
 		if not as then
-			local ax = aw:FindFirstChild"SunflowerBeamsAnomalyEvent"
-if ax and ax:IsA"RemoteEvent"then
-				as = ax.OnClientEvent:Connect(function(...)
+			local aB = az:FindFirstChild"SunflowerBeamsAnomalyEvent"
+if aB and aB:IsA"RemoteEvent"then
+				as = aB.OnClientEvent:Connect(function(...)
 					au("SunflowerBeams", ...)
 				end)
 			end
 		end
+	elseif as then
+		as:Disconnect()
+		as = nil
+	end
+
+local aB = ae.anomalies_farm and ae.anomalies_rose
+	if aB then
 		if not at then
-			local ax = aw:FindFirstChild"BrambleAnomalyEvent"
-if ax and ax:IsA"RemoteEvent"then
-				at = ax.OnClientEvent:Connect(function(...)
+			local aC = az:FindFirstChild"BrambleAnomalyEvent"
+if aC and aC:IsA"RemoteEvent"then
+				at = aC.OnClientEvent:Connect(function(...)
 					au("Bramble", ...)
 				end)
 			end
 		end
-	else
-		if as then
-			as:Disconnect()
-			as = nil
-		end
-		if at then
-			at:Disconnect()
-			at = nil
-		end
+	elseif at then
+		at:Disconnect()
+		at = nil
 	end
 end
 
-local function aw()
-local ax = workspace:FindFirstChild"Happenings"
-return if ax then ax:FindFirstChild"BambooMinigame"else nil
+local function az()
+local aA = workspace:FindFirstChild"Happenings"
+return if aA then aA:FindFirstChild"BambooMinigame"else nil
 end
 
-local function ax(ay, az)
-if not az then
+local function aA(aB, aC)
+if not aC then
 		return false
 	end
-	for aA, aB in az:GetChildren() do
-		if not aB:IsA"BasePart"or aB.Transparency >= 0.7 then
+	for aD, aE in aC:GetChildren() do
+		if not aE:IsA"BasePart"or aE.Transparency >= 0.7 then
 			continue
 		end
-		local aC = aB.Position
+		local aF = aE.Position
 		if
-			math.abs(aC.X - ay.X) <= 3.5
-			and math.abs(aC.Z - ay.Z) <= 3.5
-			and math.abs(aC.Y - (ay.Y + 3)) <= 3.5
+			math.abs(aF.X - aB.X) <= 3.5
+			and math.abs(aF.Z - aB.Z) <= 3.5
+			and math.abs(aF.Y - (aB.Y + 3)) <= 3.5
 		then
 			return true
 		end
@@ -57757,229 +57824,234 @@ if not az then
 	return false
 end
 
-local function ay(az)
-local aA = workspace:FindFirstChild"Collectibles"
-local aB= {}
-	local aC = false
+local function aB(aC)
+local aD = workspace:FindFirstChild"Collectibles"
+local aE= {}
+	local aF = false
 
-for aD, aE in az:GetChildren() do
-		if not aE:IsA"Model"or not string.find(aE.Name, "BambooShoot", 1, true) then
+for aG, aH in aC:GetChildren() do
+		if not aH:IsA"Model"or not string.find(aH.Name, "BambooShoot", 1, true) then
 			continue
 		end
 
-local aF = aE:FindFirstChild"Top"
-local aG = if aF and aF:IsA"BasePart"then aF.Position else aE:GetPivot().Position
-		local aH = aE:GetAttribute"Solid"== true
-		local aI = aE:GetAttribute"Locked"== true
-		local aJ = aE:GetAttribute"Column"
-local b = if type(aJ) == "number" then aJ else 0
-		local c = aE:GetAttribute"TokenShoot"== true
+local aI = aH:FindFirstChild"Top"
+local aJ = if aI and aI:IsA"BasePart"then aI.Position else aH:GetPivot().Position
+		local b = aH:GetAttribute"Solid"== true
+		local c = aH:GetAttribute"Locked"== true
+		local d = aH:GetAttribute"Column"
+local e = if type(d) == "number" then d else 0
+		local f = aH:GetAttribute"TokenShoot"== true
 
-if not aH and not aI then
-			aC = true
+if not b and not c then
+			aF = true
 		end
 
-table.insert(aB, {
-			Model = aE,
-			Top = aG,
-			Column = b,
-			Solid = aH,
-			Locked = aI,
-			IsToken = c,
-			HasLoot = aH and ax(aG, aA),
+table.insert(aE, {
+			Model = aH,
+			Top = aJ,
+			Column = e,
+			Solid = b,
+			Locked = c,
+			IsToken = f,
+			HasLoot = b and aA(aJ, aD),
 		})
 	end
 
-table.sort(aB, function(aD, aE)
-		if aD.Column ~= aE.Column then
-			return aD.Column < aE.Column
+table.sort(aE, function(aG, aH)
+		if aG.Column ~= aH.Column then
+			return aG.Column < aH.Column
 		end
-		return aD.Top.Z < aE.Top.Z
+		return aG.Top.Z < aH.Top.Z
 	end)
 
-return aB, aC
+return aE, aF
 end
 
-local function az(aA)
-local aB = ac.Root.Position
-	local aC
-local aD = math.huge
+local function aC(aD)
+local aE = ac.Root.Position
+	local aF
+local aG = math.huge
 
-for aE, aF in aA do
-		if aF.Solid or aF.Locked then
+for aH, aI in aD do
+		if aI.Solid or aI.Locked then
 			continue
 		end
-		local aG = aF.Top.X - aB.X
-		local aH = aF.Top.Z - aB.Z
-		local aI = aG * aG + aH * aH
-		local aJ = if not aC
+		local aJ = aI.Top.X - aE.X
+		local b = aI.Top.Z - aE.Z
+		local c = aJ * aJ + b * b
+		local d = if not aF
 			then true
-			elseif aF.IsToken and not aC.IsToken then true
-			elseif aF.IsToken == aC.IsToken and aI < aD then true
+			elseif aI.IsToken and not aF.IsToken then true
+			elseif aI.IsToken == aF.IsToken and c < aG then true
 			else false
-		if aJ then
-			aC = aF
-			aD = aI
+		if d then
+			aF = aI
+			aG = c
 		end
 	end
 
-return aC
+return aF
 end
 
-local function aA(
-	aB,
-	aC
+local function aD(
+	aE,
+	aF
 )
-local aD = false
-	for aE, aF in aB do
-		if aF.HasLoot and not aC[aF.Model] then
-			aD = true
+local aG = false
+	for aH, aI in aE do
+		if aI.HasLoot and not aF[aI.Model] then
+			aG = true
 			break
 		end
 	end
-	if not aD then
+	if not aG then
 		return nil, false
 	end
 
-local aE = ac.Root.Position
+local aH = ac.Root.Position
 
-local aF = 0
-	local aG = math.huge
-	for aH, aI in aB do
-		if not aI.Solid then
+local aI = 0
+	local aJ = math.huge
+	for b, c in aE do
+		if not c.Solid then
 			continue
 		end
-		if aE.Y >= aI.Top.Y - 3 then
-			local aJ = aI.Top.X - aE.X
-			local b = aI.Top.Z - aE.Z
-			local c = aJ * aJ + b * b
-			if c < aG then
-				aG = c
-				aF = aI.Column
+		if aH.Y >= c.Top.Y - 3 then
+			local d = c.Top.X - aH.X
+			local e = c.Top.Z - aH.Z
+			local f = d * d + e * e
+			if f < aJ then
+				aJ = f
+				aI = c.Column
 			end
 		end
 	end
 
-if aG <= 256 then
-		local aH
-local aI = math.huge
-		for aJ, b in aB do
-			if b.Solid and b.Column == aF and b.HasLoot and not aC[b.Model] then
-				local c = b.Top.X - aE.X
-				local d = b.Top.Z - aE.Z
-				local e = c * c + d * d
-				if e < aI then
-					aI = e
-					aH = b
+if aJ <= 256 then
+		local b
+local c = math.huge
+		for d, e in aE do
+			if e.Solid and e.Column == aI and e.HasLoot and not aF[e.Model] then
+				local f = e.Top.X - aH.X
+				local g = e.Top.Z - aH.Z
+				local h = f * f + g * g
+				if h < c then
+					c = h
+					b = e
 				end
 			end
 		end
-		if aH then
-			return aH, true
+		if b then
+			return b, true
 		end
 	end
 
-local aH = math.huge
-	for aI, aJ in aB do
-		if aJ.Solid and aJ.Column > aF and aJ.Column < aH then
-			aH = aJ.Column
+local b = math.huge
+	for c, d in aE do
+		if d.Solid and d.Column > aI and d.Column < b then
+			b = d.Column
 		end
 	end
 
-if aH == math.huge then
+if b == math.huge then
 
-local aI
-local aJ = math.huge
-		for b, c in aB do
-			if c.Solid and c.HasLoot and not aC[c.Model] then
-				local d = c.Top.X - aE.X
-				local e = c.Top.Z - aE.Z
-				local f = d * d + e * e
-				if f < aJ then
-					aJ = f
-					aI = c
+local c
+local d = math.huge
+		for e, f in aE do
+			if f.Solid and f.HasLoot and not aF[f.Model] then
+				local g = f.Top.X - aH.X
+				local h = f.Top.Z - aH.Z
+				local i = g * g + h * h
+				if i < d then
+					d = i
+					c = f
 				end
 			end
 		end
-		return aI, true
+		return c, true
 	end
 
-local aI
-local aJ = false
-	local b = math.huge
-	for c, d in aB do
-		if not d.Solid or d.Column ~= aH then
+local c
+local d = false
+	local e = math.huge
+	for f, g in aE do
+		if not g.Solid or g.Column ~= b then
 			continue
 		end
-		local e = d.HasLoot and not aC[d.Model]
-		local f = d.Top.X - aE.X
-		local g = d.Top.Z - aE.Z
-		local h = f * f + g * g
-		local i = if not aI
+		local h = g.HasLoot and not aF[g.Model]
+		local i = g.Top.X - aH.X
+		local j = g.Top.Z - aH.Z
+		local k = i * i + j * j
+		local l = if not c
 			then true
-			elseif e and not aJ then true
-			elseif e == aJ and h < b then true
+			elseif h and not d then true
+			elseif h == d and k < e then true
 			else false
-		if i then
-			aI = d
-			aJ = e
-			b = h
+		if l then
+			c = g
+			d = h
+			e = k
 		end
 	end
 
-return aI, true
+return c, true
 end
 
-local function aB()
+local function aE()
 if not ae.runes_activate then
 		return false
 	end
 
-local aC = workspace:FindFirstChild"PlayerRunes"
-if not aC then
+local aF = workspace:FindFirstChild"PlayerRunes"
+if not aF then
 		return false
 	end
 
-local aD = os.clock()
-	local aE = ac.Console
+local aG = os.clock()
+	local aH = ac.Console
 
-for aF, aG in aC:GetChildren() do
-		if not aG:IsA"Model"then
+for aI, aJ in aF:GetChildren() do
+		if not aJ:IsA"Model"then
 			continue
 		end
 
-local aH = aq[aG]
-		if aH and aD < aH then
+local b = aq[aJ]
+		if b and aG < b then
 			continue
 		end
 
-local aI = aG:FindFirstChild"Base"
-if not aI or not aI:IsA"BasePart"then
+local c = aJ:FindFirstChild"Base"
+if not c or not c:IsA"BasePart"then
 			continue
 		end
 
-local aJ, b, c, d = pcall(aj.Button, "Runes", true, ah, aG)
-		if not aJ or not b or c == "Red" or d then
+local d = aw(c.Position)
+		if not ax(d) then
 			continue
 		end
 
-aE.Status(nil, `Activating Rune {aG.Name}`)
-		if not ak.Move(aI.Position, aG.Name) then
-			aq[aG] = aD + an
+local e, f, g, h = pcall(aj.Button, "Runes", true, ah, aJ)
+		if not e or not f or g == "Red" or h then
+			continue
+		end
+
+aH.Status(nil, `Activating Rune {aJ.Name}`)
+		if not ak.Move(c.Position, aJ.Name) then
+			aq[aJ] = aG + an
 			return false
 		end
 
 task.wait(0.3)
-		local e, f, g, h = pcall(aj.Button, "Runes", true, ah, aG)
-		if not e or not f or g == "Red" or h then
-			aq[aG] = os.clock() + an
+		local i, j, k, l = pcall(aj.Button, "Runes", true, ah, aJ)
+		if not i or not j or k == "Red" or l then
+			aq[aJ] = os.clock() + an
 			continue
 		end
 
-local i = tostring(aG:GetAttribute"Shape"or "?")
-		aE.Log(`[Runes] Activating {aG.Name} (Shape={i}) | {tostring(f)}`)
-		pcall(aj.Button, "Runes", false, ah, aG)
-		aq[aG] = os.clock() + an
+local m = tostring(aJ:GetAttribute"Shape"or "?")
+		aH.Log(`[Runes] Activating {aJ.Name} near {d or "?"} (Shape={m}) | {tostring(j)}`)
+		pcall(aj.Button, "Runes", false, ah, aJ)
+		aq[aJ] = os.clock() + an
 		task.wait(1)
 		return true
 	end
@@ -57987,47 +58059,47 @@ local i = tostring(aG:GetAttribute"Shape"or "?")
 return false
 end
 
-local function aC(aD)
-local aE = ac.Console
-aE.Status(true, "Farming Bamboo Anomaly")
-	aE.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
+local function aF(aG)
+local aH = ac.Console
+aH.Status(true, "Farming Bamboo Anomaly")
+	aH.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
 
 if am.Find(ac.Root.Position) ~= "Bamboo Field" then
 		am.Set("Bamboo Field", true)
-		local aF = ac.FieldPosition
-		if not aF or not ak.Move(aF, "Bamboo Field") then
+		local aI = ac.FieldPosition
+		if not aI or not ak.Move(aI, "Bamboo Field") then
 			return false
 		end
 	end
 
-local aF = os.clock() + 180
-	local aG= {}
-	local aH = 0
-	local aI = false
-	local aJ
+local aI = os.clock() + 180
+	local aJ= {}
+	local b = 0
+	local c = false
+	local d
 
 while
-		aD.Parent
+		aG.Parent
 		and ae.autofarm
 		and ae.anomalies_farm
 		and ac.Humanoid.Health > 0
-		and os.clock() < aF
+		and os.clock() < aI
 	do
 		ac.StopDig = nil
-		local b = os.clock()
-		local c, d = ay(aD)
+		local e = os.clock()
+		local f, g = aB(aG)
 
-if d then
-			aJ = nil
-			local e = az(c)
-			if e then
-				local f = ac.Root.Position
-				local g = e.Top.X - f.X
-				local h = e.Top.Z - f.Z
-				local i = math.sqrt(g * g + h * h)
+if g then
+			d = nil
+			local h = aC(f)
+			if h then
+				local i = ac.Root.Position
+				local j = h.Top.X - i.X
+				local k = h.Top.Z - i.Z
+				local l = math.sqrt(j * j + k * k)
 
-if i > 6 then
-					ac.Humanoid:Move(Vector3.new(g / i, 0, h / i), false)
+if l > 6 then
+					ac.Humanoid:Move(Vector3.new(j / l, 0, k / l), false)
 				else
 					ac.Humanoid:Move(Vector3.zero, false)
 				end
@@ -58036,46 +58108,46 @@ if i > 6 then
 			end
 		else
 
-if not aI then
-				aI = true
-				aE.Log(`[Anomaly] Bamboo Phase 2: climbing {#c} shoots for loot`)
+if not c then
+				c = true
+				aH.Log(`[Anomaly] Bamboo Phase 2: climbing {#f} shoots for loot`)
 			end
 
-local e, f = aA(c, aG)
-			if e and f then
-				aJ = nil
-				local g = ac.Root.Position
-				local h = e.Top.X - g.X
-				local i = e.Top.Z - g.Z
-				local j = math.sqrt(h * h + i * i)
-				local k = e.Top.Y - g.Y
+local h, i = aD(f, aJ)
+			if h and i then
+				d = nil
+				local j = ac.Root.Position
+				local k = h.Top.X - j.X
+				local l = h.Top.Z - j.Z
+				local m = math.sqrt(k * k + l * l)
+				local n = h.Top.Y - j.Y
 
-if j <= 3.5 and math.abs(k) <= 4.5 then
+if m <= 3.5 and math.abs(n) <= 4.5 then
 					ac.Humanoid:Move(Vector3.zero, false)
-					if e.HasLoot then
+					if h.HasLoot then
 						task.wait(0.2)
-						aG[e.Model] = true
-						aE.Log(`[Anomaly] Bamboo collected loot on {e.Model.Name} (Col {e.Column})`)
+						aJ[h.Model] = true
+						aH.Log(`[Anomaly] Bamboo collected loot on {h.Model.Name} (Col {h.Column})`)
 					end
 				else
-					if j > 0.5 then
-						ac.Humanoid:Move(Vector3.new(h / j, 0, i / j), false)
+					if m > 0.5 then
+						ac.Humanoid:Move(Vector3.new(k / m, 0, l / m), false)
 					end
 					if
-						b >= aH
+						e >= b
 						and ac.Humanoid.FloorMaterial ~= Enum.Material.Air
-						and (k > 2 or j > 6)
+						and (n > 2 or m > 6)
 					then
 						al.Jump()
-						aH = b + ap
+						b = e + ap
 					end
 				end
 			else
 				ac.Humanoid:Move(Vector3.zero, false)
-				if not aJ then
-					aJ = b + 4
-				elseif b >= aJ then
-					aE.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
+				if not d then
+					d = e + 4
+				elseif e >= d then
+					aH.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
 break
 				end
 			end
@@ -58087,7 +58159,7 @@ ag.PreRender:Wait()
 pcall(function()
 		ac.Humanoid:Move(Vector3.zero, false)
 	end)
-	aE.Log"[Anomaly] BambooMinigame ended"
+	aH.Log"[Anomaly] BambooMinigame ended"
 return true
 end
 
@@ -58097,30 +58169,36 @@ ab.Add("anomalies", function()
 		return true
 	end
 
-if ae.anomalies_farm then
-		local aD = aw()
-		if aD then
-			return aC(aD)
+if ae.anomalies_farm and ae.anomalies_bamboo then
+		local aG = az()
+		if aG then
+			return aF(aG)
 		end
 	end
 
 if ae.runes_activate then
-		aB()
+		aE()
 	end
 
 return true
 end)
 
-local function aD()
-	av()
-	local aE = ae.autofarm and (ae.runes_activate or ae.anomalies_farm)
-	ab.Cancel("anomalies", aE, ac.Task1, "Cancelled", true)
+local function aG()
+	ay()
+	local aH = ae.autofarm and (ae.runes_activate or ae.anomalies_farm)
+	ab.Cancel("anomalies", aH, ac.Task1, "Cancelled", true)
 end
 
-aD()
-ad.OnChange("runes_activate", aD)
-ad.OnChange("anomalies_farm", aD)
-ad.OnChange("autofarm", aD)
+aG()
+ad.OnChange("runes_activate", aG)
+ad.OnChange("runes_bamboo", aG)
+ad.OnChange("runes_sunflower", aG)
+ad.OnChange("runes_rose", aG)
+ad.OnChange("anomalies_farm", aG)
+ad.OnChange("anomalies_bamboo", aG)
+ad.OnChange("anomalies_sunflower", aG)
+ad.OnChange("anomalies_rose", aG)
+ad.OnChange("autofarm", aG)
 return nil
 end a.cT=function()local ab=a.cache.cT if not ab then ab={c=aa()}a.cache.cT=ab end return ab.c end end do local function aa()a.b()
 

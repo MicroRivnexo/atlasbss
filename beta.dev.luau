@@ -389,7 +389,13 @@ type StateConfig__DARKLUA_TYPE_f = {
 	windshrine_item: string,
 	windshrine_amount: number,
 	runes_activate: boolean,
+	runes_bamboo: boolean,
+	runes_sunflower: boolean,
+	runes_rose: boolean,
 	anomalies_farm: boolean,
+	anomalies_bamboo: boolean,
+	anomalies_sunflower: boolean,
+	anomalies_rose: boolean,
 	stacker: boolean,
 	stacker_tickets: boolean,
 	stacker_discard: boolean,
@@ -50244,8 +50250,35 @@ UI.Folder("Wind Shrine", {
 
 UI.Folder("Runes & Anomalies", {
 			UI.Switch("Auto Activate Runes", "runes_activate", false),
-			UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
-				Tooltip = "Farms Bamboo Shoots anomaly when active (logs Sunflower/Rose events for support)",
+			UI.Switch("Bamboo Rune", "runes_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			UI.Switch("Sunflower Rune", "runes_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			UI.Switch("Rose Rune", "runes_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+
+UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
+				Tooltip = "Select which anomalies to farm / log",
+			}),
+			UI.Switch("Bamboo Anomaly (Shoots)", "anomalies_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+			}),
+			UI.Switch("Sunflower Anomaly (Log Only)", "anomalies_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs SunflowerBeamsAnomalyEvent until farming support is added",
+			}),
+			UI.Switch("Rose Anomaly (Log Only)", "anomalies_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs BrambleAnomalyEvent until farming support is added",
 			}),
 		}, { Right = true }),
 	}),
@@ -62489,13 +62522,52 @@ local function log_anomaly_event(event_name: string, ...: unknown)
 	end
 end
 
+local ANOMALY_FIELDS = { "Bamboo Field", "Sunflower Field", "Rose Field" }
+
+local function nearest_anomaly_field(pos: Vector3): string?
+	local zones = workspace:FindFirstChild"FlowerZones"
+if not zones then
+		return nil
+	end
+
+local best: string?
+	local best_dsq = math.huge
+	for _, field_name in ANOMALY_FIELDS do
+		local zone = zones:FindFirstChild(field_name)
+		if zone and zone:IsA"BasePart"then
+			local zp = zone.Position
+			local dx = pos.X - zp.X
+			local dz = pos.Z - zp.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < best_dsq then
+				best_dsq = dsq
+				best = field_name
+			end
+		end
+	end
+
+return best
+end
+
+local function rune_field_enabled(field_name: string?): boolean
+	if field_name == "Bamboo Field" then
+		return StateConfig.runes_bamboo
+	elseif field_name == "Sunflower Field" then
+		return StateConfig.runes_sunflower
+	elseif field_name == "Rose Field" then
+		return StateConfig.runes_rose
+	end
+	return false
+end
+
 local function sync_event_loggers()
 	local events = ReplicatedStorage:FindFirstChild"Events"
 if not events then
 		return
 	end
 
-if StateConfig.anomalies_farm then
+local want_sunflower = StateConfig.anomalies_farm and StateConfig.anomalies_sunflower
+	if want_sunflower then
 		if not sunflower_conn then
 			local ev = events:FindFirstChild"SunflowerBeamsAnomalyEvent"
 if ev and ev:IsA"RemoteEvent"then
@@ -62504,6 +62576,13 @@ if ev and ev:IsA"RemoteEvent"then
 				end)
 			end
 		end
+	elseif sunflower_conn then
+		sunflower_conn:Disconnect()
+		sunflower_conn = nil
+	end
+
+local want_rose = StateConfig.anomalies_farm and StateConfig.anomalies_rose
+	if want_rose then
 		if not bramble_conn then
 			local ev = events:FindFirstChild"BrambleAnomalyEvent"
 if ev and ev:IsA"RemoteEvent"then
@@ -62512,15 +62591,9 @@ if ev and ev:IsA"RemoteEvent"then
 				end)
 			end
 		end
-	else
-		if sunflower_conn then
-			sunflower_conn:Disconnect()
-			sunflower_conn = nil
-		end
-		if bramble_conn then
-			bramble_conn:Disconnect()
-			bramble_conn = nil
-		end
+	elseif bramble_conn then
+		bramble_conn:Disconnect()
+		bramble_conn = nil
 	end
 end
 
@@ -62750,6 +62823,11 @@ if not base or not base:IsA"BasePart"then
 			continue
 		end
 
+local rune_field = nearest_anomaly_field(base.Position)
+		if not rune_field_enabled(rune_field) then
+			continue
+		end
+
 local ok, text, color, disabled = pcall(Remotes.Button, "Runes", true, Player, rune)
 		if not ok or not text or color == "Red" or disabled then
 			continue
@@ -62769,7 +62847,7 @@ task.wait(0.3)
 		end
 
 local shape = tostring(rune:GetAttribute"Shape"or "?")
-		console.Log(`[Runes] Activating {rune.Name} (Shape={shape}) | {tostring(text2)}`)
+		console.Log(`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
 		pcall(Remotes.Button, "Runes", false, Player, rune)
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 		task.wait(1)
@@ -62889,7 +62967,7 @@ Manager.Add("anomalies", function()
 		return true
 	end
 
-if StateConfig.anomalies_farm then
+if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
 		local bamboo = get_bamboo_minigame()
 		if bamboo then
 			return farm_bamboo_anomaly(bamboo)
@@ -62911,7 +62989,13 @@ end
 
 refresh()
 Config.OnChange("runes_activate", refresh)
+Config.OnChange("runes_bamboo", refresh)
+Config.OnChange("runes_sunflower", refresh)
+Config.OnChange("runes_rose", refresh)
 Config.OnChange("anomalies_farm", refresh)
+Config.OnChange("anomalies_bamboo", refresh)
+Config.OnChange("anomalies_sunflower", refresh)
+Config.OnChange("anomalies_rose", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
 end __DARKLUA_BUNDLE_MODULES.cW=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cW if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cW=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
