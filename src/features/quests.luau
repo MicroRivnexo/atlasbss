@@ -133,6 +133,8 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 		else
 			return if StateConfig.quest_items then "Items" else nil
 		end
+	elseif task_info.Type == "Deliver Presents" then
+		return if StateConfig.quest_presents then "Present" else nil
 	elseif task_info.Type == "Feed Treats" then
 		return if StateConfig.quest_feed_bees then "Feed" else nil
 	elseif task_info.Type == "Have Bees" then
@@ -379,6 +381,10 @@ const function Refresh()
 						or quest_type == "Donate"
 					then
 						quest.Progress = task_prog
+						table.insert(priority, quest)
+					elseif quest_type == "Present" then
+						quest.Progress = task_prog
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(priority, quest)
 					elseif quest_type == "Level" then
 						quest.Progress = task_prog

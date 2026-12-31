@@ -165,6 +165,8 @@ export type StateConfig = {
 	quest_items: boolean,
 	quest_toys: boolean,
 	quest_tools: boolean,
+	quest_presents: boolean,
+	quest_presents_panda: boolean,
 	quest_planters: boolean,
 	quest_allowed_planters: { [string]: boolean? },
 	quest_planters_ignore_smoking: boolean,

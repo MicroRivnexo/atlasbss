@@ -68,6 +68,14 @@ return UI.Tab("Quests", "rbxassetid://10709781824", {
 		UI.Switch("Use Items", "quest_items", false),
 		UI.Switch("Use Toys", "quest_toys", false),
 		UI.Switch("Use Tools", "quest_tools", false),
+		UI.Switch("Deliver Presents", "quest_presents", false, {
+			ShowIf = { Id = IsBeesmas },
+			Tooltip = "Delivers Presents in Blue Hive priority order: Bucko > BBM > Robo > Gummy > Panda > Spirit > Black > Stick Bug > Science > Mother",
+		}),
+		UI.Switch("Allow Panda Bear (Tad Sync)", "quest_presents_panda", false, {
+			Indent = true,
+			ShowIf = { Id = "quest_presents" },
+		}),
 
 		UI.Switch("Plant Planters", "quest_planters", false),
 		UI.Dropdown("Allowed Planters", "quest_allowed_planters", QuestPlanters, nil, {

@@ -26,7 +26,7 @@ const STALL_COOLDOWN = 15
 
 local next_dialog, next_match = 0, 0
 
-const function DoDialog(): boolean
+const function DoDialog(give_present: boolean?): boolean
 	const rbc = false --todo rbc:  quests.rbc and os.clock() - quests.rbc < 0.1
 	local cancel = not rbc
 	local first = rbc
@@ -67,7 +67,25 @@ const function DoDialog(): boolean
 			local option = Options.Option1
 			local found_cancel = false
 
-			if cancel then
+			if give_present then
+				local found_present = false
+				for _, v in Options:GetChildren() do
+					if v:IsA("TextButton") and v.Visible and string.find(v.Text, "Present", 1, true) then
+						found_present = true
+						option = v
+						break
+					end
+				end
+				if not found_present then
+					for _, v in Options:GetChildren() do
+						if v:IsA("TextButton") and v.Visible and string.find(v.Text, "Cancel", 1, true) then
+							found_cancel = true
+							option = v
+							break
+						end
+					end
+				end
+			elseif cancel then
 				for _, v in Options:GetChildren() do
 					if v:IsA("TextButton") and v.Visible and string.find(v.Text, "Cancel", 1, true) then
 						found_cancel = true
@@ -79,7 +97,7 @@ const function DoDialog(): boolean
 				option = Options.Option2
 			end
 
-			if not first and not found_cancel then
+			if not give_present and not first and not found_cancel then
 				const new_option = if Options.Option3.Visible
 					then Options.Option3
 					elseif Options.Option2.Visible then Options.Option2
