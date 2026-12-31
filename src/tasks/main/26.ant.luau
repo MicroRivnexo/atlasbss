@@ -160,6 +160,44 @@ const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: b
 	return avoid, has_ants
 end
 
+const function dist_to_seg_sq(p: Vector3, a: Vector3, b: Vector3): number
+	const abx = b.X - a.X
+	const abz = b.Z - a.Z
+	const len_sq = abx * abx + abz * abz
+	if len_sq <= 1e-4 then
+		const dx = p.X - a.X
+		const dz = p.Z - a.Z
+		return dx * dx + dz * dz
+	end
+	const t = math.clamp(((p.X - a.X) * abx + (p.Z - a.Z) * abz) / len_sq, 0, 1)
+	const cx = a.X + abx * t - p.X
+	const cz = a.Z + abz * t - p.Z
+	return cx * cx + cz * cz
+end
+
+const function is_path_safe(start_p: Vector3, end_p: Vector3, avoid: { { Pos: Vector3, R: number } }): boolean
+	for _, z in avoid do
+		const r_sq = z.R * z.R
+		const edx = end_p.X - z.Pos.X
+		const edz = end_p.Z - z.Pos.Z
+		if edx * edx + edz * edz < r_sq then
+			return false
+		end
+
+		-- If we're already inside this danger circle, allow walking outward to escape it
+		const sdx = start_p.X - z.Pos.X
+		const sdz = start_p.Z - z.Pos.Z
+		if sdx * sdx + sdz * sdz <= r_sq then
+			continue
+		end
+
+		if dist_to_seg_sq(z.Pos, start_p, end_p) < r_sq then
+			return false
+		end
+	end
+	return true
+end
+
 const function find_safe_token(
 	field_pos: Vector3,
 	half_x: number,
@@ -187,7 +225,7 @@ const function find_safe_token(
 			continue
 		end
 
-		if not is_safe_point(p, avoid) then
+		if not is_path_safe(rp, p, avoid) then
 			continue
 		end
 
@@ -338,6 +376,7 @@ Manager.Add("antchallenge", function(context)
 	local next_dig = 0
 	local next_move = 0
 	local last_mat = 0
+	local current_goal: Vector3? = nil
 	const deadline = os.clock() + 300
 
 	while
@@ -381,13 +420,34 @@ Manager.Add("antchallenge", function(context)
 			next_move = 0
 		end
 
-		if now >= next_move then
-			const avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
+		const avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
+		const rp = State.Root.Position
+		-- Immediately cancel the current MoveTo if an ant/fire/mower entered our path or current spot
+		const must_reroute = now >= next_move
+			or (has_ants and not is_safe_point(rp, avoid))
+			or (current_goal ~= nil and not is_path_safe(rp, current_goal, avoid))
+
+		if must_reroute then
 			-- When no ants are alive, aggressively farm tokens/flowers to fill the spawn quota faster
 			const min_tok_sq = if has_ants then 9 else 4
-			const max_step = if has_ants then 0.7 else 0.45
+			const max_step = if has_ants then 0.35 else 0.4
 			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
+
 			if not chosen then
+				-- Prefer points with a completely clear path (never walk straight through an ant)
+				for _ = 1, 25 do
+					const tx = field_pos.X + math.random(-half_x, half_x)
+					const tz = field_pos.Z + math.random(-half_z, half_z)
+					const cand = Vector3.new(tx, field_pos.Y, tz)
+					if is_path_safe(rp, cand, avoid) then
+						chosen = cand
+						break
+					end
+				end
+			end
+
+			if not chosen then
+				-- Fallback: endpoint-safe point (if trapped behind an ant wall)
 				for _ = 1, 20 do
 					const tx = field_pos.X + math.random(-half_x, half_x)
 					const tz = field_pos.Z + math.random(-half_z, half_z)
@@ -399,18 +459,45 @@ Manager.Add("antchallenge", function(context)
 				end
 			end
 
+			if not chosen then
+				-- Last resort: step directly away from the nearest danger center, clamped to Ant Field
+				local nearest: Vector3? = nil
+				local near_dsq = math.huge
+				for _, z in avoid do
+					const dx = z.Pos.X - rp.X
+					const dz = z.Pos.Z - rp.Z
+					const dsq = dx * dx + dz * dz
+					if dsq < near_dsq then
+						near_dsq = dsq
+						nearest = z.Pos
+					end
+				end
+				if nearest then
+					const ex = rp.X - nearest.X
+					const ez = rp.Z - nearest.Z
+					const el = math.sqrt(ex * ex + ez * ez)
+					if el > 0.1 then
+						chosen = Vector3.new(
+							math.clamp(rp.X + (ex / el) * 16, field_pos.X - half_x, field_pos.X + half_x),
+							field_pos.Y,
+							math.clamp(rp.Z + (ez / el) * 16, field_pos.Z - half_z, field_pos.Z + half_z)
+						)
+					end
+				end
+			end
+
+			current_goal = chosen
 			if chosen then
-				const rp = State.Root.Position
 				const d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
 				if d > 4 then
 					const travel = d / math.max(State.Humanoid.WalkSpeed, 16)
 					next_move = now + math.min(travel, max_step)
 					State.Humanoid:MoveTo(chosen)
 				else
-					next_move = now + 0.12
+					next_move = now + 0.1
 				end
 			else
-				next_move = now + 0.15
+				next_move = now + 0.1
 			end
 		end
 
