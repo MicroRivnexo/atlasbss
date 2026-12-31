@@ -59519,7 +59519,14 @@ aq = au
 		as = aB
 	end
 
-return if ar and aq then ag(ar, 5, an, aq, true) else true
+if ar and aq then
+		if not ag(ar, 5, an, aq, true) then
+			return false
+		end
+		aj.SkipFlower = true
+	end
+
+return true
 end, true, { "NoFarm" })
 return nil
 end a.di=function()local ab=a.cache.di if not ab then ab={c=aa()}a.cache.di=ab end return ab.c end end do local function aa()local ab = a.g()
@@ -59735,7 +59742,8 @@ if ar and aq then
 			return false
 		end
 
-af(function()
+am.SkipFlower = true
+		af(function()
 			return not am.Cancelled and not am.Cancelled2 and aq ~= nil and ad[aq] ~= nil
 		end, 4)
 	end
@@ -59800,7 +59808,14 @@ ar = au
 		at = ay
 	end
 
-return if as and ar then ad(as, 4, am, ar, true) else true
+if as and ar then
+		if not ad(as, 4, am, ar, true) then
+			return false
+		end
+		aj.SkipFlower = true
+	end
+
+return true
 end, true, { "IgnoreTokenLink" })
 
 ab.EnabledTasks.tokenlink = true
@@ -59953,7 +59968,14 @@ ar = av
 		end
 	end
 
-return if at and as then ad(at, 4, ar, as, true) else true
+if at and as then
+		if not ad(at, 4, ar, as, true) then
+			return false
+		end
+		ak.SkipFlower = true
+	end
+
+return true
 end, true)
 
 ab.EnabledTasks.prioritytoken = true
@@ -60232,7 +60254,14 @@ ar = au
 		at = az
 	end
 
-return if as and ar then af(as, ak, ad, ar, true) else true
+if as and ar then
+		if not af(as, ak, ad, ar, true) then
+			return false
+		end
+		al.SkipFlower = true
+	end
+
+return true
 end, true, { "NoFarm" })
 return nil
 end a.ds=function()local ab=a.cache.ds if not ab then ab={c=aa()}a.cache.ds=ab end return ab.c end end do local function aa()local ab = a.g()
@@ -60708,7 +60737,14 @@ if not ax then
 as, at, au, av = am(an, ax, av, ap, aq, ar)
 	end
 
-return if au and at then ah(au, 4, as, at, true) else true
+if au and at then
+		if not ah(au, 4, as, at, true) then
+			return false
+		end
+		an.SkipFlower = true
+	end
+
+return true
 end, true)
 
 ac.EnabledTasks.token = true
@@ -60782,7 +60818,8 @@ if not af(aq, 4, ad, ap) then
 		return false
 	end
 
-while not al.Cancelled and not al.Cancelled2 and ap and ad[ap] do
+al.SkipFlower = true
+	while not al.Cancelled and not al.Cancelled2 and ap and ad[ap] do
 		ag.Heartbeat:Wait()
 	end
 

@@ -64283,7 +64283,14 @@ id = pos
 		nearestd = distance
 	end
 
-return if nearest and id then FarmParticle(nearest, 5, bucket, id, true) else true
+if nearest and id then
+		if not FarmParticle(nearest, 5, bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+return true
 end, true, { "NoFarm" })
 return nil
 end __DARKLUA_BUNDLE_MODULES.dl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dl=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -64499,7 +64506,8 @@ if nearest and id then
 			return false
 		end
 
-WaitWhile(function()
+context.SkipFlower = true
+		WaitWhile(function()
 			return not context.Cancelled and not context.Cancelled2 and id ~= nil and Bucket[id] ~= nil
 		end, 4)
 	end
@@ -64564,7 +64572,14 @@ id = i
 		nearestd = distance
 	end
 
-return if nearest and id then FarmParticle(nearest, 4, bucket, id, true) else true
+if nearest and id then
+		if not FarmParticle(nearest, 4, bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+return true
 end, true, { "IgnoreTokenLink" })
 
 Manager.EnabledTasks.tokenlink = true
@@ -64717,7 +64732,14 @@ id_bucket = bucket_buff
 		end
 	end
 
-return if nearest and id then FarmParticle(nearest, 4, id_bucket, id, true) else true
+if nearest and id then
+		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+return true
 end, true)
 
 Manager.EnabledTasks.prioritytoken = true
@@ -64996,7 +65018,14 @@ id = i
 		nearestd = distance
 	end
 
-return if nearest and id then FarmParticle(nearest, RANGE, Bucket, id, true) else true
+if nearest and id then
+		if not FarmParticle(nearest, RANGE, Bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+return true
 end, true, { "NoFarm" })
 return nil
 end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -65472,7 +65501,14 @@ if not field then
 id_bucket, id, nearest, nearestd = get_token(context, field, nearestd, start_pos, speed, now)
 	end
 
-return if nearest and id then FarmParticle(nearest, 4, id_bucket, id, true) else true
+if nearest and id then
+		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+			return false
+		end
+		context.SkipFlower = true
+	end
+
+return true
 end, true)
 
 Manager.EnabledTasks.token = true
@@ -65546,7 +65582,8 @@ if not FarmParticle(nearest, 4, Bucket, id) then
 		return false
 	end
 
-while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
+context.SkipFlower = true
+	while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
 		RunService.Heartbeat:Wait()
 	end
 
