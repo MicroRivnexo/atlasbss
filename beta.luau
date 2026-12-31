@@ -53327,17 +53327,17 @@ local am = a.G()
 local an = a.bO().Pathfind
 
 local ao = Vector3.new(284, 6, -46)
-local ap = 320
-local aq = 525
+local ap = 403
+local aq = 320
+local ar = 550
 
-local as = 65
-local at = 30
-local au = 60
-local av = 150
-local aw = 60
-local ax = 0.24
-local ay = 55
-local az = 2
+local at = 65
+local au = 30
+local av = 60
+local aw = 150
+local ax = 48
+local ay = 62
+local az = 0.24
 
 local aA = 0
 local aB
@@ -53370,10 +53370,6 @@ end
 
 local function aE()
 return af.autofarm and af.tunnel_bear and not ad.Cancelled
-end
-
-local function aF()
-return ak.Cache().EquippedParachute == "Glider"
 end
 
 local function aG(aH)
@@ -53439,7 +53435,7 @@ local q = g:FindFirstChild"SteeringVelocity"~= nil
 					l += 1
 					k = os.clock()
 				end
-			elseif k and os.clock() - k >= ax then
+			elseif k and os.clock() - k >= az then
 				f.Jump = not f.Jump
 			elseif not k and r then
 				k = os.clock()
@@ -53504,8 +53500,8 @@ if not aG(ac.Root.Position) then
 	end
 
 local d = ac.Console
-d.Status(true, "Tunnel Bear — gliding straight down tunnel")
-	return aI(aq, 6, aF(), nil, az)
+d.Status(true, "Tunnel Bear — walking into tunnel")
+	return aI(ap, 6, false)
 end
 
 local function d(e, f)
@@ -53531,7 +53527,7 @@ local n = f[m]
 
 local o = m.Position.X - e.X
 		local p = m.Position.Z - e.Z
-		if o * o + p * p > as * as then
+		if o * o + p * p > at * at then
 			continue
 		end
 
@@ -53608,7 +53604,7 @@ h.Status(nil, if g then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
 if not g and not c() then
 		aD()
 		if af.autofarm and af.tunnel_bear then
-			aA = os.clock() + at
+			aA = os.clock() + au
 		end
 		return false
 	end
@@ -53627,50 +53623,46 @@ local k = if i then i:FindFirstChild"HumanoidRootPart"else nil
 		aD()
 		if aE() then
 			h.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
-			aA = os.clock() + at
+			aA = os.clock() + au
 		end
 		return true
 	end
 
-h.Status(true, "Tunnel Bear engaged — full-speed kite")
+h.Status(true, "Tunnel Bear engaged — straight walk kite")
 
 local l = k.Position
-
-local m = 1
-	local n = os.clock() + av
-	local o = aF()
+	local m = false
+	local n = os.clock() + aw
 
 while i.Parent and k.Parent and ac.Humanoid.Health > 0 and aE() and os.clock() < n do
+		aH()
 		l = k.Position
 
-local p = ac.Root.Position
-		local q = (
-			Vector3.new(l.X, 0, l.Z)
-			- Vector3.new(p.X, 0, p.Z)
-		).Magnitude
+local o = ac.Root.Position
+		local p = o.X - l.X
+		local q = o.Z - l.Z
+		local r = math.sqrt(p * p + q * q)
 
-if q <= aw then
-			if m == 1 and p.X >= aq - 10 then
-				m = -1
-elseif m == -1 and p.X <= ap + 10 then
-				m = 1
-			end
-
-local r = if m == 1 then aq else ap
-			local s = (r - p.X) * m
-			if o and s >= ay then
-				aI(r, 5, true, i, 2)
-			else
-				aI(r, 4, false, i)
-			end
-		else
-			aH()
-
-ac.Humanoid:Move(Vector3.zero, false)
+if r <= ax then
+			m = true
+		elseif r >= ay then
+			m = false
 		end
 
-ai.Heartbeat:Wait()
+local s = if p >= 0 then 1 else -1
+local t = (s == 1 and o.X >= ar - 5)
+			or (s == -1 and o.X <= aq + 5)
+
+if m and not t then
+			ac.Humanoid:Move(Vector3.new(s, 0, 0), false)
+		else
+			ac.Humanoid:Move(Vector3.zero, false)
+		end
+
+ai.PreRender:Wait()
 	end
+
+ac.Humanoid:Move(Vector3.zero, false)
 
 if not aE() then
 		aD()
@@ -53679,7 +53671,7 @@ if not aE() then
 
 if ac.Humanoid.Health > 0 and not i.Parent then
 		e(l)
-		aA = os.clock() + au
+		aA = os.clock() + av
 	else
 		aA = os.clock() + 2
 	end

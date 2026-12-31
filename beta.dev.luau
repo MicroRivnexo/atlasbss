@@ -58071,17 +58071,17 @@ local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 
 local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
+local TUNNEL_START_X = 403
 local TUNNEL_MIN_X = 320
-local TUNNEL_END_X = 525
+local TUNNEL_END_X = 550
 
 local LOOT_RADIUS = 65
 local FAIL_RETRY = 30
 local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
-local SAFE_DISTANCE = 60
+local KITE_START_DIST = 48
+local KITE_STOP_DIST = 62
 local GLIDE_OPEN_DELAY = 0.24
-local GLIDE_RUNWAY_MIN = 55
-local ENTRY_MAX_JUMPS = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -58114,10 +58114,6 @@ end
 
 local function active(): boolean
 	return StateConfig.autofarm and StateConfig.tunnel_bear and not Context.Cancelled
-end
-
-local function has_glider(): boolean
-	return Remotes.Cache().EquippedParachute == "Glider"
 end
 
 local function is_in_tunnel(pos: Vector3): boolean
@@ -58248,8 +58244,8 @@ if not is_in_tunnel(State.Root.Position) then
 	end
 
 local console = assert(State.Console)
-	console.Status(true, "Tunnel Bear — gliding straight down tunnel")
-	return rush_tunnel_straight(TUNNEL_END_X, 6, has_glider(), nil, ENTRY_MAX_JUMPS)
+	console.Status(true, "Tunnel Bear — walking into tunnel")
+	return rush_tunnel_straight(TUNNEL_START_X, 6, false)
 end
 
 local function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
@@ -58376,45 +58372,41 @@ local boss_root = if boss then boss:FindFirstChild"HumanoidRootPart"else nil
 		return true
 	end
 
-console.Status(true, "Tunnel Bear engaged — full-speed kite")
+console.Status(true, "Tunnel Bear engaged — straight walk kite")
 
 local last_boss_pos = boss_root.Position
-
-local direction = 1
+	local kiting = false
 	local deadline = os.clock() + FIGHT_TIMEOUT
-	local use_glider = has_glider()
 
 while boss.Parent and boss_root.Parent and State.Humanoid.Health > 0 and active() and os.clock() < deadline do
+		close_glider_if_open()
 		last_boss_pos = boss_root.Position
 
 local root_pos = State.Root.Position
-		local dist = (
-			Vector3.new(last_boss_pos.X, 0, last_boss_pos.Z)
-			- Vector3.new(root_pos.X, 0, root_pos.Z)
-		).Magnitude
+		local dx = root_pos.X - last_boss_pos.X
+		local dz = root_pos.Z - last_boss_pos.Z
+		local dist = math.sqrt(dx * dx + dz * dz)
 
-if dist <= SAFE_DISTANCE then
-			if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
-				direction = -1
-elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 10 then
-				direction = 1
-			end
-
-local target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
-			local runway = (target_x - root_pos.X) * direction
-			if use_glider and runway >= GLIDE_RUNWAY_MIN then
-				rush_tunnel_straight(target_x, 5, true, boss, 2)
-			else
-				rush_tunnel_straight(target_x, 4, false, boss)
-			end
-		else
-			close_glider_if_open()
-
-State.Humanoid:Move(Vector3.zero, false)
+if dist <= KITE_START_DIST then
+			kiting = true
+		elseif dist >= KITE_STOP_DIST then
+			kiting = false
 		end
 
-RunService.Heartbeat:Wait()
+local away_sign = if dx >= 0 then 1 else -1
+local at_wall = (away_sign == 1 and root_pos.X >= TUNNEL_END_X - 5)
+			or (away_sign == -1 and root_pos.X <= TUNNEL_MIN_X + 5)
+
+if kiting and not at_wall then
+			State.Humanoid:Move(Vector3.new(away_sign, 0, 0), false)
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+		end
+
+RunService.PreRender:Wait()
 	end
+
+State.Humanoid:Move(Vector3.zero, false)
 
 if not active() then
 		remove_ramp()
