@@ -19,6 +19,26 @@ const BUY_RETRY_COOLDOWN = 300
 
 local retry_at = 0
 local buy_retry_at = 0
+local last_skip_log = 0
+
+const function log_skip(msg: string)
+	const now = os.clock()
+	if now - last_skip_log >= 30 then
+		last_skip_log = now
+		const console = State.Console
+		if console then
+			console.Log(msg)
+		end
+	end
+end
+
+const function get_ant_passes(data: any): number
+	const eggs = data and data.Eggs
+	if not eggs then
+		return 0
+	end
+	return tonumber(eggs.AntPass) or tonumber(eggs["Ant Pass"]) or 0
+end
 
 const function find_toy(name: string): (Instance?, BasePart?)
 	const toy = workspace.Toys:FindFirstChild(name)
@@ -36,7 +56,7 @@ const function try_buy_pass(): boolean
 
 	const data = Remotes.Cache()
 	const tickets = data.Eggs.Ticket or 0
-	const passes = data.Eggs.AntPass or 0
+	const passes = get_ant_passes(data)
 	if tickets < 10 or passes >= 10 then
 		return false
 	end
@@ -111,20 +131,25 @@ Manager.Add("antchallenge", function(context)
 
 	const toy, platform = find_toy("Ant Challenge")
 	if not toy or not platform then
+		log_skip("Ant Challenge skipped: toy not found")
 		return true
 	end
 
 	const busy = toy:FindFirstChild("Busy") :: BoolValue?
 	if busy and busy:IsA("BoolValue") and busy.Value then
+		log_skip("Ant Challenge skipped: busy")
 		return true
 	end
 
 	const data = Remotes.Cache()
-	if (data.Eggs.AntPass or 0) < 1 then
+	const passes = get_ant_passes(data)
+	if passes < 1 then
 		if not try_buy_pass() then
+			log_skip(`Ant Challenge skipped: no Ant Pass (count={passes}, Auto Buy={StateConfig.ant_buy_pass})`)
 			return true
 		end
-		if (Remotes.Cache().Eggs.AntPass or 0) < 1 then
+		if get_ant_passes(Remotes.Cache()) < 1 then
+			log_skip("Ant Challenge skipped: failed to buy Ant Pass")
 			return true
 		end
 	end

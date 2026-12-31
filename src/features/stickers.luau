@@ -8,10 +8,15 @@ const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
 
 const STACK_COOLDOWN = 60
-const DISCARD_COOLDOWN = 120
+const DISCARD_COOLDOWN = 10
 
 local next_stack = 0
 local next_discard = 0
+
+const function ResetTimers()
+	next_stack = 0
+	next_discard = 0
+end
 
 const function is_protected(name: string): boolean
 	return string.find(name, "Star Sign", 1, true) ~= nil or string.find(name, "Cub Skin", 1, true) ~= nil
@@ -139,4 +144,5 @@ end
 return {
 	Stack = Stack,
 	Discard = Discard,
+	ResetTimers = ResetTimers,
 }

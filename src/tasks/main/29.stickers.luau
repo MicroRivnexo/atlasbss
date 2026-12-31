@@ -17,6 +17,7 @@ Manager.Add("stickers", function()
 end, nil, { "Passive" })
 
 const function refresh()
+	Stickers.ResetTimers()
 	const enabled = StateConfig.stacker or StateConfig.stacker_discard
 	Manager.Cancel("stickers", enabled, State.Task1, "Cancelled", true)
 end
@@ -24,4 +25,6 @@ end
 refresh()
 Config.OnChange("stacker", refresh)
 Config.OnChange("stacker_discard", refresh)
+Config.OnChange("discard_stickers", refresh)
+Config.OnChange("stacker_stickers", refresh)
 return nil

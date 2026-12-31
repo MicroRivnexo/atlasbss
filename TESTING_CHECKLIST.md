@@ -70,8 +70,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ## Этап 4 — Крупные системы
 ### Реализовано (`stickers.luau`, `29.stickers.luau`, `31.quest_feed.luau`, `32.rbc.luau`)
-- [ ] `stacker` + `stacker_stickers` + `stacker_tickets`: активация Sticker Stacker раз в 60 сек при `Bees >= 15` и отсутствии бафа (защита `Star Sign` и `Cub Skin`; fallback на 25 тикетов).
-- [ ] `stacker_discard` + `discard_stickers`: удаление выбранных стикеров раз в 120 сек (защита `Star Sign` и `Cub Skin`; автоотключение при пустом списке).
+- [x] `stacker` + `stacker_stickers`: активация Sticker Stacker **стикером** подтверждена в игре *(защита `Star Sign` и `Cub Skin`; fallback на 25 тикетов `stacker_tickets` отдельно ещё проверить)*.
+- [ ] `stacker_discard` + `discard_stickers`: удаление выбранных стикеров (уменьшен кд со 120s до 10s + мгновенный сброс при включении; перепроверить реальное удаление `Elliptic Leaf` в книге).
 - [ ] `quest_feed_bees`: выполнение приоритетных квестов `Feed` на минимальной по bond пчеле в своём улье (`ConstructHiveCellFromEgg`), разрешены только безопасные корма (`Treat`, `Strawberry`, `Blueberry`, `SunflowerSeed`, `Pineapple`, `Bitterberry`, `MoonCharm`).
 - [ ] `rbc` (`32.rbc.luau`): базовое подключение к `EnabledTasks.rbc` (слушатели `RoboBearRoundStart`/`RoboBearRoundEnd`), переход на `rbc_best_blue_field` / `StateConfig.field`, надевание маски при `rbc_mask` и фарм активного раунда.
 
