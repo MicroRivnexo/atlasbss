@@ -34,6 +34,8 @@ const function DoDialog(give_present: boolean?): boolean
 	local last_text = Dialog.TextBox.Text
 	local last_options = Options.Visible
 	local last_change = os.clock()
+	local last_present_click = 0
+	local logged_present = false
 
 	--[[ if
 		rbc
@@ -67,21 +69,39 @@ const function DoDialog(give_present: boolean?): boolean
 			local option = Options.Option1
 			local found_cancel = false
 
+			const function get_btn_text(btn: Instance): string
+				if btn:IsA("TextButton") and btn.Text ~= "" then
+					return btn.Text
+				end
+				for _, child in btn:GetDescendants() do
+					if child:IsA("TextLabel") and child.Text ~= "" then
+						return child.Text
+					end
+				end
+				return ""
+			end
+
 			if give_present then
 				local found_present = false
 				for _, v in Options:GetChildren() do
-					if v:IsA("TextButton") and v.Visible and string.find(v.Text, "Present", 1, true) then
-						found_present = true
-						option = v
-						break
+					if v:IsA("GuiButton") and v.Visible then
+						const txt = string.lower(get_btn_text(v))
+						if string.find(txt, "present", 1, true) then
+							found_present = true
+							option = v :: any
+							break
+						end
 					end
 				end
 				if not found_present then
 					for _, v in Options:GetChildren() do
-						if v:IsA("TextButton") and v.Visible and string.find(v.Text, "Cancel", 1, true) then
-							found_cancel = true
-							option = v
-							break
+						if v:IsA("GuiButton") and v.Visible then
+							const txt = string.lower(get_btn_text(v))
+							if string.find(txt, "cancel", 1, true) or string.find(txt, "talk", 1, true) then
+								found_cancel = true
+								option = v :: any
+								break
+							end
 						end
 					end
 				end
@@ -108,11 +128,41 @@ const function DoDialog(give_present: boolean?): boolean
 				end
 			end
 
-			const conns = getconnections(option.MouseButton1Click)
-			for _, conn in conns do
-				const fn = conn.Function
-				if fn then
-					SecureCall(fn, Mask)
+			if give_present then
+				const now = os.clock()
+				if now - last_present_click >= 0.4 then
+					last_present_click = now
+					const conns = getconnections(option.MouseButton1Click)
+					const act_conns = getconnections(option.Activated)
+					if not logged_present then
+						logged_present = true
+						const console = State.Console
+						if console then
+							console.Log(`[Present] Clicking {option.Name}: "{get_btn_text(option)}" (click={#conns}, act={#act_conns})`)
+						end
+					end
+					for _, conn in conns do
+						const fn = conn.Function
+						if fn then
+							pcall(SecureCall, fn, Mask)
+						end
+					end
+					for _, conn in act_conns do
+						const fn = conn.Function
+						if fn then
+							pcall(SecureCall, fn, Mask)
+						end
+					end
+					pcall(firesignal, option.MouseButton1Click)
+					pcall(firesignal, option.Activated)
+				end
+			else
+				const conns = getconnections(option.MouseButton1Click)
+				for _, conn in conns do
+					const fn = conn.Function
+					if fn then
+						SecureCall(fn, Mask)
+					end
 				end
 			end
 		else
