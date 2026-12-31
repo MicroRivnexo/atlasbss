@@ -4367,20 +4367,30 @@ type Route__DARKLUA_TYPE_eH = {
 	Waypoints: Path__DARKLUA_TYPE_aF?,
 }
 
-type Target__DARKLUA_TYPE_eI = {
+type BambooShootInfo__DARKLUA_TYPE_eI = {
+	Model: Model,
+	Top: Vector3,
+	Column: number,
+	Solid: boolean,
+	Locked: boolean,
+	IsToken: boolean,
+	HasLoot: boolean,
+}
+
+type Target__DARKLUA_TYPE_eJ = {
 	Pos: Vector3,
 	ArriveTime: number,
 	EndTime: number,
 }
 
-type AvoidZone__DARKLUA_TYPE_eJ = {
+type AvoidZone__DARKLUA_TYPE_eK = {
 	X: number,
 	Y: number,
 	Z: number,
 	RadiusSquared: number,
 }
 
-type CachedMesh__DARKLUA_TYPE_eK = {
+type CachedMesh__DARKLUA_TYPE_eL = {
 	FieldPosition: Vector3,
 	FieldSize: Vector3,
 	Avoid: AvoidMap__DARKLUA_TYPE_bY,
@@ -4391,13 +4401,13 @@ type CachedMesh__DARKLUA_TYPE_eK = {
 	PointIds: { number },
 }
 
-type Zone__DARKLUA_TYPE_eL = {
+type Zone__DARKLUA_TYPE_eM = {
 	x: number,
 	z: number,
 	radius_sq: number,
 }
 
-type ZoneData__DARKLUA_TYPE_eM = {
+type ZoneData__DARKLUA_TYPE_eN = {
 	x: { number },
 	z: { number },
 	r: { number },
@@ -61687,10 +61697,12 @@ local ReplicatedStorage = Services.ReplicatedStorage
 
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
+local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 
 local RUNE_RETRY_COOLDOWN = 30
 local EVENT_LOG_THROTTLE = 5
+local BAMBOO_JUMP_COOLDOWN = 0.65
 
 local rune_retry_at: { [Instance]: number } = {}
 local last_event_log = 0
@@ -61757,44 +61769,197 @@ local function get_bamboo_minigame(): Instance?
 return if happenings then happenings:FindFirstChild"BambooMinigame"else nil
 end
 
-local function pick_bamboo_shoot(minigame: Instance): (Model?, Vector3?)
-	local root_pos = State.Root.Position
-	local best_model: Model?
-	local best_pos: Vector3?
-	local best_is_token = false
-	local best_dist_sq = math.huge
+local function has_loot_above(top: Vector3, collectibles: Instance?): boolean
+	if not collectibles then
+		return false
+	end
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA"BasePart"or item.Transparency >= 0.7 then
+			continue
+		end
+		local p = item.Position
+		if
+			math.abs(p.X - top.X) <= 3.5
+			and math.abs(p.Z - top.Z) <= 3.5
+			and math.abs(p.Y - (top.Y + 3)) <= 3.5
+		then
+			return true
+		end
+	end
+	return false
+end
+
+local function scan_bamboo_shoots(minigame: Instance): ({ BambooShootInfo__DARKLUA_TYPE_eI }, boolean)
+	local collectibles = workspace:FindFirstChild"Collectibles"
+local shoots: { BambooShootInfo__DARKLUA_TYPE_eI } = {}
+	local has_growing = false
 
 for _, child in minigame:GetChildren() do
 		if not child:IsA"Model"or not string.find(child.Name, "BambooShoot", 1, true) then
 			continue
 		end
 
-if child:GetAttribute"Solid"== true or child:GetAttribute"Locked"== true then
-			continue
-		end
-
 local top = child:FindFirstChild"Top"
 local pos = if top and top:IsA"BasePart"then top.Position else child:GetPivot().Position
-		local dx = pos.X - root_pos.X
-		local dz = pos.Z - root_pos.Z
-		local dist_sq = dx * dx + dz * dz
+		local solid = child:GetAttribute"Solid"== true
+		local locked = child:GetAttribute"Locked"== true
+		local col_raw = child:GetAttribute"Column"
+local col = if type(col_raw) == "number" then col_raw else 0
 		local is_token = child:GetAttribute"TokenShoot"== true
 
-local better = if not best_model
-			then true
-			elseif is_token and not best_is_token then true
-			elseif is_token == best_is_token and dist_sq < best_dist_sq then true
-			else false
+if not solid and not locked then
+			has_growing = true
+		end
 
-if better then
-			best_model = child
-			best_pos = pos
-			best_is_token = is_token
+table.insert(shoots, {
+			Model = child,
+			Top = pos,
+			Column = col,
+			Solid = solid,
+			Locked = locked,
+			IsToken = is_token,
+			HasLoot = solid and has_loot_above(pos, collectibles),
+		})
+	end
+
+table.sort(shoots, function(a, b)
+		if a.Column ~= b.Column then
+			return a.Column < b.Column
+		end
+		return a.Top.Z < b.Top.Z
+	end)
+
+return shoots, has_growing
+end
+
+local function pick_growing_shoot(shoots: { BambooShootInfo__DARKLUA_TYPE_eI }): BambooShootInfo__DARKLUA_TYPE_eI?
+	local root_pos = State.Root.Position
+	local best: BambooShootInfo__DARKLUA_TYPE_eI?
+	local best_dist_sq = math.huge
+
+for _, s in shoots do
+		if s.Solid or s.Locked then
+			continue
+		end
+		local dx = s.Top.X - root_pos.X
+		local dz = s.Top.Z - root_pos.Z
+		local dist_sq = dx * dx + dz * dz
+		local better = if not best
+			then true
+			elseif s.IsToken and not best.IsToken then true
+			elseif s.IsToken == best.IsToken and dist_sq < best_dist_sq then true
+			else false
+		if better then
+			best = s
 			best_dist_sq = dist_sq
 		end
 	end
 
-return best_model, best_pos
+return best
+end
+
+local function pick_next_climb_shoot(
+	shoots: { BambooShootInfo__DARKLUA_TYPE_eI },
+	visited: { [Instance]: boolean }
+): (BambooShootInfo__DARKLUA_TYPE_eI?, boolean)
+	local any_loot_remaining = false
+	for _, s in shoots do
+		if s.HasLoot and not visited[s.Model] then
+			any_loot_remaining = true
+			break
+		end
+	end
+	if not any_loot_remaining then
+		return nil, false
+	end
+
+local root_pos = State.Root.Position
+
+local cur_col = 0
+	local cur_dist_sq = math.huge
+	for _, s in shoots do
+		if not s.Solid then
+			continue
+		end
+		if root_pos.Y >= s.Top.Y - 3 then
+			local dx = s.Top.X - root_pos.X
+			local dz = s.Top.Z - root_pos.Z
+			local dsq = dx * dx + dz * dz
+			if dsq < cur_dist_sq then
+				cur_dist_sq = dsq
+				cur_col = s.Column
+			end
+		end
+	end
+
+if cur_dist_sq <= 256 then
+		local side_best: BambooShootInfo__DARKLUA_TYPE_eI?
+		local side_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.Column == cur_col and s.HasLoot and not visited[s.Model] then
+				local dx = s.Top.X - root_pos.X
+				local dz = s.Top.Z - root_pos.Z
+				local dsq = dx * dx + dz * dz
+				if dsq < side_dsq then
+					side_dsq = dsq
+					side_best = s
+				end
+			end
+		end
+		if side_best then
+			return side_best, true
+		end
+	end
+
+local target_col = math.huge
+	for _, s in shoots do
+		if s.Solid and s.Column > cur_col and s.Column < target_col then
+			target_col = s.Column
+		end
+	end
+
+if target_col == math.huge then
+
+local fallback: BambooShootInfo__DARKLUA_TYPE_eI?
+		local fb_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.HasLoot and not visited[s.Model] then
+				local dx = s.Top.X - root_pos.X
+				local dz = s.Top.Z - root_pos.Z
+				local dsq = dx * dx + dz * dz
+				if dsq < fb_dsq then
+					fb_dsq = dsq
+					fallback = s
+				end
+			end
+		end
+		return fallback, true
+	end
+
+local best: BambooShootInfo__DARKLUA_TYPE_eI?
+	local best_has_loot = false
+	local best_dsq = math.huge
+	for _, s in shoots do
+		if not s.Solid or s.Column ~= target_col then
+			continue
+		end
+		local has_loot = s.HasLoot and not visited[s.Model]
+		local dx = s.Top.X - root_pos.X
+		local dz = s.Top.Z - root_pos.Z
+		local dsq = dx * dx + dz * dz
+		local better = if not best
+			then true
+			elseif has_loot and not best_has_loot then true
+			elseif has_loot == best_has_loot and dsq < best_dsq then true
+			else false
+		if better then
+			best = s
+			best_has_loot = has_loot
+			best_dsq = dsq
+		end
+	end
+
+return best, true
 end
 
 local function try_activate_runes(): boolean
@@ -61868,7 +62033,12 @@ if Field.Find(State.Root.Position) ~= "Bamboo Field" then
 	end
 
 local deadline = os.clock() + 180
-	while
+	local visited_loot: { [Instance]: boolean } = {}
+	local next_jump = 0
+	local phase2_logged = false
+	local loot_wait_until: number?
+
+while
 		minigame.Parent
 		and StateConfig.autofarm
 		and StateConfig.anomalies_farm
@@ -61876,20 +62046,71 @@ local deadline = os.clock() + 180
 		and os.clock() < deadline
 	do
 		State.StopDig = nil
-		local shoot, pos = pick_bamboo_shoot(minigame)
-		if shoot and pos then
-			local root_pos = State.Root.Position
-			local dx = pos.X - root_pos.X
-			local dz = pos.Z - root_pos.Z
-			local dist = math.sqrt(dx * dx + dz * dz)
+		local now = os.clock()
+		local shoots, has_growing = scan_bamboo_shoots(minigame)
+
+if has_growing then
+			loot_wait_until = nil
+			local shoot = pick_growing_shoot(shoots)
+			if shoot then
+				local root_pos = State.Root.Position
+				local dx = shoot.Top.X - root_pos.X
+				local dz = shoot.Top.Z - root_pos.Z
+				local dist = math.sqrt(dx * dx + dz * dz)
 
 if dist > 6 then
-				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				else
+					State.Humanoid:Move(Vector3.zero, false)
+				end
 			else
 				State.Humanoid:Move(Vector3.zero, false)
 			end
 		else
-			State.Humanoid:Move(Vector3.zero, false)
+
+if not phase2_logged then
+				phase2_logged = true
+				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
+			end
+
+local target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
+			if target and has_loot then
+				loot_wait_until = nil
+				local root_pos = State.Root.Position
+				local dx = target.Top.X - root_pos.X
+				local dz = target.Top.Z - root_pos.Z
+				local horiz = math.sqrt(dx * dx + dz * dz)
+				local dy = target.Top.Y - root_pos.Y
+
+if horiz <= 3.5 and math.abs(dy) <= 4.5 then
+					State.Humanoid:Move(Vector3.zero, false)
+					if target.HasLoot then
+						task.wait(0.2)
+						visited_loot[target.Model] = true
+						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+					end
+				else
+					if horiz > 0.5 then
+						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
+					end
+					if
+						now >= next_jump
+						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
+						and (dy > 2 or horiz > 6)
+					then
+						Walk.Jump()
+						next_jump = now + BAMBOO_JUMP_COOLDOWN
+					end
+				end
+			else
+				State.Humanoid:Move(Vector3.zero, false)
+				if not loot_wait_until then
+					loot_wait_until = now + 4
+				elseif now >= loot_wait_until then
+					console.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
+break
+				end
+			end
 		end
 
 RunService.PreRender:Wait()
@@ -63440,7 +63661,7 @@ local function distance(from: Vector3, to: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
-local function can_arrive(target: Target__DARKLUA_TYPE_eI, arrival: number, background: boolean?): boolean
+local function can_arrive(target: Target__DARKLUA_TYPE_eJ, arrival: number, background: boolean?): boolean
 	return arrival < target.ArriveTime and (not background or target.EndTime - arrival <= 1)
 end
 
@@ -63466,7 +63687,7 @@ while not context.Cancelled and not context.Cancelled2 do
 
 local now = os.clock()
 		local avoid = context.Avoid
-		local targets: { Target__DARKLUA_TYPE_eI } = {}
+		local targets: { Target__DARKLUA_TYPE_eJ } = {}
 
 for pos, data in bucket do
 			local arrive_time = math.min(data.Start + fall_dur, data.End)
@@ -63479,7 +63700,7 @@ if GetField(pos, data, bucket, pos) == field then
 			end
 		end
 
-table.sort(targets, function(a: Target__DARKLUA_TYPE_eI, b: Target__DARKLUA_TYPE_eI)
+table.sort(targets, function(a: Target__DARKLUA_TYPE_eJ, b: Target__DARKLUA_TYPE_eJ)
 			return a.EndTime < b.EndTime
 		end)
 
@@ -63607,7 +63828,7 @@ local function get_axis_bounds(center: number, size: number): (number, number)
 	return start, steps + 1
 end
 
-local function hit(zones: { AvoidZone__DARKLUA_TYPE_eJ }, point: Vector3): boolean
+local function hit(zones: { AvoidZone__DARKLUA_TYPE_eK }, point: Vector3): boolean
 	local px, py, pz = point.X, point.Y, point.Z
 
 for _, zone in zones do
@@ -63632,7 +63853,7 @@ local waypoints: Waypoints__DARKLUA_TYPE_aH= {}
 	local connections: Connections__DARKLUA_TYPE_aG= {}
 
 local grid: { { number? } } = {}
-	local avoid_zones: { AvoidZone__DARKLUA_TYPE_eJ } = {}
+	local avoid_zones: { AvoidZone__DARKLUA_TYPE_eK } = {}
 
 if avoid then
 		for target, radius in avoid do
@@ -63757,9 +63978,9 @@ end __DARKLUA_BUNDLE_MODULES.dg=function()local v=__DARKLUA_BUNDLE_MODULES.cache
 
 local GenerateMesh = __DARKLUA_BUNDLE_MODULES.dg()
 
-local cached: CachedMesh__DARKLUA_TYPE_eK?
+local cached: CachedMesh__DARKLUA_TYPE_eL?
 
-local function matches(mesh: CachedMesh__DARKLUA_TYPE_eK, field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bY?): boolean
+local function matches(mesh: CachedMesh__DARKLUA_TYPE_eL, field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bY?): boolean
 	if mesh.FieldPosition ~= field_pos or mesh.FieldSize ~= field_size then
 		return false
 	end
@@ -63782,7 +64003,7 @@ if
 return count == mesh.AvoidCount
 end
 
-return function(field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bY?): CachedMesh__DARKLUA_TYPE_eK
+return function(field_pos: Vector3, field_size: Vector3, avoid: AvoidMap__DARKLUA_TYPE_bY?): CachedMesh__DARKLUA_TYPE_eL
 	local old = cached
 	if old and matches(old, field_pos, field_size, avoid) then
 		return old
@@ -63807,7 +64028,7 @@ for id in waypoints do
 		table.insert(point_ids, id)
 	end
 
-local mesh: CachedMesh__DARKLUA_TYPE_eK = {
+local mesh: CachedMesh__DARKLUA_TYPE_eL = {
 		FieldPosition = field_pos,
 		FieldSize = field_size,
 		Avoid = if avoid then table.clone(avoid) else {},
@@ -65138,10 +65359,10 @@ local Marks = Items.Mark
 local BALLOON_RADIUS = 10
 local CHECK_INTERVAL = 0.25
 
-local active_zones: { Zone__DARKLUA_TYPE_eL }?
+local active_zones: { Zone__DARKLUA_TYPE_eM }?
 local next_check = 0
 
-local function get_min_dist_sq(origin: Vector3, group: { Zone__DARKLUA_TYPE_eL }): number
+local function get_min_dist_sq(origin: Vector3, group: { Zone__DARKLUA_TYPE_eM }): number
 	local min_dist = math.huge
 	local ox = origin.X
 	local oz = origin.Z
@@ -65159,7 +65380,7 @@ if distance < min_dist then
 return min_dist
 end
 
-local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eM, pos: Vector3, radius: number)
+local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eN, pos: Vector3, radius: number)
 	local index = zone_data.count + 1
 	zone_data.count = index
 	zone_data.x[index] = pos.X
@@ -65168,7 +65389,7 @@ local function add_zone(zone_data: ZoneData__DARKLUA_TYPE_eM, pos: Vector3, radi
 	zone_data.counts[index] = 1
 end
 
-local function collect_zones(field: string): ZoneData__DARKLUA_TYPE_eM
+local function collect_zones(field: string): ZoneData__DARKLUA_TYPE_eN
 	local zone_data = {
 		x = {},
 		z = {},
@@ -65198,7 +65419,7 @@ if StateConfig.marks then
 return zone_data
 end
 
-local function build_group(zone_data: ZoneData__DARKLUA_TYPE_eM, center_index: number, expected_count: number): { Zone__DARKLUA_TYPE_eL }
+local function build_group(zone_data: ZoneData__DARKLUA_TYPE_eN, center_index: number, expected_count: number): { Zone__DARKLUA_TYPE_eM }
 	local x, z, r = zone_data.x, zone_data.z, zone_data.r
 	local center_x = x[center_index]
 	local center_z = z[center_index]
@@ -65234,7 +65455,7 @@ if distance < radius_sum * radius_sum then
 return group
 end
 
-local function find_best_overlap(zone_data: ZoneData__DARKLUA_TYPE_eM): { Zone__DARKLUA_TYPE_eL }?
+local function find_best_overlap(zone_data: ZoneData__DARKLUA_TYPE_eN): { Zone__DARKLUA_TYPE_eM }?
 	local total_zones = zone_data.count
 	if total_zones == 0 then
 		return nil
