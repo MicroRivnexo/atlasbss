@@ -59410,7 +59410,7 @@ local function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } })
 	return true
 end
 
-local function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: number } }
+local function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): { { Pos: Vector3, R: number } }
 	local avoid: { { Pos: Vector3, R: number } } = {}
 	local monsters = workspace:FindFirstChild"Monsters"
 if monsters then
@@ -59422,6 +59422,12 @@ if hrp and hrp:IsA"BasePart"then
 					table.insert(avoid, { Pos = hrp.Position, R = r })
 				end
 			end
+		end
+	end
+
+for fire_part in ant_fires do
+		if fire_part.Parent and fire_part:IsA"BasePart"then
+			table.insert(avoid, { Pos = fire_part.Position, R = 8 })
 		end
 	end
 
@@ -59440,6 +59446,47 @@ if mower_lane == "front" then
 	end
 
 return avoid
+end
+
+local function find_safe_token(
+	field_pos: Vector3,
+	half_x: number,
+	half_z: number,
+	avoid: { { Pos: Vector3, R: number } }
+): Vector3?
+	local collectibles = workspace:FindFirstChild"Collectibles"
+if not collectibles then
+		return nil
+	end
+
+local rp = State.Root.Position
+	local best: Vector3?
+local best_dist_sq = math.huge
+
+for _, item in collectibles:GetChildren() do
+		if not item:IsA"BasePart"or item.Transparency >= 0.7 then
+			continue
+		end
+
+local p = item.Position
+		if math.abs(p.X - field_pos.X) > half_x or math.abs(p.Z - field_pos.Z) > half_z then
+			continue
+		end
+
+if not is_safe_point(p, avoid) then
+			continue
+		end
+
+local dx = p.X - rp.X
+		local dz = p.Z - rp.Z
+		local dsq = dx * dx + dz * dz
+		if dsq > 9 and dsq < best_dist_sq then
+			best_dist_sq = dsq
+			best = p
+		end
+	end
+
+return best
 end
 
 Manager.Add("antchallenge", function(context)
@@ -59520,16 +59567,41 @@ if not in_ant_field() and (not busy or not busy.Value) then
 Field.Set("Ant Field", true)
 	console.Status(true, "Farming Ant Challenge")
 
-local field_pos = State.FieldPosition or State.Root.Position
-	local field_size = State.FieldSize or Vector3.new(120, 4, 40)
-	local half_x = math.max(field_size.X * 0.5 - 4, 10)
-	local half_z = math.max(field_size.Z * 0.5 - 4, 6)
+local ant_zone = workspace.FlowerZones:FindFirstChild"Ant Field"
+local field_pos = if ant_zone and ant_zone:IsA"BasePart"then ant_zone.Position else (State.FieldPosition or State.Root.Position)
+	local zone_size = if ant_zone and ant_zone:IsA"BasePart"then ant_zone.Size else (State.FieldSize or Vector3.new(120, 4, 40))
+	local half_x = math.max(zone_size.X * 0.5 - 3, 10)
+	local half_z = math.max(zone_size.Z * 0.5 - 3, 6)
 
 local mower_lane: string?
 local obstacles = toy:FindFirstChild"Obstacles"
 local obs_conn = if obstacles
 		then obstacles.ChildRemoved:Connect(function()
 			mower_lane = nil
+		end)
+		else nil
+
+local ant_fires: { [Instance]: boolean? } = {}
+	local flowers = workspace:FindFirstChild"Flowers"
+if flowers then
+		for _, desc in flowers:GetDescendants() do
+			if desc.Name == "FireParticles" and desc.Parent and desc.Parent:IsA"BasePart"then
+				ant_fires[desc.Parent] = true
+			end
+		end
+	end
+	local fire_add_conn = if flowers
+		then flowers.DescendantAdded:Connect(function(desc)
+			if desc.Name == "FireParticles" and desc.Parent and desc.Parent:IsA"BasePart"then
+				ant_fires[desc.Parent] = true
+			end
+		end)
+		else nil
+	local fire_rem_conn = if flowers
+		then flowers.DescendantRemoving:Connect(function(desc)
+			if desc.Name == "FireParticles" and desc.Parent then
+				ant_fires[desc.Parent] = nil
+			end
 		end)
 		else nil
 
@@ -59581,22 +59653,29 @@ if (stingers or starsaw) and now - last_mat >= 0.4 then
 			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
 		end
 
-if (l_door1 and l_door1.BrickColor.Name == "Really red") or (r_door1 and r_door1.BrickColor.Name == "Really red") then
+local prev_lane = mower_lane
+		if (l_door1 and l_door1.BrickColor.Name == "Really red") or (r_door1 and r_door1.BrickColor.Name == "Really red") then
 			mower_lane = "front"
 		elseif (l_door2 and l_door2.BrickColor.Name == "Really red") or (r_door2 and r_door2.BrickColor.Name == "Really red") then
 			mower_lane = "middle"
 		end
+		if mower_lane ~= prev_lane and mower_lane ~= nil then
+			next_move = 0
+		end
 
 if now >= next_move then
-			local avoid = collect_ant_avoid(mower_lane)
-			local chosen: Vector3?
-for _ = 1, 20 do
-				local tx = field_pos.X + math.random(-half_x, half_x)
-				local tz = field_pos.Z + math.random(-half_z, half_z)
-				local cand = Vector3.new(tx, field_pos.Y, tz)
-				if is_safe_point(cand, avoid) then
-					chosen = cand
-					break
+			local avoid = collect_ant_avoid(mower_lane, ant_fires)
+
+local chosen = find_safe_token(field_pos, half_x, half_z, avoid)
+			if not chosen then
+				for _ = 1, 20 do
+					local tx = field_pos.X + math.random(-half_x, half_x)
+					local tz = field_pos.Z + math.random(-half_z, half_z)
+					local cand = Vector3.new(tx, field_pos.Y, tz)
+					if is_safe_point(cand, avoid) then
+						chosen = cand
+						break
+					end
 				end
 			end
 
@@ -59621,10 +59700,16 @@ RunService.Heartbeat:Wait()
 if obs_conn then
 		obs_conn:Disconnect()
 	end
+	if fire_add_conn then
+		fire_add_conn:Disconnect()
+	end
+	if fire_rem_conn then
+		fire_rem_conn:Disconnect()
+	end
 
 State.SprinklersField = nil
 	retry_at = os.clock() + 5
-	return not Context.Cancelled
+	return true
 end)
 
 local function refresh()
