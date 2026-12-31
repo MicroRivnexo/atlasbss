@@ -57184,48 +57184,69 @@ local ax = aw and aw.Eggs
 		return true
 	end
 
-local az, aA, aB = av(aw)
-	if not az or not aA or not aB then
-		ar(`[Present] Skipped: no eligible NPC found (presents={ay}, bees={ac.Bees}, panda={ae.quest_presents_panda})`)
-		return true
-	end
+local az = ac.Console
+for aA = 1, #an do
+		if not ae.autofarm or not ae.quest_enabled or not ae.quest_presents then
+			break
+		end
 
-local aC = ac.Console
-aC.Status(true, `Delivering Present to {az}`)
-	aC.Log(`[Present] Moving to {az} (Presents={ay})`)
+local aB = (ai.Cache() )
+local aC = aB and aB.Eggs
+		local aD = tonumber(aC and (aC.Present or aC.Present)) or 0
+		if aD < 1 then
+			break
+		end
 
-local aD = if az == "Gummy Bear" then "Gummy Mask" else az
-	if not aj.Move(aB.Position, aD) then
-		ap[az] = os.clock() + 30
-		aC.Log(`[Present] Could not reach {az} — skipping 30s`)
-		return false
-	end
+local aE, aF, aG = av(aB)
+		if not aE or not aF or not aG then
+			ar(`[Present] Skipped: no eligible NPC found (presents={aD}, bees={ac.Bees}, panda={ae.quest_presents_panda})`)
+			break
+		end
+
+az.Status(true, `Delivering Present to {aE}`)
+		az.Log(`[Present] Moving to {aE} (Presents={aD})`)
+
+local aH = if aE == "Gummy Bear" then "Gummy Mask" else aE
+		if not aj.Move(aG.Position, aH) then
+			ap[aE] = os.clock() + 30
+			az.Log(`[Present] Could not reach {aE} — skipping 30s`)
+			continue
+		end
 
 task.wait(0.3)
-	ai.Button("NPCs", false, ah, aA)
+		ai.Button("NPCs", false, ah, aF)
 
-local aE = os.clock() + 3.0
-	while not am.Visible and ae.autofarm and ae.quest_presents and os.clock() < aE do
-		ag.Heartbeat:Wait()
-	end
+local aI = os.clock() + 3.0
+		while not am.Visible and ae.autofarm and ae.quest_presents and os.clock() < aI do
+			ag.Heartbeat:Wait()
+		end
 
 if not am.Visible then
-		ap[az] = os.clock() + ao
-		aC.Log(`[Present] Dialog did not open for {az} — skipping 5m`)
-		return true
-	end
+			ap[aE] = os.clock() + ao
+			az.Log(`[Present] Dialog did not open for {aE} — skipping 5m`)
+			continue
+		end
+
+local aJ = string.lower(am.TextBox.Text or "")
+		if string.find(aJ, "translator", 1, true) then
+			ap[aE] = os.clock() + 1800
+			az.Log(`[Present] {aE} needs a Translator — skipping 30m`)
+			continue
+		end
 
 al.DoDialog(true)
-	task.wait(1.0)
+		task.wait(1.0)
 
-local aF = tonumber((ai.Cache().Eggs ).Present) or 0
-	if aF < ay then
-		aC.Log(`[Present] Delivered Present to {az}! ({ay} -> {aF})`)
-		ak.Reset()
-		task.wait(3.0)
-	else
-		ap[az] = os.clock() + ao
-		aC.Log(`[Present] {az} did not accept Present ({ay} -> {aF}) — skipping 5m`)
+local b = tonumber((ai.Cache().Eggs ).Present) or 0
+		if b < aD then
+			az.Log(`[Present] Delivered Present to {aE}! ({aD} -> {b})`)
+			ak.Reset()
+			task.wait(3.0)
+			break
+		else
+			ap[aE] = os.clock() + ao
+			az.Log(`[Present] {aE} did not accept Present ({aD} -> {b}) — skipping 5m`)
+		end
 	end
 
 return true
