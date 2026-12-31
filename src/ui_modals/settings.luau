@@ -6,6 +6,7 @@ const CreateSlider = require("@s/library/elements/slider")
 const CreateSwitch = require("@s/library/elements/switch")
 const CreateDropdown = require("@s/library/elements/dropdown")
 const CreateLabel = require("@s/library/elements/label")
+const CreateButton = require("@s/library/elements/button")
 
 const ShowIf = require("@s/library/show_if")
 const Utils = require("@s/library/utils")
@@ -78,6 +79,8 @@ return function(schema: Types.SchemaTab, note: string?, on_open: (() -> ())?)
 					if kind ~= "dropdown" then
 						instance.Size = UDim2.new(1, 0, 0, 20)
 					end
+				elseif kind == "button" then
+					CreateButton(group, item.Title, item.ID, item.Options)
 				elseif kind == "label" then
 					const label = CreateLabel(group, item.Text, item.ID, item.Options)
 					if item.ID then

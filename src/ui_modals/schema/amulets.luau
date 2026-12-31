@@ -24,8 +24,7 @@ const function build_kb_custom_folders(preset_id: string): { Types.SchemaFolder 
 		UI.Folder("Slot 2: Attack (pick 1)", {
 			UI.Label("— Slot 2: Attack (pick 1) —"),
 			UI.Dropdown("Attack Stat", "amulet_kb_slot_attack", Amulets.KBAttacks, "Any"),
-			UI.Slider("Min Attack", "amulet_kb_slot_attack_min", 0, 1, 1, {
-				Scale = true,
+			UI.Switch("Require +1 Attack (if stat selected)", "amulet_kb_slot_attack_req", true, {
 				Indent = true,
 			}),
 		}, { ShowIf = show_custom }),
@@ -71,23 +70,27 @@ const function build_grouped_custom_folders(def: Amulets.AmuletDef, preset_id: s
 
 		const switch_id = prefix .. stat.Key
 		const items = groups[stat.Group]
-		table.insert(items, UI.Switch(stat.Label, switch_id, false))
-		table.insert(
-			items,
-			UI.Slider("Min", switch_id .. "_min", stat.Min, stat.Max, stat.DefaultMin, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = switch_id },
-			})
-		)
-		table.insert(
-			items,
-			UI.Slider("Max", switch_id .. "_max", stat.Min, stat.Max, stat.DefaultMax, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = switch_id },
-			})
-		)
+		const is_binary = (stat.Max - stat.Min) <= 1
+		const range_text = if is_binary then "[+1]" else `[{stat.Min}-{stat.Max}]`
+		table.insert(items, UI.Switch(`{stat.Label} {range_text}`, switch_id, false))
+		if not is_binary then
+			table.insert(
+				items,
+				UI.Slider("Min", switch_id .. "_min", stat.Min, stat.Max, stat.DefaultMin, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = switch_id },
+				})
+			)
+			table.insert(
+				items,
+				UI.Slider("Max", switch_id .. "_max", stat.Min, stat.Max, stat.DefaultMax, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = switch_id },
+				})
+			)
+		end
 	end
 
 	for _, group_name in group_order do
@@ -103,6 +106,7 @@ const function build_schema(def: Amulets.AmuletDef): Types.SchemaTab
 	const preset_id = `amulet_{def.Id}_preset`
 	const quality_id = `amulet_{def.Id}_quality`
 	const preview_id = `amulet_{def.Id}_preset_preview`
+	const load_id = `amulet_{def.Id}_load_preset`
 
 	const folders: { Types.SchemaFolder } = {
 		UI.Folder("Preset", {
@@ -110,7 +114,10 @@ const function build_schema(def: Amulets.AmuletDef): Types.SchemaTab
 			UI.Dropdown("Quality (for presets)", quality_id, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
-			UI.Label("Mode: Custom — uses slots/stats configured below.", preview_id),
+			UI.Button("Load Preset into Custom", load_id, {
+				Tooltip = "Copies the selected preset & quality into Custom so you can edit individual stats",
+			}),
+			UI.Label("Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max]).", preview_id),
 		}),
 	}
 

@@ -77,7 +77,7 @@ end
 const function find_stat_value(lines: { string }, needle: string, expect_percent: boolean?): number?
 	for _, line in lines do
 		if string.find(line, needle, 1, true) then
-			-- Distinguish generic "pollen" from specific colored/field/tool/ability pollen
+			-- Distinguish generic "pollen" from specific colored/field/tool/ability/specialty pollen
 			if
 				needle == "pollen"
 				and (
@@ -88,8 +88,18 @@ const function find_stat_value(lines: { string }, needle: string, expect_percent
 					or string.find(line, "patch pollen", 1, true)
 					or string.find(line, "from tools", 1, true)
 					or string.find(line, "ability pollen", 1, true)
+					or string.find(line, "bubble pollen", 1, true)
+					or string.find(line, "flame pollen", 1, true)
+					or string.find(line, "bomb pollen", 1, true)
+					or string.find(line, "mark ability", 1, true)
+					or string.find(line, "event bee ability", 1, true)
 				)
 			then
+				continue
+			end
+
+			-- Distinguish generic "bee ability pollen" from "event bee ability pollen"
+			if needle == "bee ability pollen" and string.find(line, "event bee ability", 1, true) then
 				continue
 			end
 
@@ -189,7 +199,7 @@ const function evaluate_kb_custom(def: Amulets.AmuletDef, frame: Instance): (boo
 	const attack_choice = ConfigValues.amulet_kb_slot_attack
 	if type(attack_choice) == "string" and attack_choice ~= "Any" then
 		any_enabled = true
-		const min_val = tonumber(ConfigValues.amulet_kb_slot_attack_min) or 1
+		const min_val = if ConfigValues.amulet_kb_slot_attack_req == false then 0 else 1
 		const key = if attack_choice == "Blue Bee Attack"
 			then "blue_bee_attack"
 			elseif attack_choice == "Red Bee Attack" then "red_bee_attack"
@@ -270,8 +280,9 @@ const function evaluate_amulet(def: Amulets.AmuletDef, frame: Instance): (boolea
 			lines = collect_stat_lines(frame)
 		end
 
-		const min_val = tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min
-		const max_val = tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max
+		const is_binary = (stat.Max - stat.Min) <= 1
+		const min_val = if is_binary then stat.Max else (tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min)
+		const max_val = if is_binary then stat.Max else (tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max)
 		const ok = check_stat(assert(lines), stat, min_val, max_val)
 
 		if ok then

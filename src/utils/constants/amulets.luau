@@ -149,13 +149,13 @@ const Amulets: { AmuletDef } = {
 			},
 			["Red Hive"] = {
 				{ Key = "goo" },
+				{ Key = "instant_goo_conv" },
 				{ Key = "pollen" },
-				{ Key = "honey_from_tokens" },
 			},
 			["White Hive"] = {
 				{ Key = "goo" },
 				{ Key = "white_pollen" },
-				{ Key = "pollen" },
+				{ Key = "honey_from_tokens" },
 			},
 		},
 		{
@@ -229,26 +229,26 @@ const Amulets: { AmuletDef } = {
 			["Blue Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "blue_pollen" },
+				{ Key = "bubble_pollen" },
 				{ Key = "convert_rate" },
-				{ Key = "blue_bee_attack" },
 			},
 			["Red Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "red_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "red_bee_attack" },
+				{ Key = "flame_pollen" },
+				{ Key = "super_crit_power" },
 			},
 			["White Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "white_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "white_bee_attack" },
+				{ Key = "mark_ability_pollen" },
+				{ Key = "instant_white_conv" },
 			},
 			Attack = {
 				{ Key = "capacity" },
 				{ Key = "bee_attack_pct" },
 				{ Key = "crit_chance" },
-				{ Key = "crit_power" },
+				{ Key = "super_crit_power" },
 			},
 		},
 		{
@@ -259,6 +259,10 @@ const Amulets: { AmuletDef } = {
 			stat("blue_bee_attack", "Blue Bee Attack", "blue bee attack", "Attack", 0, 2, 1),
 			stat("red_bee_attack", "Red Bee Attack", "red bee attack", "Attack", 0, 2, 1),
 			stat("white_bee_attack", "Colorless Bee Attack", "colorless bee attack", "Attack", 0, 2, 1),
+			-- Hive Specialty (unique Cog Amulet rolls)
+			stat("bubble_pollen", "Bubble Pollen %", "bubble pollen", "Hive Specialty", 1, 20, 12),
+			stat("flame_pollen", "Flame Pollen %", "flame pollen", "Hive Specialty", 1, 20, 12),
+			stat("bomb_pollen", "Bomb Pollen %", "bomb pollen", "Hive Specialty", 1, 20, 10),
 			-- Pollen & Conversion
 			stat("pollen", "Pollen %", "pollen", "Pollen & Conversion", 1, 30, 10),
 			stat("blue_pollen", "Blue Pollen %", "blue pollen", "Pollen & Conversion", 1, 60, 20),
@@ -266,10 +270,16 @@ const Amulets: { AmuletDef } = {
 			stat("white_pollen", "White Pollen %", "white pollen", "Pollen & Conversion", 1, 60, 20),
 			stat("convert_rate", "Convert Rate %", "convert rate", "Pollen & Conversion", 1, 150, 50),
 			stat("instant_conv", "Instant Conversion %", "instant conversion", "Pollen & Conversion", 1, 20, 5),
+			stat("instant_blue_conv", "Instant Blue Conversion %", "instant blue conversion", "Pollen & Conversion", 1, 5, 2),
+			stat("instant_red_conv", "Instant Red Conversion %", "instant red conversion", "Pollen & Conversion", 1, 5, 2),
+			stat("instant_white_conv", "Instant White Conversion %", "instant white conversion", "Pollen & Conversion", 1, 5, 2),
 			-- Crit & Ability
 			stat("crit_chance", "Critical Chance %", "critical chance", "Crit & Ability", 1, 10, 2),
 			stat("crit_power", "Critical Power %", "critical power", "Crit & Ability", 1, 100, 30),
+			stat("super_crit_power", "Super-Crit Power %", "super-crit power", "Crit & Ability", 1, 25, 15),
 			stat("ability_pollen", "Bee Ability Pollen %", "bee ability pollen", "Crit & Ability", 1, 50, 10),
+			stat("mark_ability_pollen", "Mark Ability Pollen %", "mark ability pollen", "Crit & Ability", 1, 15, 8),
+			stat("event_ability_pollen", "Event Bee Ability Pollen %", "event bee ability pollen", "Crit & Ability", 1, 10, 6),
 			stat("ability_rate", "Bee Ability Rate %", "ability rate", "Crit & Ability", 1, 20, 5),
 		}
 	),
@@ -291,7 +301,7 @@ end
 
 const function FormatPreset(def: AmuletDef, preset: string, quality: string): string
 	if preset == "Custom" then
-		return "Mode: Custom — uses slots/stats configured below."
+		return "Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max])."
 	end
 
 	const rules = def.PresetRules[preset]
@@ -312,12 +322,20 @@ const function FormatPreset(def: AmuletDef, preset: string, quality: string): st
 				end
 			end
 			if sample then
-				table.insert(lines, `• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)}`)
+				const suffix = if string.find(sample.Label, "%", 1, true) or sample.Group == "Fields" then "%" else ""
+				table.insert(
+					lines,
+					`• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)} (wiki: {format_num(sample.Min)}-{format_num(sample.Max)}{suffix})`
+				)
 			end
 		else
 			const s = def.ByKey[rule.Key]
 			if s then
-				table.insert(lines, `• {s.Label}: >= {format_stat_val(s, quality)}`)
+				const suffix = if string.find(s.Label, "%", 1, true) or s.Group == "Fields" then "%" else ""
+				table.insert(
+					lines,
+					`• {s.Label}: >= {format_stat_val(s, quality)} (wiki: {format_num(s.Min)}-{format_num(s.Max)}{suffix})`
+				)
 			end
 		end
 	end
