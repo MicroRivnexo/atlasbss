@@ -1,5 +1,6 @@
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
+const Context = State.Context
 
 const Config = require("@s/core/config")
 const StateConfig = Config.State
@@ -140,9 +141,12 @@ Manager.Add("quest_presents", function()
 
 	const console = assert(State.Console)
 	for _ = 1, #PRESENT_ORDER do
-		if not StateConfig.autofarm or not StateConfig.quest_enabled or not StateConfig.quest_presents then
+		if not StateConfig.autofarm or not StateConfig.quest_enabled or not StateConfig.quest_presents or State.Humanoid.Health <= 0 then
 			break
 		end
+
+		-- Clear Context.Cancelled (Bee Swarm fires DisablePlayerMovement when opening NPC dialogs)
+		Context.Cancelled = nil
 
 		const cur_data = Remotes.Cache() :: any
 		const cur_eggs = cur_data and cur_data.Eggs
@@ -188,8 +192,10 @@ Manager.Add("quest_presents", function()
 			continue
 		end
 
+		Context.Cancelled = nil
 		MenuTask.DoDialog(true)
 		task.wait(1.0)
+		Context.Cancelled = nil
 
 		const after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Present) or 0
 		if after < cur_presents then

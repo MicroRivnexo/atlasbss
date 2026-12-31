@@ -48,7 +48,12 @@ const function DoDialog(give_present: boolean?): boolean
 	end ]]
 
 	while Dialog.Visible and RunService.Heartbeat:Wait() do
-		if Context.Cancelled then
+		if give_present then
+			if not StateConfig.autofarm or not StateConfig.quest_presents or State.Humanoid.Health <= 0 then
+				return false
+			end
+			Context.Cancelled = nil
+		elseif Context.Cancelled then
 			return false
 		end
 
