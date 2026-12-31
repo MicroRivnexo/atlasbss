@@ -315,7 +315,7 @@ Manager.Add("quest_feed", function()
 			const cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
 			const prog = quest.Progress
 			const cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
-			const goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or 0
+			const goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or quest.Amount or 0
 			const needed = goal - cur
 			if needed <= 0 or (eggs[item] or 0) < needed then
 				continue
