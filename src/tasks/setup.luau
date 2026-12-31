@@ -10,6 +10,7 @@ require("@s/tasks/tabs/10.config")
 
 -- main
 require("@s/tasks/main/2.menus")
+require("@s/tasks/main/11.anomalies")
 require("@s/tasks/main/12.crab")
 require("@s/tasks/main/13.sprouts")
 require("@s/tasks/main/14.puffshrooms")
@@ -38,7 +39,6 @@ require("@s/tasks/main/36.planter_field")
 require("@s/tasks/main/37.quests")
 require("@s/tasks/main/38.winds")
 require("@s/tasks/main/39.set_field")
-require("@s/tasks/main/40.anomalies")
 
 -- farm
 require("@s/tasks/farm/1.convert")
