@@ -76,6 +76,8 @@ const function get_quest_field(quest: Types.QuestData): string?
 	return if color == "Any" then StateConfig.field else find_available(PetalFields[color])
 end
 
+local last_logged_key: string? = nil
+
 const function get_target(quest: Types.QuestData): string
 	if quest.Type == "Duped" then
 		return "duped tokens"
@@ -118,11 +120,26 @@ Manager.Add("quests", function(context)
 
 		StateQuests.Current = quest
 		const console = assert(State.Console)
-		console.Status(true, `Auto Quest: Collecting {get_target(quest)} in {field} ({quest.Title})`)
+		const status_msg = `Auto Quest: Collecting {get_target(quest)} in {field} ({quest.Title})`
+		console.Status(true, status_msg)
+
+		const log_key = `{quest.Title}|{quest.NPC or ""}|{field}|{quest.Type}`
+		if log_key ~= last_logged_key then
+			last_logged_key = log_key
+			const npc_label = if quest.NPC then ` [{quest.NPC}]` else ""
+			console.Log(`[Quest]{npc_label} {quest.Title} -> {field} | {quest.Description}`)
+		end
 		return "farm"
 	end
 
 	StateQuests.Current = nil
+	if last_logged_key ~= "__none__" then
+		last_logged_key = "__none__"
+		const console = State.Console
+		if console then
+			console.Log(`[Quest] No runnable field quests (List={#StateQuests.List}, Priority={#StateQuests.Priority})`)
+		end
+	end
 	return true
 end)
 
@@ -139,6 +156,7 @@ Config.OnChange("quest_puffs", PuffshroomsToggle)
 PuffshroomsToggle()
 
 const function refresh()
+	last_logged_key = nil
 	Quests.Reset()
 	Manager.Cancel("quests", StateConfig.quest_enabled, State.Task1, "Cancelled", true)
 end

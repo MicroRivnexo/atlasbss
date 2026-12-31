@@ -239,9 +239,11 @@ const function buy_treats(amount: number): boolean
 
 	const console = assert(State.Console)
 	console.Status(nil, `Auto Quest: Buying x{amount} Treats`)
+	console.Log(`[Quest] Buying x{amount} Treats (cost: {amount * TREAT_COST} honey)`)
 
 	if not Movement.Move(Shops.TreatShop, "Treat Shop") then
 		buy_retry_at = os.clock() + 15
+		console.Log(`[Quest] Treat purchase skipped: failed to reach Treat Shop`)
 		return false
 	end
 
@@ -257,10 +259,12 @@ const function buy_treats(amount: number): boolean
 	const after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Treat) or 0
 	if ok and after > before then
 		buy_retry_at = 0
+		console.Log(`[Quest] Bought Treats: {before} -> {after}`)
 		return true
 	end
 
 	buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
+	console.Log(`[Quest] Treat purchase failed (ok={tostring(ok)}, {before} -> {after}); retry in 60s`)
 	return false
 end
 
@@ -314,6 +318,7 @@ Manager.Add("quest_feed", function()
 
 			last_action = os.clock()
 			console.Status(nil, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
+			console.Log(`[Quest] Feed: {quest.Title} | x{needed} {item} -> {col_key},{row_key} | {quest.Description}`)
 			const _new_count, ok = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
 			if ok then
 				task.wait(0.25)
@@ -348,6 +353,7 @@ Manager.Add("quest_feed", function()
 
 			last_action = os.clock()
 			console.Status(nil, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
+			console.Log(`[Quest] Level: {quest.Title} | lvl {target_level}, x{treats_needed} Treats -> {col_key},{row_key}`)
 			const _new_count, ok = Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
 			if ok then
 				task.wait(0.25)
@@ -366,6 +372,7 @@ Manager.Add("quest_feed", function()
 
 			last_action = os.clock()
 			console.Status(nil, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
+			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {col_key},{row_key} | {quest.Description}`)
 			Remotes.Event.PlayerSettingsEvent("RollToLegendary", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMythic", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMutation", false)
