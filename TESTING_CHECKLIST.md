@@ -38,7 +38,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] Проверить `vicious_daily` / `vicious_ignore` (пока оставлено с `-- TODO`: нужен точный ключ дневного бонуса в `ClientStatCache`).
 
 ### Реализовано (`21.king_beetle.luau`, `22.tunnel_bear.luau`, `24.windy.luau`)
-- [ ] `king_beetle`: проверка `IsMobReady("KingBeetle")`, вход на `Vector3.new(182, 9, 150)`, патруль по периметру арены до убийства / смерти / отмены.
+- [x] `king_beetle`: проверено в игре — убивает King Beetle нормально.
 - [ ] `tunnel_bear`: вход с 1 прыжком + глайдером в пике, затем чистая ходьба `48 → 62` студа до конца туннеля (вход и кайт подтверждены в игре; сбор лута с фильтром высоты/туннеля ждёт проверки при реальном убийстве).
 - [ ] `king_beetle` и `tunnel_bear`: уважают `baby_love` (не заходят к боссу без бафа Baby Love).
 - [ ] `windy`: фильтрация по `windy_min` / `windy_max`, суточный лимит `windy_max_kills`, преследование Windy Bee при смене поля.
@@ -70,8 +70,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ## Этап 4 — Крупные системы
 ### Реализовано (`stickers.luau`, `29.stickers.luau`, `31.quest_feed.luau`, `32.rbc.luau`)
-- [x] `stacker` + `stacker_stickers`: активация Sticker Stacker **стикером** подтверждена в игре *(защита `Star Sign` и `Cub Skin`; fallback на 25 тикетов `stacker_tickets` отдельно ещё проверить)*.
-- [ ] `stacker_discard` + `discard_stickers`: удаление выбранных стикеров (уменьшен кд со 120s до 10s + мгновенный сброс при включении; перепроверить реальное удаление `Elliptic Leaf` в книге).
+- [x] `stacker` + `stacker_stickers` + `stacker_tickets`: проверено в игре — активация стикером и fallback на 25 тикетов работают *(защита `Star Sign` и `Cub Skin`)*.
+- [x] `stacker_discard` + `discard_stickers`: проверено в игре — выбранные стикеры реально удаляются из книги (кд уменьшен со 120s до 10s + мгновенный сброс при включении).
 - [ ] `quest_feed_bees`: выполнение приоритетных квестов `Feed` на минимальной по bond пчеле в своём улье (`ConstructHiveCellFromEgg`), разрешены только безопасные корма (`Treat`, `Strawberry`, `Blueberry`, `SunflowerSeed`, `Pineapple`, `Bitterberry`, `MoonCharm`).
 - [ ] `rbc` (`32.rbc.luau`): базовое подключение к `EnabledTasks.rbc` (слушатели `RoboBearRoundStart`/`RoboBearRoundEnd`), переход на `rbc_best_blue_field` / `StateConfig.field`, надевание маски при `rbc_mask` и фарм активного раунда.
 
@@ -86,7 +86,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [ ] `webhook_nectars`, `webhook_planters`, `webhook_items`, `webhook_drives`: включение/выключение соответствующих секций в embed.
 - [ ] `anonymous`: скрывает ник в вебхуке (`Anonymous`).
 - [ ] `auto_rejoin`: в `beta` перезапускает именно `builds/beta.luau` (проверить вместе с `auto_rejoin_public_fallback`).
-- [ ] Уже работало из коробки (проверить): `webhook_disconnect` + `webhook_disconnect_id`, `mobile_toggle`, `start_minimized`.
+- [x] `mobile_toggle`: проверено в игре (включена по умолчанию).
+- [ ] Уже работало из коробки (проверить): `webhook_disconnect` + `webhook_disconnect_id`, `start_minimized`.
 
 ### Осталось в Этапе 5
 - [ ] `webhook_balloon`, `webhook_console`, `webhook_quest_done`, `webhook_stickers`, `webhook_beequips`, `webhook_dappershop`, `webhook_graph`.
