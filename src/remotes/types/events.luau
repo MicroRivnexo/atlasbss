@@ -9,6 +9,12 @@ export type EquipData = {
 	Category: "Accessory" | "Collector",
 }
 
+export type PurchaseData = {
+	Type: string,
+	Category: "Eggs",
+	Amount: number,
+}
+
 export type EggTypes = {
 	[string]: {
 		DisplayName: string,
@@ -30,7 +36,7 @@ export type Events = {
 
 	-- RemoteFunctions
 	WindShrineDonation: (item: string, amount: number) -> (),
-	ItemPackageEvent: (action: string, data: EquipData) -> boolean,
+	ItemPackageEvent: (action: string, data: EquipData | PurchaseData) -> boolean,
 	ConstructHiveCellFromEgg: (
 		col: number,
 		row: number,

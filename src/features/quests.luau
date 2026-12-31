@@ -1,5 +1,6 @@
 const Types = require("@s/types")
-const StateConfig = require("@s/core/config").State
+const Config = require("@s/core/config")
+const StateConfig = Config.State
 const FieldNames = require("@s/movement/field").FieldNames
 const Items = require("@s/listeners/state").Items
 
@@ -161,6 +162,23 @@ const function get_score(quest: QuestData): number
 	return score
 end
 
+const function get_bear_priority(npc: string?): number
+	if not npc then
+		return 1
+	end
+
+	local name = npc
+	if string.find(npc, "Gummy Bear", 1, true) then
+		name = "Gummy Bear"
+	elseif string.find(npc, "Bee Bear", 1, true) then
+		name = "Bee Bear"
+	end
+
+	const key = "quest_bear_prio_" .. string.lower((string.gsub(name, "%s+", "_")))
+	const val = Config.Values[key]
+	return if type(val) == "number" then val else 1
+end
+
 const function compare(a: QuestData, b: QuestData): boolean
 	--finish the current quest first
 	const current_a, current_b = is_current(a), is_current(b)
@@ -168,7 +186,13 @@ const function compare(a: QuestData, b: QuestData): boolean
 		return current_a
 	end
 
-	--todo quest_bear_priority
+	if StateConfig.quest_bear_priority then
+		const bp_a, bp_b = get_bear_priority(a.NPC), get_bear_priority(b.NPC)
+		if bp_a ~= bp_b then
+			return bp_a > bp_b
+		end
+	end
+
 	const score_a, score_b = get_score(a), get_score(b)
 	if score_a ~= score_b then
 		return score_a > score_b
@@ -322,6 +346,10 @@ const function Refresh()
 						or quest_type == "Donate"
 					then
 						quest.Progress = task_prog
+						table.insert(priority, quest)
+					elseif quest_type == "Level" then
+						quest.Progress = task_prog
+						quest.Amount = task_info.Level
 						table.insert(priority, quest)
 					elseif quest_type == "Puffshrooms" then
 						quest.Field = task_info.Zone

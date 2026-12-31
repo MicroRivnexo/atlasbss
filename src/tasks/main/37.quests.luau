@@ -154,6 +154,7 @@ for _, name in
 		"quest_pollen",
 		"quest_goo",
 		"quest_petals",
+		"quest_bear_priority",
 	}
 do
 	Config.OnChange(name, refresh)

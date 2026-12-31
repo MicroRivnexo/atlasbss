@@ -83,4 +83,8 @@ return function(library: Types.UI)
 	OnChange("amulet_cog_open", function()
 		Modals.AmuletCog(library)
 	end)
+
+	OnChange("quest_bear_priority_open", function()
+		Modals.BearPriority(library)
+	end)
 end

@@ -120,6 +120,10 @@ return {
 	Stickers = require("@s/ui_modals/stickers"),
 
 	Blooms = CreateSettings(require("@s/ui_modals/schema/blooms")),
+	BearPriority = CreateSettings(
+		require("@s/ui_modals/schema/bear_priority"),
+		"Higher number = higher quest priority."
+	),
 	Lobs = CreateSettings(require("@s/ui_modals/schema/lobs")),
 	Petals = CreateSettings(require("@s/ui_modals/schema/petals")),
 	Smiley = CreateSettings(
@@ -154,6 +158,7 @@ return {
 		AmuletSchemas.ant,
 		AmuletSchemas.cog,
 		require("@s/ui_modals/schema/blooms"),
+		require("@s/ui_modals/schema/bear_priority"),
 		require("@s/ui_modals/schema/duped_tokens"),
 		require("@s/ui_modals/schema/lobs"),
 		require("@s/ui_modals/schema/materials"),
