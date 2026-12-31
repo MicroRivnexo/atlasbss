@@ -102,6 +102,7 @@ end
 const function build_schema(def: Amulets.AmuletDef): Types.SchemaTab
 	const preset_id = `amulet_{def.Id}_preset`
 	const quality_id = `amulet_{def.Id}_quality`
+	const preview_id = `amulet_{def.Id}_preset_preview`
 
 	const folders: { Types.SchemaFolder } = {
 		UI.Folder("Preset", {
@@ -109,6 +110,7 @@ const function build_schema(def: Amulets.AmuletDef): Types.SchemaTab
 			UI.Dropdown("Quality (for presets)", quality_id, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
+			UI.Label("Mode: Custom — uses slots/stats configured below.", preview_id),
 		}),
 	}
 

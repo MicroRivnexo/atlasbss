@@ -275,9 +275,60 @@ const Amulets: { AmuletDef } = {
 	),
 }
 
+const function format_num(n: number): string
+	if n >= 1000 then
+		const s = tostring(math.floor(n + 0.5))
+		return (string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2"))
+	end
+	return tostring(n)
+end
+
+const function format_stat_val(s: AmuletStat, quality: string): string
+	const val = Threshold(s, quality)
+	const suffix = if string.find(s.Label, "%", 1, true) or s.Group == "Fields" then "%" else ""
+	return `{format_num(val)}{suffix}`
+end
+
+const function FormatPreset(def: AmuletDef, preset: string, quality: string): string
+	if preset == "Custom" then
+		return "Mode: Custom — uses slots/stats configured below."
+	end
+
+	const rules = def.PresetRules[preset]
+	if not rules then
+		return ""
+	end
+
+	const lines: { string } = { `Required for {preset} ({quality}):` }
+	for _, rule in rules do
+		if rule.AnyOf then
+			const names: { string } = {}
+			local sample: AmuletStat? = nil
+			for _, key in rule.AnyOf do
+				const s = def.ByKey[key]
+				if s then
+					sample = sample or s
+					table.insert(names, s.Label)
+				end
+			end
+			if sample then
+				table.insert(lines, `• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)}`)
+			end
+		else
+			const s = def.ByKey[rule.Key]
+			if s then
+				table.insert(lines, `• {s.Label}: >= {format_stat_val(s, quality)}`)
+			end
+		end
+	end
+
+	return table.concat(lines, "\n")
+end
+
 return {
 	List = Amulets,
 	Threshold = Threshold,
+	FormatPreset = FormatPreset,
 	KBFields = KB_FIELDS,
 	KBAttacks = KB_ATTACKS,
 }

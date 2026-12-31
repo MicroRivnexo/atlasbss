@@ -17,7 +17,7 @@ const function set_value(id: string, value: Types.ConfigValue, silent: boolean?)
 	Config.Set(id, value, silent)
 end
 
-return function(schema: Types.SchemaTab, note: string?)
+return function(schema: Types.SchemaTab, note: string?, on_open: (() -> ())?)
 	local modal_instance: Frame?
 
 	return function(library: Types.UI)
@@ -79,7 +79,11 @@ return function(schema: Types.SchemaTab, note: string?)
 						instance.Size = UDim2.new(1, 0, 0, 20)
 					end
 				elseif kind == "label" then
-					CreateLabel(group, item.Text, item.ID, item.Options)
+					const label = CreateLabel(group, item.Text, item.ID, item.Options)
+					if item.ID then
+						label.AutomaticSize = Enum.AutomaticSize.Y
+						label.TextWrapped = true
+					end
 				end
 			end
 
@@ -105,6 +109,10 @@ return function(schema: Types.SchemaTab, note: string?)
 			if folder.Options and folder.Options.ShowIf then
 				ShowIf.Bind(group, folder.Options.ShowIf)
 			end
+		end
+
+		if on_open then
+			on_open()
 		end
 
 		modal.Instance.Destroying:Once(function()
