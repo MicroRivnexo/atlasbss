@@ -418,9 +418,58 @@ const function try_activate_runes(): boolean
 		const press_ok, press_res = pcall(Remotes.Button, "Runes", false, Player, rune)
 		if not press_ok then
 			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
+			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+			task.wait(1)
+			return true
 		end
+
+		if shape_btn2 then
+			const old_text = tostring(text2)
+			const poll_deadline = os.clock() + 3
+			local new_shape = shape
+			local new_ok = false
+			local new_text: unknown = nil
+			local new_col: unknown = nil
+			local new_dis: unknown = nil
+
+			task.wait(0.5)
+			while os.clock() < poll_deadline do
+				new_shape = tostring(rune:GetAttribute("Shape") or "?")
+				new_ok, new_text, new_col, new_dis = pcall(Remotes.Button, "Runes", true, Player, rune)
+				if new_shape ~= shape or (new_ok and tostring(new_text or "") ~= old_text) then
+					break
+				end
+				task.wait(0.3)
+			end
+
+			console.Log(
+				`[Runes] After shape change {rune.Name}: Shape={new_shape} | text={tostring(new_text)} | col={tostring(new_col)} | dis={tostring(new_dis)}`
+			)
+
+			if
+				StateConfig.runes_activate
+				and new_ok
+				and new_text
+				and new_col ~= "Red"
+				and not new_dis
+				and not is_shape_button(new_text)
+			then
+				console.Status(nil, `Activating Rune {rune.Name}`)
+				console.Log(
+					`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={new_shape}) | {tostring(new_text)}`
+				)
+				const act_ok, act_res = pcall(Remotes.Button, "Runes", false, Player, rune)
+				if not act_ok then
+					console.Log(`[Runes] Activate failed on {rune.Name}: {tostring(act_res)}`)
+				end
+				rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+				task.wait(1.5)
+				return true
+			end
+		end
+
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-		task.wait(1)
+		task.wait(if shape_btn2 then 0.5 else 1.5)
 		return true
 	end
 
@@ -548,7 +597,12 @@ Manager.Add("anomalies", function()
 	end
 
 	if StateConfig.runes_activate or StateConfig.runes_change_shape then
-		try_activate_runes()
+		if try_activate_runes() and StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
+			const bamboo = get_bamboo_minigame()
+			if bamboo then
+				return farm_bamboo_anomaly(bamboo)
+			end
+		end
 	end
 
 	return true
