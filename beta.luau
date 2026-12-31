@@ -49654,15 +49654,16 @@ if type(d) == "boolean" then
 
 if d and not ac.Get"autodig"then
 		ac.Add("autodig", function()
-			while true do
-				if ag.StopDig then
+			while af.autofarm do
+				if ag.StopDig or not ag.Character or not ag.Humanoid or ag.Humanoid.Health <= 0 then
 					task.wait(0.1)
 					continue
 				end
 
-aj(ak.Run, b)
-				local e = aj(ak.GetCollectorCooldown, b)
-				task.wait(e)
+pcall(aj, ak.Run, b)
+				local e, f = pcall(aj, ak.GetCollectorCooldown, b)
+				local g = if e and type(f) == "number" then math.max(f, 0.1) else 0.35
+				task.wait(g)
 			end
 		end)
 	elseif not d then
@@ -55148,7 +55149,11 @@ if h then
 		l:Disconnect()
 	end
 
-ac.SprinklersField = nil
+pcall(function()
+		ac.Humanoid:Move(Vector3.zero, false)
+	end)
+	ac.SprinklersField = nil
+	ac.StopDig = nil
 	aq = os.clock() + 5
 	return true
 end)

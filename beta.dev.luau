@@ -54398,15 +54398,16 @@ if type(value) == "boolean" then
 
 if value and not Tasks.Get"autodig"then
 		Tasks.Add("autodig", function()
-			while true do
-				if State.StopDig then
+			while StateConfig.autofarm do
+				if State.StopDig or not State.Character or not State.Humanoid or State.Humanoid.Health <= 0 then
 					task.wait(0.1)
 					continue
 				end
 
-SecureCall(LocalCollect.Run, Mask)
-				local t = SecureCall(LocalCollect.GetCollectorCooldown, Mask)
-				task.wait(t)
+pcall(SecureCall, LocalCollect.Run, Mask)
+				local ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
+				local wait_t = if ok and type(t) == "number" then math.max(t, 0.1) else 0.35
+				task.wait(wait_t)
 			end
 		end)
 	elseif not value then
@@ -59892,7 +59893,11 @@ if obs_conn then
 		fire_rem_conn:Disconnect()
 	end
 
-State.SprinklersField = nil
+pcall(function()
+		State.Humanoid:Move(Vector3.zero, false)
+	end)
+	State.SprinklersField = nil
+	State.StopDig = nil
 	retry_at = os.clock() + 5
 	return true
 end)
