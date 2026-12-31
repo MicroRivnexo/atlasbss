@@ -57882,23 +57882,27 @@ Manager.Add("king_beetle", function()
 		return true
 	end
 
-if os.clock() < retry_at or not Remotes.IsMobReady"King Beetle Cave"then
-		return true
-	end
+local existing_boss = find_boss()
+
+if not existing_boss then
+		if os.clock() < retry_at or not Remotes.IsMobReady"King Beetle Cave"then
+			return true
+		end
 
 if StateConfig.baby_love and not Remotes.GetBuffInfo"Baby Love"then
-		return true
+			return true
+		end
 	end
 
 local console = assert(State.Console)
-	console.Status(nil, "Killing King Beetle")
+	console.Status(nil, if existing_boss then "Resuming King Beetle" else "Killing King Beetle")
 
-if not walk_to_spawn(SPAWN_POS) then
+if not existing_boss and not walk_to_spawn(SPAWN_POS) then
 		retry_at = os.clock() + FAIL_RETRY
 		return false
 	end
 
-local boss: Model?
+local boss: Model? = existing_boss
 	local wait_end = os.clock() + 6
 	while not boss and not Context.Cancelled and os.clock() < wait_end do
 		boss = find_boss()
@@ -58238,18 +58242,23 @@ Manager.Add("tunnel_bear", function()
 		return true
 	end
 
-if os.clock() < retry_at or not Remotes.IsMobReady"TunnelBear"then
-		return true
-	end
+local existing_boss = find_boss()
+	local already_inside = is_in_tunnel(State.Root.Position) and existing_boss ~= nil
+
+if not already_inside then
+		if os.clock() < retry_at or not Remotes.IsMobReady"TunnelBear"then
+			return true
+		end
 
 if StateConfig.baby_love and not Remotes.GetBuffInfo"Baby Love"then
-		return true
+			return true
+		end
 	end
 
 local console = assert(State.Console)
-	console.Status(nil, "Killing Tunnel Bear")
+	console.Status(nil, if already_inside then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
 
-if not walk_to_spawn() then
+if not already_inside and not walk_to_spawn() then
 		remove_ramp()
 		if StateConfig.autofarm and StateConfig.tunnel_bear then
 			retry_at = os.clock() + FAIL_RETRY
@@ -58257,7 +58266,7 @@ if not walk_to_spawn() then
 		return false
 	end
 
-local boss: Model?
+local boss: Model? = existing_boss
 	local wait_end = os.clock() + 5
 	while not boss and active() and State.Humanoid.Health > 0 and os.clock() < wait_end do
 		boss = find_boss()
@@ -59416,10 +59425,6 @@ Manager.Add("antchallenge", function(context)
 		return true
 	end
 
-if os.clock() < retry_at then
-		return true
-	end
-
 local toy, platform = find_toy"Ant Challenge"
 if not toy or not platform then
 		log_skip"Ant Challenge skipped: toy not found"
@@ -59427,56 +59432,66 @@ return true
 	end
 
 local busy = toy:FindFirstChild"Busy":: BoolValue?
-	if busy and busy:IsA"BoolValue"and busy.Value then
-		log_skip"Ant Challenge skipped: busy"
+	local console = assert(State.Console)
+	local already_in = in_ant_field()
+
+if not already_in then
+		if os.clock() < retry_at then
+			return true
+		end
+
+if busy and busy:IsA"BoolValue"and busy.Value then
+			log_skip"Ant Challenge skipped: busy"
 return true
-	end
+		end
 
 local data = Remotes.Cache()
-	local passes = get_ant_passes(data)
-	if passes < 1 then
+		local passes = get_ant_passes(data)
+		if passes < 1 then
 
 local free_toy, free_plat = find_toy"Free Ant Pass Dispenser"
 if free_toy and free_plat and Toys.GetCooldown("Free Ant Pass Dispenser", free_toy, data) == 0 then
-			Toys.DoToy("Free Ant Pass Dispenser", { Instance = free_toy, Position = free_plat.Position })
-		end
+				Toys.DoToy("Free Ant Pass Dispenser", { Instance = free_toy, Position = free_plat.Position })
+			end
 
 if get_ant_passes(Remotes.Cache()) < 1 then
-			if not try_buy_pass() then
-				log_skip(`Ant Challenge skipped: no Ant Pass (count={get_ant_passes(Remotes.Cache())}, Auto Buy={StateConfig.ant_buy_pass})`)
-				return true
-			end
-			if get_ant_passes(Remotes.Cache()) < 1 then
-				log_skip"Ant Challenge skipped: failed to buy Ant Pass"
+				if not try_buy_pass() then
+					log_skip(`Ant Challenge skipped: no Ant Pass (count={get_ant_passes(Remotes.Cache())}, Auto Buy={StateConfig.ant_buy_pass})`)
+					return true
+				end
+				if get_ant_passes(Remotes.Cache()) < 1 then
+					log_skip"Ant Challenge skipped: failed to buy Ant Pass"
 return true
+				end
 			end
 		end
-	end
 
-local console = assert(State.Console)
-	console.Status(nil, "Starting Ant Challenge")
+console.Status(nil, "Starting Ant Challenge")
 
 if not Movement.Move(platform.Position, "Ant Challenge") then
-		retry_at = os.clock() + RETRY_COOLDOWN
-		return false
-	end
+			retry_at = os.clock() + RETRY_COOLDOWN
+			return false
+		end
 
 task.wait(1.5)
-	if busy and busy:IsA"BoolValue"and busy.Value then
-		return true
-	end
+		if busy and busy:IsA"BoolValue"and busy.Value then
+			return true
+		end
 
 Remotes.Button("Toys", false, Player, toy)
 
 local start_wait = os.clock() + 5
-	while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
-		RunService.Heartbeat:Wait()
-	end
+		while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
+			RunService.Heartbeat:Wait()
+		end
 
 if not in_ant_field() and (not busy or not busy.Value) then
-		console.Status(true, "Failed to activate Ant Challenge")
-		retry_at = os.clock() + RETRY_COOLDOWN
-		return true
+			console.Status(true, "Failed to activate Ant Challenge")
+			retry_at = os.clock() + RETRY_COOLDOWN
+			return true
+		end
+	else
+		console.Status(true, "Resuming active Ant Challenge")
 	end
 
 Field.Set("Ant Field", true)

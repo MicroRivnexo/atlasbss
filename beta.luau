@@ -53138,54 +53138,58 @@ ab.Add("king_beetle", function()
 		return true
 	end
 
-if os.clock() < au or not ak.IsMobReady"King Beetle Cave"then
-		return true
-	end
+local az = av()
+
+if not az then
+		if os.clock() < au or not ak.IsMobReady"King Beetle Cave"then
+			return true
+		end
 
 if af.baby_love and not ak.GetBuffInfo"Baby Love"then
-		return true
+			return true
+		end
 	end
 
-local az = ac.Console
-az.Status(nil, "Killing King Beetle")
+local aA = ac.Console
+aA.Status(nil, if az then "Resuming King Beetle" else "Killing King Beetle")
 
-if not aw(an) then
+if not az and not aw(an) then
 		au = os.clock() + aq
 		return false
 	end
 
-local aA
-local aB = os.clock() + 6
-	while not aA and not ad.Cancelled and os.clock() < aB do
-		aA = av()
-		if not aA then
+local aB= az
+	local aC = os.clock() + 6
+	while not aB and not ad.Cancelled and os.clock() < aC do
+		aB = av()
+		if not aB then
 			ac.Humanoid:MoveTo(an)
 			ai.Heartbeat:Wait()
 		end
 	end
 
-if not aA then
-		az.Log"King Beetle did not spawn (retrying in 30s)"
+if not aB then
+		aA.Log"King Beetle did not spawn (retrying in 30s)"
 au = os.clock() + aq
 		return true
 	end
 
-az.Status(true, "King Beetle engaged — dodging")
+aA.Status(true, "King Beetle engaged — dodging")
 
-local aC = 1
-	local aD = os.clock()
-	local aE = os.clock() + as
+local aD = 1
+	local aE = os.clock()
+	local aF = os.clock() + as
 
-while aA.Parent and ac.Humanoid.Health > 0 and af.autofarm and not ad.Cancelled and os.clock() < aE do
-		local aF = at[aC]
-		local aG = (Vector3.new(aF.X, 0, aF.Z) - Vector3.new(ac.Root.Position.X, 0, ac.Root.Position.Z)).Magnitude
+while aB.Parent and ac.Humanoid.Health > 0 and af.autofarm and not ad.Cancelled and os.clock() < aF do
+		local aG = at[aD]
+		local aH = (Vector3.new(aG.X, 0, aG.Z) - Vector3.new(ac.Root.Position.X, 0, ac.Root.Position.Z)).Magnitude
 
-if aG <= 10 or os.clock() - aD > 1.8 then
-			aC = (aC % #at) + 1
-			aD = os.clock()
+if aH <= 10 or os.clock() - aE > 1.8 then
+			aD = (aD % #at) + 1
+			aE = os.clock()
 		end
 
-ac.Humanoid:MoveTo(at[aC])
+ac.Humanoid:MoveTo(at[aD])
 		ai.Heartbeat:Wait()
 	end
 
@@ -53193,7 +53197,7 @@ if ad.Cancelled then
 		return false
 	end
 
-if ac.Humanoid.Health > 0 and not aA.Parent then
+if ac.Humanoid.Health > 0 and not aB.Parent then
 		ay(ao)
 		au = os.clock() + ar
 	else
@@ -53494,18 +53498,23 @@ ab.Add("tunnel_bear", function()
 		return true
 	end
 
-if os.clock() < aA or not ak.IsMobReady"TunnelBear"then
-		return true
-	end
+local f = aJ()
+	local g = aG(ac.Root.Position) and f ~= nil
+
+if not g then
+		if os.clock() < aA or not ak.IsMobReady"TunnelBear"then
+			return true
+		end
 
 if af.baby_love and not ak.GetBuffInfo"Baby Love"then
-		return true
+			return true
+		end
 	end
 
-local f = ac.Console
-f.Status(nil, "Killing Tunnel Bear")
+local h = ac.Console
+h.Status(nil, if g then "Resuming Tunnel Bear" else "Killing Tunnel Bear")
 
-if not c() then
+if not g and not c() then
 		aD()
 		if af.autofarm and af.tunnel_bear then
 			aA = os.clock() + at
@@ -53513,55 +53522,55 @@ if not c() then
 		return false
 	end
 
-local g
-local h = os.clock() + 5
-	while not g and aE() and ac.Humanoid.Health > 0 and os.clock() < h do
-		g = aJ()
-		if not g then
+local i= f
+	local j = os.clock() + 5
+	while not i and aE() and ac.Humanoid.Health > 0 and os.clock() < j do
+		i = aJ()
+		if not i then
 			ai.Heartbeat:Wait()
 		end
 	end
 
-local i = if g then g:FindFirstChild"HumanoidRootPart"else nil
-	if not g or not i or not i:IsA"BasePart"then
+local k = if i then i:FindFirstChild"HumanoidRootPart"else nil
+	if not i or not k or not k:IsA"BasePart"then
 		aD()
 		if aE() then
-			f.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
+			h.Status(true, "Tunnel Bear did not spawn (retrying in 30s)")
 			aA = os.clock() + at
 		end
 		return true
 	end
 
-f.Status(true, "Tunnel Bear engaged — full-speed kite")
+h.Status(true, "Tunnel Bear engaged — full-speed kite")
 
-local j = i.Position
+local l = k.Position
 
-local k = 1
-	local l = os.clock() + av
-	local m = aF()
+local m = 1
+	local n = os.clock() + av
+	local o = aF()
 
-while g.Parent and i.Parent and ac.Humanoid.Health > 0 and aE() and os.clock() < l do
-		j = i.Position
+while i.Parent and k.Parent and ac.Humanoid.Health > 0 and aE() and os.clock() < n do
+		l = k.Position
 
-local n = ac.Root.Position
-		local o = (
-			Vector3.new(j.X, 0, j.Z)
-			- Vector3.new(n.X, 0, n.Z)
+local p = ac.Root.Position
+		local q = (
+			Vector3.new(l.X, 0, l.Z)
+			- Vector3.new(p.X, 0, p.Z)
 		).Magnitude
 
-if o <= aw then
-			if k == 1 and n.X >= aq - 10 then
-				k = -1
-elseif k == -1 and n.X <= ap + 10 then
-				k = 1
+if q <= aw then
+			if m == 1 and p.X >= aq - 10 then
+				m = -1
+elseif m == -1 and p.X <= ap + 10 then
+				m = 1
 			end
 
-local p = if k == 1 then aq else ap
-			local q = (p - n.X) * k
-			if m and q >= ay then
-				aI(p, 5, true, g, 2)
+local r = if m == 1 then aq else ap
+			local s = (r - p.X) * m
+			if o and s >= ay then
+				aI(r, 5, true, i, 2)
 			else
-				aI(p, 4, false, g)
+				aI(r, 4, false, i)
 			end
 		else
 			aH()
@@ -53577,8 +53586,8 @@ if not aE() then
 		return false
 	end
 
-if ac.Humanoid.Health > 0 and not g.Parent then
-		e(j)
+if ac.Humanoid.Health > 0 and not i.Parent then
+		e(l)
 		aA = os.clock() + au
 	else
 		aA = os.clock() + 2
@@ -54672,10 +54681,6 @@ ab.Add("antchallenge", function(aA)
 		return true
 	end
 
-if os.clock() < aq then
-		return true
-	end
-
 local aB, aC = av"Ant Challenge"
 if not aB or not aC then
 		at"Ant Challenge skipped: toy not found"
@@ -54683,142 +54688,152 @@ return true
 	end
 
 local aD = (aB:FindFirstChild"Busy")
-if aD and aD:IsA"BoolValue"and aD.Value then
-		at"Ant Challenge skipped: busy"
-return true
-	end
+local aE = ac.Console
+local aF = ax()
 
-local aE = aj.Cache()
-	local aF = au(aE)
-	if aF < 1 then
-
-local aG, aH = av"Free Ant Pass Dispenser"
-if aG and aH and am.GetCooldown("Free Ant Pass Dispenser", aG, aE) == 0 then
-			am.DoToy("Free Ant Pass Dispenser", { Instance = aG, Position = aH.Position })
+if not aF then
+		if os.clock() < aq then
+			return true
 		end
+
+if aD and aD:IsA"BoolValue"and aD.Value then
+			at"Ant Challenge skipped: busy"
+return true
+		end
+
+local aG = aj.Cache()
+		local aH = au(aG)
+		if aH < 1 then
+
+local aI, aJ = av"Free Ant Pass Dispenser"
+if aI and aJ and am.GetCooldown("Free Ant Pass Dispenser", aI, aG) == 0 then
+				am.DoToy("Free Ant Pass Dispenser", { Instance = aI, Position = aJ.Position })
+			end
 
 if au(aj.Cache()) < 1 then
-			if not aw() then
-				at(`Ant Challenge skipped: no Ant Pass (count={au(aj.Cache())}, Auto Buy={af.ant_buy_pass})`)
-				return true
-			end
-			if au(aj.Cache()) < 1 then
-				at"Ant Challenge skipped: failed to buy Ant Pass"
+				if not aw() then
+					at(`Ant Challenge skipped: no Ant Pass (count={au(aj.Cache())}, Auto Buy={af.ant_buy_pass})`)
+					return true
+				end
+				if au(aj.Cache()) < 1 then
+					at"Ant Challenge skipped: failed to buy Ant Pass"
 return true
+				end
 			end
 		end
-	end
 
-local aG = ac.Console
-aG.Status(nil, "Starting Ant Challenge")
+aE.Status(nil, "Starting Ant Challenge")
 
 if not ak.Move(aC.Position, "Ant Challenge") then
-		aq = os.clock() + ao
-		return false
-	end
+			aq = os.clock() + ao
+			return false
+		end
 
 task.wait(1.5)
-	if aD and aD:IsA"BoolValue"and aD.Value then
-		return true
-	end
+		if aD and aD:IsA"BoolValue"and aD.Value then
+			return true
+		end
 
 aj.Button("Toys", false, ai, aB)
 
-local aH = os.clock() + 5
-	while not ax() and (not aD or not aD.Value) and af.autofarm and af.ant and os.clock() < aH do
-		ah.Heartbeat:Wait()
-	end
+local aI = os.clock() + 5
+		while not ax() and (not aD or not aD.Value) and af.autofarm and af.ant and os.clock() < aI do
+			ah.Heartbeat:Wait()
+		end
 
 if not ax() and (not aD or not aD.Value) then
-		aG.Status(true, "Failed to activate Ant Challenge")
-		aq = os.clock() + ao
-		return true
+			aE.Status(true, "Failed to activate Ant Challenge")
+			aq = os.clock() + ao
+			return true
+		end
+	else
+		aE.Status(true, "Resuming active Ant Challenge")
 	end
 
 al.Set("Ant Field", true)
-	aG.Status(true, "Farming Ant Challenge")
+	aE.Status(true, "Farming Ant Challenge")
 
-local aI = ac.FieldPosition or ac.Root.Position
-	local aJ = ac.FieldSize or Vector3.new(120, 4, 40)
-	local b = math.max(aJ.X * 0.5 - 4, 10)
-	local c = math.max(aJ.Z * 0.5 - 4, 6)
+local aG = ac.FieldPosition or ac.Root.Position
+	local aH = ac.FieldSize or Vector3.new(120, 4, 40)
+	local aI = math.max(aH.X * 0.5 - 4, 10)
+	local aJ = math.max(aH.Z * 0.5 - 4, 6)
 
-local d
-local e = aB:FindFirstChild"Obstacles"
-local f = if e
-		then e.ChildRemoved:Connect(function()
-			d = nil
+local b
+local c = aB:FindFirstChild"Obstacles"
+local d = if c
+		then c.ChildRemoved:Connect(function()
+			b = nil
 		end)
 		else nil
 
-local g = aB:FindFirstChild"Walls"
-local h = if g then g:FindFirstChild"WallLeft"else nil
-	local i = if g then g:FindFirstChild"WallRight"else nil
-	local j = if h then (h:FindFirstChild"Door1")else nil
-	local k = if i then (i:FindFirstChild"Door1")else nil
-	local l = if h then (h:FindFirstChild"Door2")else nil
-	local m = if i then (i:FindFirstChild"Door2")else nil
+local e = aB:FindFirstChild"Walls"
+local f = if e then e:FindFirstChild"WallLeft"else nil
+	local g = if e then e:FindFirstChild"WallRight"else nil
+	local h = if f then (f:FindFirstChild"Door1")else nil
+	local i = if g then (g:FindFirstChild"Door1")else nil
+	local j = if f then (f:FindFirstChild"Door2")else nil
+	local k = if g then (g:FindFirstChild"Door2")else nil
 
-local n = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
-	local o = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
-	local p = 0
-	local q = 0
-	local r = os.clock() + 300
+local l = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
+	local m = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
+	local n = 0
+	local o = 0
+	local p = os.clock() + 300
 
 while
 		(ax() or (aD ~= nil and aD.Value))
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
-		and os.clock() < r
+		and os.clock() < p
 	do
 
 ad.Cancelled = nil
-		local s = os.clock()
-		if (n or o) and s - q >= 0.4 then
-			q = s
-			an(aA, { Skip = true, Stingers = n, StarSaw = o })
+		local q = os.clock()
+		if (l or m) and q - o >= 0.4 then
+			o = q
+			an(aA, { Skip = true, Stingers = l, StarSaw = m })
 		end
 
-if (j and j.BrickColor.Name == "Really red") or (k and k.BrickColor.Name == "Really red") then
-			d = "front"
-		elseif (l and l.BrickColor.Name == "Really red") or (m and m.BrickColor.Name == "Really red") then
-			d = "middle"
+if (h and h.BrickColor.Name == "Really red") or (i and i.BrickColor.Name == "Really red") then
+			b = "front"
+		elseif (j and j.BrickColor.Name == "Really red") or (k and k.BrickColor.Name == "Really red") then
+			b = "middle"
 		end
 
-if s >= p then
-			local t = az(d)
-			local u
-for v = 1, 20 do
-				local w = aI.X + math.random(-b, b)
-				local x = aI.Z + math.random(-c, c)
-				local y = Vector3.new(w, aI.Y, x)
-				if ay(y, t) then
-					u = y
+if q >= n then
+			local r = az(b)
+			local s
+for t = 1, 20 do
+				local u = aG.X + math.random(-aI, aI)
+				local v = aG.Z + math.random(-aJ, aJ)
+				local w = Vector3.new(u, aG.Y, v)
+				if ay(w, r) then
+					s = w
 					break
 				end
 			end
 
-if u then
-				local v = ac.Root.Position
-				local w = math.sqrt((u.X - v.X) * (u.X - v.X) + (u.Z - v.Z) * (u.Z - v.Z))
-				if w > 5 then
-					local x = w / math.max(ac.Humanoid.WalkSpeed, 16)
-					p = s + math.min(x, 0.8)
-					ac.Humanoid:MoveTo(u)
+if s then
+				local t = ac.Root.Position
+				local u = math.sqrt((s.X - t.X) * (s.X - t.X) + (s.Z - t.Z) * (s.Z - t.Z))
+				if u > 5 then
+					local v = u / math.max(ac.Humanoid.WalkSpeed, 16)
+					n = q + math.min(v, 0.8)
+					ac.Humanoid:MoveTo(s)
 				else
-					p = s + 0.15
+					n = q + 0.15
 				end
 			else
-				p = s + 0.2
+				n = q + 0.2
 			end
 		end
 
 ah.Heartbeat:Wait()
 	end
 
-if f then
-		f:Disconnect()
+if d then
+		d:Disconnect()
 	end
 
 aq = os.clock() + 5
