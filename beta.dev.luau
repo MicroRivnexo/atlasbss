@@ -6390,13 +6390,13 @@ stat("mushroom", "Mushroom Field", "mushroom field pollen", "Fields", 20, 100, 5
 			},
 			["Red Hive"] = {
 				{ Key = "goo" },
+				{ Key = "instant_goo_conv" },
 				{ Key = "pollen" },
-				{ Key = "honey_from_tokens" },
 			},
 			["White Hive"] = {
 				{ Key = "goo" },
 				{ Key = "white_pollen" },
-				{ Key = "pollen" },
+				{ Key = "honey_from_tokens" },
 			},
 		},
 		{
@@ -6470,26 +6470,26 @@ stat("crit_chance", "Critical Chance %", "critical chance", "Combat & Utility", 
 			["Blue Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "blue_pollen" },
+				{ Key = "bubble_pollen" },
 				{ Key = "convert_rate" },
-				{ Key = "blue_bee_attack" },
 			},
 			["Red Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "red_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "red_bee_attack" },
+				{ Key = "flame_pollen" },
+				{ Key = "super_crit_power" },
 			},
 			["White Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "white_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "white_bee_attack" },
+				{ Key = "mark_ability_pollen" },
+				{ Key = "instant_white_conv" },
 			},
 			Attack = {
 				{ Key = "capacity" },
 				{ Key = "bee_attack_pct" },
 				{ Key = "crit_chance" },
-				{ Key = "crit_power" },
+				{ Key = "super_crit_power" },
 			},
 		},
 		{
@@ -6501,16 +6501,26 @@ stat("bee_attack_pct", "Bee Attack %", "bee attack", "Attack", 1, 15, 10),
 			stat("red_bee_attack", "Red Bee Attack", "red bee attack", "Attack", 0, 2, 1),
 			stat("white_bee_attack", "Colorless Bee Attack", "colorless bee attack", "Attack", 0, 2, 1),
 
+stat("bubble_pollen", "Bubble Pollen %", "bubble pollen", "Hive Specialty", 1, 20, 12),
+			stat("flame_pollen", "Flame Pollen %", "flame pollen", "Hive Specialty", 1, 20, 12),
+			stat("bomb_pollen", "Bomb Pollen %", "bomb pollen", "Hive Specialty", 1, 20, 10),
+
 stat("pollen", "Pollen %", "pollen", "Pollen & Conversion", 1, 30, 10),
 			stat("blue_pollen", "Blue Pollen %", "blue pollen", "Pollen & Conversion", 1, 60, 20),
 			stat("red_pollen", "Red Pollen %", "red pollen", "Pollen & Conversion", 1, 60, 20),
 			stat("white_pollen", "White Pollen %", "white pollen", "Pollen & Conversion", 1, 60, 20),
 			stat("convert_rate", "Convert Rate %", "convert rate", "Pollen & Conversion", 1, 150, 50),
 			stat("instant_conv", "Instant Conversion %", "instant conversion", "Pollen & Conversion", 1, 20, 5),
+			stat("instant_blue_conv", "Instant Blue Conversion %", "instant blue conversion", "Pollen & Conversion", 1, 5, 2),
+			stat("instant_red_conv", "Instant Red Conversion %", "instant red conversion", "Pollen & Conversion", 1, 5, 2),
+			stat("instant_white_conv", "Instant White Conversion %", "instant white conversion", "Pollen & Conversion", 1, 5, 2),
 
 stat("crit_chance", "Critical Chance %", "critical chance", "Crit & Ability", 1, 10, 2),
 			stat("crit_power", "Critical Power %", "critical power", "Crit & Ability", 1, 100, 30),
+			stat("super_crit_power", "Super-Crit Power %", "super-crit power", "Crit & Ability", 1, 25, 15),
 			stat("ability_pollen", "Bee Ability Pollen %", "bee ability pollen", "Crit & Ability", 1, 50, 10),
+			stat("mark_ability_pollen", "Mark Ability Pollen %", "mark ability pollen", "Crit & Ability", 1, 15, 8),
+			stat("event_ability_pollen", "Event Bee Ability Pollen %", "event bee ability pollen", "Crit & Ability", 1, 10, 6),
 			stat("ability_rate", "Bee Ability Rate %", "ability rate", "Crit & Ability", 1, 20, 5),
 		}
 	),
@@ -6532,7 +6542,7 @@ end
 
 local function FormatPreset(def: AmuletDef__DARKLUA_TYPE_dJ, preset: string, quality: string): string
 	if preset == "Custom" then
-		return "Mode: Custom — uses slots/stats configured below."
+		return "Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max])."
 	end
 
 local rules = def.PresetRules[preset]
@@ -6553,12 +6563,20 @@ for _, key in rule.AnyOf do
 				end
 			end
 			if sample then
-				table.insert(lines, `• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)}`)
+				local suffix = if string.find(sample.Label, "%", 1, true) or sample.Group == "Fields" then "%" else ""
+				table.insert(
+					lines,
+					`• Any of {table.concat(names, " / ")}: >= {format_stat_val(sample, quality)} (wiki: {format_num(sample.Min)}-{format_num(sample.Max)}{suffix})`
+				)
 			end
 		else
 			local s = def.ByKey[rule.Key]
 			if s then
-				table.insert(lines, `• {s.Label}: >= {format_stat_val(s, quality)}`)
+				local suffix = if string.find(s.Label, "%", 1, true) or s.Group == "Fields" then "%" else ""
+				table.insert(
+					lines,
+					`• {s.Label}: >= {format_stat_val(s, quality)} (wiki: {format_num(s.Min)}-{format_num(s.Max)}{suffix})`
+				)
 			end
 		end
 	end
@@ -6665,8 +6683,17 @@ if
 					or string.find(line, "patch pollen", 1, true)
 					or string.find(line, "from tools", 1, true)
 					or string.find(line, "ability pollen", 1, true)
+					or string.find(line, "bubble pollen", 1, true)
+					or string.find(line, "flame pollen", 1, true)
+					or string.find(line, "bomb pollen", 1, true)
+					or string.find(line, "mark ability", 1, true)
+					or string.find(line, "event bee ability", 1, true)
 				)
 			then
+				continue
+			end
+
+if needle == "bee ability pollen" and string.find(line, "event bee ability", 1, true) then
 				continue
 			end
 
@@ -6761,7 +6788,7 @@ if ConfigValues.amulet_kb_stat_convert_rate == true then
 local attack_choice = ConfigValues.amulet_kb_slot_attack
 	if type(attack_choice) == "string" and attack_choice ~= "Any" then
 		any_enabled = true
-		local min_val = tonumber(ConfigValues.amulet_kb_slot_attack_min) or 1
+		local min_val = if ConfigValues.amulet_kb_slot_attack_req == false then 0 else 1
 		local key = if attack_choice == "Blue Bee Attack"
 			then "blue_bee_attack"
 			elseif attack_choice == "Red Bee Attack" then "red_bee_attack"
@@ -6840,8 +6867,9 @@ any_enabled = true
 			lines = collect_stat_lines(frame)
 		end
 
-local min_val = tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min
-		local max_val = tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max
+local is_binary = (stat.Max - stat.Min) <= 1
+		local min_val = if is_binary then stat.Max else (tonumber(ConfigValues[switch_id .. "_min"]) or stat.Min)
+		local max_val = if is_binary then stat.Max else (tonumber(ConfigValues[switch_id .. "_max"]) or stat.Max)
 		local ok = check_stat(assert(lines), stat, min_val, max_val)
 
 if ok then
@@ -46787,11 +46815,82 @@ end __DARKLUA_BUNDLE_MODULES.aT=function()local v=__DARKLUA_BUNDLE_MODULES.cache
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local TextService = Services.TextService
+local TweenService = Services.TweenService
+
+local CreateConfirm = __DARKLUA_BUNDLE_MODULES.aQ()
+local ShowIf = __DARKLUA_BUNDLE_MODULES.aO()
+local Utils = __DARKLUA_BUNDLE_MODULES.ae()
+local AddCorner = Utils.AddCorner
+
+local CLICK_EFFECT = "rbxassetid://266543268"
+local button_instance: TextButton
+
+return function(parent: Instance, title: string, id: string?, options: ButtonOptions__DARKLUA_TYPE_cc?)
+	if not button_instance then
+		local button = Instance.new"TextButton"
+button_instance = button
+
+button.AutoButtonColor = false
+		button.BorderSizePixel = 0
+		button.ClipsDescendants = true
+		button.Font = Enum.Font.GothamBold
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.TextSize = 13
+		button.Size = UDim2.fromOffset(91, 20)
+		AddCorner(button, 4)
+	end
+
+local instance = button_instance:Clone()
+	Utils.BindMainColor(instance)
+	instance.Text = title
+
+local confirm_msg = if options then options.Confirm else nil
+	local confirm = if confirm_msg then CreateConfirm(title, confirm_msg) else nil
+
+local label_width = TextService:GetTextSize(title, 13, Enum.Font.GothamBold, Vector2.new(300, 0)).X + 20
+	instance.Size = UDim2.fromOffset(label_width, 20)
+
+instance.Activated:Connect(function()
+		local circle = Instance.new"ImageLabel"
+circle.BackgroundTransparency = 1
+		circle.ImageTransparency = 0.5
+		circle.Image = CLICK_EFFECT
+		circle.Parent = instance
+
+local mouse = Services.UserInputService:GetMouseLocation()
+		circle.Position = UDim2.fromOffset(mouse.X - circle.AbsolutePosition.X, mouse.Y - circle.AbsolutePosition.Y)
+
+local effect_size = instance.AbsoluteSize.X * 1.5
+		local tween = TweenService:Create(circle, Utils.Tween16, {
+			Size = UDim2.fromOffset(effect_size, effect_size),
+			Position = UDim2.new(0.5, -effect_size / 2, 0.5, -effect_size / 2),
+			ImageTransparency = 1,
+		})
+
+tween.Completed:Once(function() circle:Destroy() end)
+		tween:Play()
+
+if id and (not confirm or confirm()) then
+			Config.RunAction(id)
+		end
+	end)
+
+ShowIf.Bind(instance, options and options.ShowIf)
+	instance.Parent = parent
+	return instance
+end
+end __DARKLUA_BUNDLE_MODULES.aU=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aU if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aU=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+
+local Config = __DARKLUA_BUNDLE_MODULES.h()
+
 local CreateModal = __DARKLUA_BUNDLE_MODULES.aN()
 local CreateSlider = __DARKLUA_BUNDLE_MODULES.aP()
 local CreateSwitch = __DARKLUA_BUNDLE_MODULES.aR()
 local CreateDropdown = __DARKLUA_BUNDLE_MODULES.aS()
 local CreateLabel = __DARKLUA_BUNDLE_MODULES.aT()
+local CreateButton = __DARKLUA_BUNDLE_MODULES.aU()
 
 local ShowIf = __DARKLUA_BUNDLE_MODULES.aO()
 local Utils = __DARKLUA_BUNDLE_MODULES.ae()
@@ -46864,6 +46963,8 @@ local initial = if type(saved) == "number" then saved else item.Default or item.
 if kind ~= "dropdown" then
 						instance.Size = UDim2.new(1, 0, 0, 20)
 					end
+				elseif kind == "button" then
+					CreateButton(group, item.Title, item.ID, item.Options)
 				elseif kind == "label" then
 					local label = CreateLabel(group, item.Text, item.ID, item.Options)
 					if item.ID then
@@ -46906,7 +47007,7 @@ modal.Instance.Destroying:Once(function()
 		end)
 	end
 end
-end __DARKLUA_BUNDLE_MODULES.aU=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aU if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aU=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.aV=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aV if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aV=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local function tab(
 	title: string,
@@ -47056,9 +47157,9 @@ return {
 	TextBox = textbox,
 	ColorPicker = colorpicker,
 }
-end __DARKLUA_BUNDLE_MODULES.aV=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aV if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aV=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.aW=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aW if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aW=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Amulets = __DARKLUA_BUNDLE_MODULES.A()
 
 local function build_kb_custom_folders(preset_id: string): { SchemaFolder__DARKLUA_TYPE_b7}
@@ -47083,8 +47184,7 @@ return {
 UI.Folder("Slot 2: Attack (pick 1)", {
 			UI.Label"— Slot 2: Attack (pick 1) —",
 			UI.Dropdown("Attack Stat", "amulet_kb_slot_attack", Amulets.KBAttacks, "Any"),
-			UI.Slider("Min Attack", "amulet_kb_slot_attack_min", 0, 1, 1, {
-				Scale = true,
+			UI.Switch("Require +1 Attack (if stat selected)", "amulet_kb_slot_attack_req", true, {
 				Indent = true,
 			}),
 		}, { ShowIf = show_custom }),
@@ -47130,23 +47230,27 @@ for _, stat in def.Stats do
 
 local switch_id = prefix .. stat.Key
 		local items = groups[stat.Group]
-		table.insert(items, UI.Switch(stat.Label, switch_id, false))
-		table.insert(
-			items,
-			UI.Slider("Min", switch_id .. "_min", stat.Min, stat.Max, stat.DefaultMin, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = switch_id },
-			})
-		)
-		table.insert(
-			items,
-			UI.Slider("Max", switch_id .. "_max", stat.Min, stat.Max, stat.DefaultMax, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = switch_id },
-			})
-		)
+		local is_binary = (stat.Max - stat.Min) <= 1
+		local range_text = if is_binary then "[+1]" else `[{stat.Min}-{stat.Max}]`
+		table.insert(items, UI.Switch(`{stat.Label} {range_text}`, switch_id, false))
+		if not is_binary then
+			table.insert(
+				items,
+				UI.Slider("Min", switch_id .. "_min", stat.Min, stat.Max, stat.DefaultMin, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = switch_id },
+				})
+			)
+			table.insert(
+				items,
+				UI.Slider("Max", switch_id .. "_max", stat.Min, stat.Max, stat.DefaultMax, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = switch_id },
+				})
+			)
+		end
 	end
 
 for _, group_name in group_order do
@@ -47162,6 +47266,7 @@ local function build_schema(def: AmuletDef__DARKLUA_TYPE_dJ): SchemaTab__DARKLUA
 local preset_id = `amulet_{def.Id}_preset`
 	local quality_id = `amulet_{def.Id}_quality`
 	local preview_id = `amulet_{def.Id}_preset_preview`
+	local load_id = `amulet_{def.Id}_load_preset`
 
 local folders: { SchemaFolder__DARKLUA_TYPE_b7} = {
 		UI.Folder("Preset", {
@@ -47169,7 +47274,10 @@ local folders: { SchemaFolder__DARKLUA_TYPE_b7} = {
 			UI.Dropdown("Quality (for presets)", quality_id, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
-			UI.Label("Mode: Custom — uses slots/stats configured below.", preview_id),
+			UI.Button("Load Preset into Custom", load_id, {
+				Tooltip = "Copies the selected preset & quality into Custom so you can edit individual stats",
+			}),
+			UI.Label("Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max]).", preview_id),
 		}),
 	}
 
@@ -47190,7 +47298,7 @@ for _, def in Amulets.List do
 end
 
 return schemas
-end __DARKLUA_BUNDLE_MODULES.aW=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aW if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aW=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.aX=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aX if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aX=v end return v.c end end do local function __modImpl()
 return {
 	{
 		Version = "v1.3.0",
@@ -47199,10 +47307,10 @@ return {
 		},
 	},
 }
-end __DARKLUA_BUNDLE_MODULES.aX=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aX if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aX=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.aY=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aY if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aY=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local CreateModal = __DARKLUA_BUNDLE_MODULES.aN()
-local Releases = __DARKLUA_BUNDLE_MODULES.aX()
+local Releases = __DARKLUA_BUNDLE_MODULES.aY()
 
 local function add_row(box: ScrollingFrame, text: string, heading: boolean)
 	local label = Instance.new"TextLabel"
@@ -47241,7 +47349,7 @@ for _, change in release.Changes do
 		end
 	end
 end
-end __DARKLUA_BUNDLE_MODULES.aY=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aY if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aY=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.aZ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aZ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aZ=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local CreateModal = __DARKLUA_BUNDLE_MODULES.aN()
@@ -47302,76 +47410,6 @@ modal.Instance.Destroying:Once(function()
 		modal_instance = nil
 		unsubscribe()
 	end)
-end
-end __DARKLUA_BUNDLE_MODULES.aZ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aZ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aZ=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
-
-local Config = __DARKLUA_BUNDLE_MODULES.h()
-
-local Services = __DARKLUA_BUNDLE_MODULES.a()
-local TextService = Services.TextService
-local TweenService = Services.TweenService
-
-local CreateConfirm = __DARKLUA_BUNDLE_MODULES.aQ()
-local ShowIf = __DARKLUA_BUNDLE_MODULES.aO()
-local Utils = __DARKLUA_BUNDLE_MODULES.ae()
-local AddCorner = Utils.AddCorner
-
-local CLICK_EFFECT = "rbxassetid://266543268"
-local button_instance: TextButton
-
-return function(parent: Instance, title: string, id: string?, options: ButtonOptions__DARKLUA_TYPE_cc?)
-	if not button_instance then
-		local button = Instance.new"TextButton"
-button_instance = button
-
-button.AutoButtonColor = false
-		button.BorderSizePixel = 0
-		button.ClipsDescendants = true
-		button.Font = Enum.Font.GothamBold
-		button.TextColor3 = Color3.new(1, 1, 1)
-		button.TextSize = 13
-		button.Size = UDim2.fromOffset(91, 20)
-		AddCorner(button, 4)
-	end
-
-local instance = button_instance:Clone()
-	Utils.BindMainColor(instance)
-	instance.Text = title
-
-local confirm_msg = if options then options.Confirm else nil
-	local confirm = if confirm_msg then CreateConfirm(title, confirm_msg) else nil
-
-local label_width = TextService:GetTextSize(title, 13, Enum.Font.GothamBold, Vector2.new(300, 0)).X + 20
-	instance.Size = UDim2.fromOffset(label_width, 20)
-
-instance.Activated:Connect(function()
-		local circle = Instance.new"ImageLabel"
-circle.BackgroundTransparency = 1
-		circle.ImageTransparency = 0.5
-		circle.Image = CLICK_EFFECT
-		circle.Parent = instance
-
-local mouse = Services.UserInputService:GetMouseLocation()
-		circle.Position = UDim2.fromOffset(mouse.X - circle.AbsolutePosition.X, mouse.Y - circle.AbsolutePosition.Y)
-
-local effect_size = instance.AbsoluteSize.X * 1.5
-		local tween = TweenService:Create(circle, Utils.Tween16, {
-			Size = UDim2.fromOffset(effect_size, effect_size),
-			Position = UDim2.new(0.5, -effect_size / 2, 0.5, -effect_size / 2),
-			ImageTransparency = 1,
-		})
-
-tween.Completed:Once(function() circle:Destroy() end)
-		tween:Play()
-
-if id and (not confirm or confirm()) then
-			Config.RunAction(id)
-		end
-	end)
-
-ShowIf.Bind(instance, options and options.ShowIf)
-	instance.Parent = parent
-	return instance
 end
 end __DARKLUA_BUNDLE_MODULES.a_=function()local v=__DARKLUA_BUNDLE_MODULES.cache.a_ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.a_=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
@@ -47694,7 +47732,7 @@ local Config = __DARKLUA_BUNDLE_MODULES.h()
 local ShowIf = __DARKLUA_BUNDLE_MODULES.aO()
 local Utils = __DARKLUA_BUNDLE_MODULES.ae()
 
-local CreateButton = __DARKLUA_BUNDLE_MODULES.a_()
+local CreateButton = __DARKLUA_BUNDLE_MODULES.aU()
 local CreateModal = __DARKLUA_BUNDLE_MODULES.aN()
 local CreateFolder = __DARKLUA_BUNDLE_MODULES.a0()
 local CreateSwitch = __DARKLUA_BUNDLE_MODULES.aR()
@@ -47962,7 +48000,7 @@ return {
 }
 end __DARKLUA_BUNDLE_MODULES.a3=function()local v=__DARKLUA_BUNDLE_MODULES.cache.a3 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.a3=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Materials = __DARKLUA_BUNDLE_MODULES.a3()
 
 local passives = {
@@ -48501,7 +48539,7 @@ return {
 }
 end __DARKLUA_BUNDLE_MODULES.a8=function()local v=__DARKLUA_BUNDLE_MODULES.cache.a8 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.a8=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 local Petals = __DARKLUA_BUNDLE_MODULES.a8()
 local Total = #Petals
@@ -48553,7 +48591,7 @@ local icons: { { read Name: string, read Icon: string } } = {
 return icons
 end __DARKLUA_BUNDLE_MODULES.ba=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ba if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ba=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 local Lobs = __DARKLUA_BUNDLE_MODULES.ba()
 local Total = #Lobs
@@ -48581,7 +48619,7 @@ end
 return UI.Tab("Lob Priorities", "", folders)
 end __DARKLUA_BUNDLE_MODULES.bb=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bb if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bb=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 local Petals = __DARKLUA_BUNDLE_MODULES.a8()
 local Total = #Petals
@@ -48623,7 +48661,7 @@ local Conditions: { read [number]: Condition__DARKLUA_TYPE_ek } = {
 return Conditions
 end __DARKLUA_BUNDLE_MODULES.bd=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bd if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bd=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Smiley = __DARKLUA_BUNDLE_MODULES.bd()
 
 local folders: { SchemaFolder__DARKLUA_TYPE_b7} = {}
@@ -48654,7 +48692,7 @@ end
 
 return UI.Tab("Smiley Conditions", "", folders)
 end __DARKLUA_BUNDLE_MODULES.be=function()local v=__DARKLUA_BUNDLE_MODULES.cache.be if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.be=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local DupedTokens = __DARKLUA_BUNDLE_MODULES.T()
 
 local names: { string } = {}
@@ -48677,7 +48715,7 @@ return UI.Tab("Duped Tokens", "", {
 })
 end __DARKLUA_BUNDLE_MODULES.bf=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bf if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bf=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local GameTypes = __DARKLUA_BUNDLE_MODULES.d()
 .MemoryMatchGameTypes
 
@@ -48695,7 +48733,7 @@ table.insert(folders, folder)
 end
 
 return UI.Tab("Memory Match Items Blacklist", "", folders)
-end __DARKLUA_BUNDLE_MODULES.bg=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bg if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bg=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aV()
+end __DARKLUA_BUNDLE_MODULES.bg=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bg if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bg=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local DupedTokens = __DARKLUA_BUNDLE_MODULES.T()
 local Tokens = __DARKLUA_BUNDLE_MODULES.a1()
 
@@ -48720,7 +48758,7 @@ return UI.Tab("Priority Tokens", "", {
 	}),
 })
 end __DARKLUA_BUNDLE_MODULES.bh=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bh if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bh=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 return UI.Tab("Stickers", "", {
 	UI.Folder("Stickers", {
@@ -48729,8 +48767,8 @@ return UI.Tab("Stickers", "", {
 	}),
 })end __DARKLUA_BUNDLE_MODULES.bi=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bi if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bi=v end return v.c end end do local function __modImpl()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
-local CreateSettings = __DARKLUA_BUNDLE_MODULES.aU()
-local AmuletSchemas = __DARKLUA_BUNDLE_MODULES.aW()
+local CreateSettings = __DARKLUA_BUNDLE_MODULES.aV()
+local AmuletSchemas = __DARKLUA_BUNDLE_MODULES.aX()
 local Amulets = __DARKLUA_BUNDLE_MODULES.A()
 
 local function make_amulet_preview(id: string): () -> ()
@@ -48745,6 +48783,7 @@ for _, def in Amulets.List do
 	local preset_id = `amulet_{id}_preset`
 	local quality_id = `amulet_{id}_quality`
 	local preview_id = `amulet_{id}_preset_preview`
+	local load_id = `amulet_{id}_load_preset`
 
 local function update_preview()
 		local ev = Config.GetEvents(preview_id)
@@ -48756,16 +48795,92 @@ local function update_preview()
 		ev.Update(Amulets.FormatPreset(def, preset, quality))
 	end
 
+local function load_preset_into_custom()
+		local preset = tostring(Config.Values[preset_id] or "Custom")
+		local rules = def.PresetRules[preset]
+		if not rules then
+			return
+		end
+
+local quality = tostring(Config.Values[quality_id] or "Good")
+
+if id == "kb" then
+
+Config.Set("amulet_kb_stat_convert_rate", false)
+			Config.Set("amulet_kb_slot_attack", "Any")
+			Config.Set("amulet_kb_slot_attack_req", true)
+			Config.Set("amulet_kb_slot_field1", "Any")
+			Config.Set("amulet_kb_slot_field2", "Any")
+
+local key_to_attack: { [string]: string } = {
+				bee_attack = "Bee Attack",
+				blue_bee_attack = "Blue Bee Attack",
+				red_bee_attack = "Red Bee Attack",
+			}
+			local key_to_field: { [string]: string } = {
+				mushroom = "Mushroom Field",
+				blue_flower = "Blue Flower Field",
+				clover = "Clover Field",
+				strawberry = "Strawberry Field",
+				bamboo = "Bamboo Field",
+			}
+
+local field_slot = 1
+			for _, rule in rules do
+				local key = if rule.AnyOf then rule.AnyOf[1] else rule.Key
+				local s = if key then def.ByKey[key] else nil
+				if not s then
+					continue
+				end
+				local min_val = Amulets.Threshold(s, quality)
+				if key == "convert_rate" then
+					Config.Set("amulet_kb_stat_convert_rate", true)
+					Config.Set("amulet_kb_stat_convert_rate_min", min_val)
+					Config.Set("amulet_kb_stat_convert_rate_max", s.Max)
+				elseif key_to_attack[key] then
+					Config.Set("amulet_kb_slot_attack", key_to_attack[key])
+					Config.Set("amulet_kb_slot_attack_req", min_val >= 1)
+				elseif key_to_field[key] and field_slot <= 2 then
+					Config.Set(`amulet_kb_slot_field{field_slot}`, key_to_field[key])
+					Config.Set(`amulet_kb_slot_field{field_slot}_min`, min_val)
+					field_slot += 1
+				end
+			end
+		else
+			local prefix = `amulet_{id}_stat_`
+			Config.Set(`amulet_{id}_mode`, "All Selected")
+			for _, s in def.Stats do
+				Config.Set(prefix .. s.Key, false)
+			end
+			for _, rule in rules do
+				local key = if rule.AnyOf then rule.AnyOf[1] else rule.Key
+				local s = if key then def.ByKey[key] else nil
+				if not s then
+					continue
+				end
+				Config.Set(prefix .. s.Key, true)
+				if (s.Max - s.Min) > 1 then
+					Config.Set(prefix .. s.Key .. "_min", Amulets.Threshold(s, quality))
+					Config.Set(prefix .. s.Key .. "_max", s.Max)
+				end
+			end
+		end
+
+Config.Set(preset_id, "Custom")
+		update_preview()
+	end
+
 Config.OnChange(preset_id, update_preview)
 	Config.OnChange(quality_id, update_preview)
+	Config.OnChange(load_id, load_preset_into_custom)
 	return update_preview
 end
 
 return {
 
-Changelogs = __DARKLUA_BUNDLE_MODULES.aY(),
+Changelogs = __DARKLUA_BUNDLE_MODULES.aZ(),
 
-DupedTokens = __DARKLUA_BUNDLE_MODULES.aZ(),
+DupedTokens = __DARKLUA_BUNDLE_MODULES.a_(),
 	PriorityTokens = __DARKLUA_BUNDLE_MODULES.a2(),
 
 Materials = __DARKLUA_BUNDLE_MODULES.a5(),
@@ -48917,7 +49032,7 @@ do __DARKLUA_BUNDLE_MODULES.aJ()
 end
 
 return __DARKLUA_BUNDLE_MODULES.bk()
-end __DARKLUA_BUNDLE_MODULES.bl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bl=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aV()
+end __DARKLUA_BUNDLE_MODULES.bl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bl=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 return UI.Tab("Home", "rbxassetid://10723415903", {
 	UI.Folder("Home", {
@@ -48936,7 +49051,7 @@ UI.Folder("Credits", {
 		UI.Button("Copy Discord", "discord_copy"),
 	}, { Right = true, Enabled = true }),
 })
-end __DARKLUA_BUNDLE_MODULES.bm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bm=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aV()
+end __DARKLUA_BUNDLE_MODULES.bm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bm=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local IsBeesmas = __DARKLUA_BUNDLE_MODULES.d()
 .IsBeesmas
@@ -49241,7 +49356,7 @@ UI.Dropdown(
 		}, { Right = true, Enabled_D = true }),
 	}),
 })
-end __DARKLUA_BUNDLE_MODULES.bn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bn=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aV()
+end __DARKLUA_BUNDLE_MODULES.bn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bn=v end return v.c end end do local function __modImpl()local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local IsBeesmas = __DARKLUA_BUNDLE_MODULES.d()
 .IsBeesmas
 
@@ -49378,7 +49493,7 @@ return {
 	"The Planter Of Plenty",
 }
 end __DARKLUA_BUNDLE_MODULES.bp=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bp if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bp=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local QuestPlanters = __DARKLUA_BUNDLE_MODULES.bp()
 local IsBeesmas = __DARKLUA_BUNDLE_MODULES.d()
@@ -49545,7 +49660,7 @@ return {
 }
 end __DARKLUA_BUNDLE_MODULES.bt=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bt if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bt=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 
 local Nectars = __DARKLUA_BUNDLE_MODULES.br()
@@ -49709,7 +49824,7 @@ manual_planter(1),
 	cycle(5),
 })
 end __DARKLUA_BUNDLE_MODULES.bu=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bu if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bu=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local Nectars = __DARKLUA_BUNDLE_MODULES.br()
 local IsBeesmas = __DARKLUA_BUNDLE_MODULES.d()
@@ -49873,7 +49988,7 @@ UI.Folder("Nectar Condenser", {
 
 })
 end __DARKLUA_BUNDLE_MODULES.bv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bv=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 
 return UI.Tab("RBC", "rbxassetid://113324128574355", {
@@ -50017,7 +50132,7 @@ UI.Folder("Amulet Settings", {
 	}, { Right = true }),
 })
 end __DARKLUA_BUNDLE_MODULES.bw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bw=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 return UI.Tab("Webhook", "rbxassetid://10723426722", {
 	UI.Folder("Webhook", {
@@ -50055,7 +50170,7 @@ UI.Folder("Dashboard", {
 	}),
 })
 end __DARKLUA_BUNDLE_MODULES.bx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bx=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local Utils = __DARKLUA_BUNDLE_MODULES.ae()
 
 return UI.Tab("Settings", Utils.SettingsIcon, {
@@ -50137,7 +50252,7 @@ UI.Switch("Hide Duped Tokens", "hide_duped_tokens", false),
 	}, { Right = true, Enabled_D = true }),
 })
 end __DARKLUA_BUNDLE_MODULES.by=function()local v=__DARKLUA_BUNDLE_MODULES.cache.by if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.by=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Autoload = __DARKLUA_BUNDLE_MODULES.aj()
@@ -50188,7 +50303,7 @@ UI.Folder("Import & Export", {
 	}, { Right = true, Enabled_D = true }),
 })
 end __DARKLUA_BUNDLE_MODULES.bz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bz=v end return v.c end end do local function __modImpl()
-local UI = __DARKLUA_BUNDLE_MODULES.aV()
+local UI = __DARKLUA_BUNDLE_MODULES.aW()
 
 local function waypoint_options(folder_name: string): { string }
 	local names = {}
@@ -52076,7 +52191,7 @@ local Services = __DARKLUA_BUNDLE_MODULES.a()
 local GuiService = Services.GuiService
 
 local CreateBarButton = __DARKLUA_BUNDLE_MODULES.aM()
-local CreateButton = __DARKLUA_BUNDLE_MODULES.a_()
+local CreateButton = __DARKLUA_BUNDLE_MODULES.aU()
 local CreateModal = __DARKLUA_BUNDLE_MODULES.aN()
 local CreateSlider = __DARKLUA_BUNDLE_MODULES.aP()
 local CreateSpace = __DARKLUA_BUNDLE_MODULES.bO()
@@ -52317,7 +52432,7 @@ local CreateSwitch = __DARKLUA_BUNDLE_MODULES.aR()
 local CreateDropdown = __DARKLUA_BUNDLE_MODULES.aS()
 local CreateSlider = __DARKLUA_BUNDLE_MODULES.aP()
 local CreateTextBox = __DARKLUA_BUNDLE_MODULES.bP()
-local CreateButton = __DARKLUA_BUNDLE_MODULES.a_()
+local CreateButton = __DARKLUA_BUNDLE_MODULES.aU()
 local CreateColorPicker = __DARKLUA_BUNDLE_MODULES.bQ()
 
 local function set_value(id: string, value: ConfigValue__DARKLUA_TYPE_c, silent: boolean?)

@@ -1991,13 +1991,13 @@ c("mushroom", "Mushroom Field", "mushroom field pollen", "Fields", 20, 100, 50),
 			},
 			["Red Hive"] = {
 				{ Key = "goo" },
+				{ Key = "instant_goo_conv" },
 				{ Key = "pollen" },
-				{ Key = "honey_from_tokens" },
 			},
 			["White Hive"] = {
 				{ Key = "goo" },
 				{ Key = "white_pollen" },
-				{ Key = "pollen" },
+				{ Key = "honey_from_tokens" },
 			},
 		},
 		{
@@ -2071,26 +2071,26 @@ c("crit_chance", "Critical Chance %", "critical chance", "Combat & Utility", 1, 
 			["Blue Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "blue_pollen" },
+				{ Key = "bubble_pollen" },
 				{ Key = "convert_rate" },
-				{ Key = "blue_bee_attack" },
 			},
 			["Red Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "red_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "red_bee_attack" },
+				{ Key = "flame_pollen" },
+				{ Key = "super_crit_power" },
 			},
 			["White Hive"] = {
 				{ Key = "capacity" },
 				{ Key = "white_pollen" },
-				{ Key = "convert_rate" },
-				{ Key = "white_bee_attack" },
+				{ Key = "mark_ability_pollen" },
+				{ Key = "instant_white_conv" },
 			},
 			Attack = {
 				{ Key = "capacity" },
 				{ Key = "bee_attack_pct" },
 				{ Key = "crit_chance" },
-				{ Key = "crit_power" },
+				{ Key = "super_crit_power" },
 			},
 		},
 		{
@@ -2102,16 +2102,26 @@ c("bee_attack_pct", "Bee Attack %", "bee attack", "Attack", 1, 15, 10),
 			c("red_bee_attack", "Red Bee Attack", "red bee attack", "Attack", 0, 2, 1),
 			c("white_bee_attack", "Colorless Bee Attack", "colorless bee attack", "Attack", 0, 2, 1),
 
+c("bubble_pollen", "Bubble Pollen %", "bubble pollen", "Hive Specialty", 1, 20, 12),
+			c("flame_pollen", "Flame Pollen %", "flame pollen", "Hive Specialty", 1, 20, 12),
+			c("bomb_pollen", "Bomb Pollen %", "bomb pollen", "Hive Specialty", 1, 20, 10),
+
 c("pollen", "Pollen %", "pollen", "Pollen & Conversion", 1, 30, 10),
 			c("blue_pollen", "Blue Pollen %", "blue pollen", "Pollen & Conversion", 1, 60, 20),
 			c("red_pollen", "Red Pollen %", "red pollen", "Pollen & Conversion", 1, 60, 20),
 			c("white_pollen", "White Pollen %", "white pollen", "Pollen & Conversion", 1, 60, 20),
 			c("convert_rate", "Convert Rate %", "convert rate", "Pollen & Conversion", 1, 150, 50),
 			c("instant_conv", "Instant Conversion %", "instant conversion", "Pollen & Conversion", 1, 20, 5),
+			c("instant_blue_conv", "Instant Blue Conversion %", "instant blue conversion", "Pollen & Conversion", 1, 5, 2),
+			c("instant_red_conv", "Instant Red Conversion %", "instant red conversion", "Pollen & Conversion", 1, 5, 2),
+			c("instant_white_conv", "Instant White Conversion %", "instant white conversion", "Pollen & Conversion", 1, 5, 2),
 
 c("crit_chance", "Critical Chance %", "critical chance", "Crit & Ability", 1, 10, 2),
 			c("crit_power", "Critical Power %", "critical power", "Crit & Ability", 1, 100, 30),
+			c("super_crit_power", "Super-Crit Power %", "super-crit power", "Crit & Ability", 1, 25, 15),
 			c("ability_pollen", "Bee Ability Pollen %", "bee ability pollen", "Crit & Ability", 1, 50, 10),
+			c("mark_ability_pollen", "Mark Ability Pollen %", "mark ability pollen", "Crit & Ability", 1, 15, 8),
+			c("event_ability_pollen", "Event Bee Ability Pollen %", "event bee ability pollen", "Crit & Ability", 1, 10, 6),
 			c("ability_rate", "Bee Ability Rate %", "ability rate", "Crit & Ability", 1, 20, 5),
 		}
 	),
@@ -2133,7 +2143,7 @@ end
 
 local function l(m, n, o)
 if n == "Custom" then
-		return "Mode: Custom — uses slots/stats configured below."
+		return "Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max])."
 	end
 
 local p = m.PresetRules[n]
@@ -2154,12 +2164,20 @@ for v, w in s.AnyOf do
 				end
 			end
 			if u then
-				table.insert(q, `• Any of {table.concat(t, " / ")}: >= {k(u, o)}`)
+				local v = if string.find(u.Label, "%", 1, true) or u.Group == "Fields" then "%" else ""
+				table.insert(
+					q,
+					`• Any of {table.concat(t, " / ")}: >= {k(u, o)} (wiki: {j(u.Min)}-{j(u.Max)}{v})`
+				)
 			end
 		else
 			local t = m.ByKey[s.Key]
 			if t then
-				table.insert(q, `• {t.Label}: >= {k(t, o)}`)
+				local u = if string.find(t.Label, "%", 1, true) or t.Group == "Fields" then "%" else ""
+				table.insert(
+					q,
+					`• {t.Label}: >= {k(t, o)} (wiki: {j(t.Min)}-{j(t.Max)}{u})`
+				)
 			end
 		end
 	end
@@ -2265,8 +2283,17 @@ if
 					or string.find(u, "patch pollen", 1, true)
 					or string.find(u, "from tools", 1, true)
 					or string.find(u, "ability pollen", 1, true)
+					or string.find(u, "bubble pollen", 1, true)
+					or string.find(u, "flame pollen", 1, true)
+					or string.find(u, "bomb pollen", 1, true)
+					or string.find(u, "mark ability", 1, true)
+					or string.find(u, "event bee ability", 1, true)
 				)
 			then
+				continue
+			end
+
+if r == "bee ability pollen" and string.find(u, "event bee ability", 1, true) then
 				continue
 			end
 
@@ -2361,7 +2388,7 @@ if f.amulet_kb_stat_convert_rate == true then
 local x = f.amulet_kb_slot_attack
 	if type(x) == "string" and x ~= "Any" then
 		w = true
-		local y = tonumber(f.amulet_kb_slot_attack_min) or 1
+		local y = if f.amulet_kb_slot_attack_req == false then 0 else 1
 		local z = if x == "Blue Bee Attack"
 			then "blue_bee_attack"
 			elseif x == "Red Bee Attack" then "red_bee_attack"
@@ -2440,11 +2467,12 @@ A = true
 			D = n(v)
 		end
 
-local H = tonumber(f[G .. "_min"]) or F.Min
-		local I = tonumber(f[G .. "_max"]) or F.Max
-		local J = q(D, F, H, I)
+local H = (F.Max - F.Min) <= 1
+		local I = if H then F.Max else (tonumber(f[G .. "_min"]) or F.Min)
+		local J = if H then F.Max else (tonumber(f[G .. "_max"]) or F.Max)
+		local K = q(D, F, I, J)
 
-if J then
+if K then
 			B = true
 		else
 			C = false
@@ -7576,126 +7604,199 @@ end a.av=function()local ab=a.cache.av if not ab then ab={c=aa()}a.cache.av=ab e
 
 local ac = a.h()
 
+local ad = a.a()
+local ae = ad.TextService
+local af = ad.TweenService
+
+local ag = a.as()
+local ah = a.aq()
+local ai = a.ae()
+local aj = ai.AddCorner
+
+local ak = "rbxassetid://266543268"
+local b
+
+return function(c, d, e, f)
+	if not b then
+		local g = Instance.new"TextButton"
+b = g
+
+g.AutoButtonColor = false
+		g.BorderSizePixel = 0
+		g.ClipsDescendants = true
+		g.Font = Enum.Font.GothamBold
+		g.TextColor3 = Color3.new(1, 1, 1)
+		g.TextSize = 13
+		g.Size = UDim2.fromOffset(91, 20)
+		aj(g, 4)
+	end
+
+local g = b:Clone()
+	ai.BindMainColor(g)
+	g.Text = d
+
+local h = if f then f.Confirm else nil
+	local i = if h then ag(d, h) else nil
+
+local j = ae:GetTextSize(d, 13, Enum.Font.GothamBold, Vector2.new(300, 0)).X + 20
+	g.Size = UDim2.fromOffset(j, 20)
+
+g.Activated:Connect(function()
+		local k = Instance.new"ImageLabel"
+k.BackgroundTransparency = 1
+		k.ImageTransparency = 0.5
+		k.Image = ak
+		k.Parent = g
+
+local l = ad.UserInputService:GetMouseLocation()
+		k.Position = UDim2.fromOffset(l.X - k.AbsolutePosition.X, l.Y - k.AbsolutePosition.Y)
+
+local m = g.AbsoluteSize.X * 1.5
+		local n = af:Create(k, ai.Tween16, {
+			Size = UDim2.fromOffset(m, m),
+			Position = UDim2.new(0.5, -m / 2, 0.5, -m / 2),
+			ImageTransparency = 1,
+		})
+
+n.Completed:Once(function() k:Destroy() end)
+		n:Play()
+
+if e and (not i or i()) then
+			ac.RunAction(e)
+		end
+	end)
+
+ah.Bind(g, f and f.ShowIf)
+	g.Parent = c
+	return g
+end
+end a.aw=function()local ab=a.cache.aw if not ab then ab={c=aa()}a.cache.aw=ab end return ab.c end end do local function aa()a.b()
+
+local ac = a.h()
+
 local ad = a.ap()
 local ae = a.ar()
 local af = a.at()
 local ag = a.au()
 local ah = a.av()
+local ai = a.aw()
 
-local ai = a.aq()
-local aj = a.ae()
-local ak = aj.AddListLayout
+local aj = a.aq()
+local ak = a.ae()
+local b = ak.AddListLayout
 
-local b = 4
+local c = 4
 
-local function c(d, e, f)
-	ac.Set(d, e, f)
+local function d(e, f, g)
+	ac.Set(e, f, g)
 end
 
-return function(d, e, f)
-	local g
+return function(e, f, g)
+	local h
 
-return function(h)
-		if g then
-			g:Destroy()
-			g = nil
+return function(i)
+		if h then
+			h:Destroy()
+			h = nil
 			return
 		end
 
-local i = ad(h.Screen, h.Main, d.Title)
-		g = i.Instance
+local j = ad(i.Screen, i.Main, e.Title)
+		h = j.Instance
 
-local j = i.Box
-		j.TextBox:Destroy()
+local k = j.Box
+		k.TextBox:Destroy()
 
-for k, l in d.Children do
-			local m = l.Children
+for l, m in e.Children do
+			local n = m.Children
 
-if not m or #m == 0 then
+if not n or #n == 0 then
 				continue
 			end
 
-local n = Instance.new"Frame"
-n.AutomaticSize = Enum.AutomaticSize.Y
-			n.BackgroundTransparency = 1
-			n.Size = UDim2.new(1, -20, 0, 0)
-			ak(n, b)
-			n.Parent = j
+local o = Instance.new"Frame"
+o.AutomaticSize = Enum.AutomaticSize.Y
+			o.BackgroundTransparency = 1
+			o.Size = UDim2.new(1, -20, 0, 0)
+			b(o, c)
+			o.Parent = k
 
-if k == 1 then
-				local o = ah(n, e or "Higher priority is farmed first.")
-				if e then
-					o.AutomaticSize = Enum.AutomaticSize.Y
-					o.TextWrapped = true
+if l == 1 then
+				local p = ah(o, f or "Higher priority is farmed first.")
+				if f then
+					p.AutomaticSize = Enum.AutomaticSize.Y
+					p.TextWrapped = true
 				end
 			end
 
-for o, p in m do
-				local q = p.Kind
+for p, q in n do
+				local r = q.Kind
 
-if q == "switch" or q == "slider" or q == "dropdown" then
-					local r = p.ID
-					local s = ac.Values[r]
-					local t
+if r == "switch" or r == "slider" or r == "dropdown" then
+					local s = q.ID
+					local t = ac.Values[s]
+					local u
 
-if q == "switch" then
+if r == "switch" then
 
-t = af(n, p.Title, r, s == true, c, p.Options)
-					elseif q == "slider" then
+u = af(o, q.Title, s, t == true, d, q.Options)
+					elseif r == "slider" then
 
-local u = if type(s) == "number" then s else p.Default or p.Min
-						t = ae(n, p.Title, r, p.Min, p.Max, u, c, p.Options)
-					elseif q == "dropdown" then
-						local u = if s ~= nil then s else p.Default
-						t = ag(n, p.Title, r, p.Values, u, c, p.Options)
+local v = if type(t) == "number" then t else q.Default or q.Min
+						u = ae(o, q.Title, s, q.Min, q.Max, v, d, q.Options)
+					elseif r == "dropdown" then
+						local v = if t ~= nil then t else q.Default
+						u = ag(o, q.Title, s, q.Values, v, d, q.Options)
 					end
 
-if q ~= "dropdown" then
-						t.Size = UDim2.new(1, 0, 0, 20)
+if r ~= "dropdown" then
+						u.Size = UDim2.new(1, 0, 0, 20)
 					end
-				elseif q == "label" then
-					local r = ah(n, p.Text, p.ID, p.Options)
-					if p.ID then
-						r.AutomaticSize = Enum.AutomaticSize.Y
-						r.TextWrapped = true
+				elseif r == "button" then
+					ai(o, q.Title, q.ID, q.Options)
+				elseif r == "label" then
+					local s = ah(o, q.Text, q.ID, q.Options)
+					if q.ID then
+						s.AutomaticSize = Enum.AutomaticSize.Y
+						s.TextWrapped = true
 					end
 				end
 			end
 
-local o
-local p = false
+local p
+local q = false
 
-local function q()
-				if p then
+local function r()
+				if q then
 					return
 				end
 
-p = true
+q = true
 				task.defer(function()
-					p = false
+					q = false
 
-if n.Parent then
-						o(true)
+if o.Parent then
+						p(true)
 					end
 				end)
 			end
 
-o = ai.Track(n, q).ApplyPending
-			if l.Options and l.Options.ShowIf then
-				ai.Bind(n, l.Options.ShowIf)
+p = aj.Track(o, r).ApplyPending
+			if m.Options and m.Options.ShowIf then
+				aj.Bind(o, m.Options.ShowIf)
 			end
 		end
 
-if f then
-			f()
+if g then
+			g()
 		end
 
-i.Instance.Destroying:Once(function()
-			g = nil
+j.Instance.Destroying:Once(function()
+			h = nil
 		end)
 	end
 end
-end a.aw=function()local ab=a.cache.aw if not ab then ab={c=aa()}a.cache.aw=ab end return ab.c end end do local function aa()a.b()
+end a.ax=function()local ab=a.cache.ax if not ab then ab={c=aa()}a.cache.ax=ab end return ab.c end end do local function aa()a.b()
 
 local function ac(
 	ad,
@@ -7845,9 +7946,9 @@ return {
 	TextBox = b,
 	ColorPicker = c,
 }
-end a.ax=function()local ab=a.cache.ax if not ab then ab={c=aa()}a.cache.ax=ab end return ab.c end end do local function aa()a.b()
+end a.ay=function()local ab=a.cache.ay if not ab then ab={c=aa()}a.cache.ay=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 local ad = a.A()
 
 local function ae(af)
@@ -7872,8 +7973,7 @@ return {
 ac.Folder("Slot 2: Attack (pick 1)", {
 			ac.Label"— Slot 2: Attack (pick 1) —",
 			ac.Dropdown("Attack Stat", "amulet_kb_slot_attack", ad.KBAttacks, "Any"),
-			ac.Slider("Min Attack", "amulet_kb_slot_attack_min", 0, 1, 1, {
-				Scale = true,
+			ac.Switch("Require +1 Attack (if stat selected)", "amulet_kb_slot_attack_req", true, {
 				Indent = true,
 			}),
 		}, { ShowIf = ag }),
@@ -7919,23 +8019,27 @@ for d, e in ag.Stats do
 
 local f = aj .. e.Key
 		local g = c[e.Group]
-		table.insert(g, ac.Switch(e.Label, f, false))
-		table.insert(
-			g,
-			ac.Slider("Min", f .. "_min", e.Min, e.Max, e.DefaultMin, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = f },
-			})
-		)
-		table.insert(
-			g,
-			ac.Slider("Max", f .. "_max", e.Min, e.Max, e.DefaultMax, {
-				Scale = true,
-				Indent = true,
-				ShowIf = { Id = f },
-			})
-		)
+		local h = (e.Max - e.Min) <= 1
+		local i = if h then "[+1]" else `[{e.Min}-{e.Max}]`
+		table.insert(g, ac.Switch(`{e.Label} {i}`, f, false))
+		if not h then
+			table.insert(
+				g,
+				ac.Slider("Min", f .. "_min", e.Min, e.Max, e.DefaultMin, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = f },
+				})
+			)
+			table.insert(
+				g,
+				ac.Slider("Max", f .. "_max", e.Min, e.Max, e.DefaultMax, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = f },
+				})
+			)
+		end
 	end
 
 for d, e in b do
@@ -7951,26 +8055,30 @@ local function ag(ah)
 local ai = `amulet_{ah.Id}_preset`
 	local aj = `amulet_{ah.Id}_quality`
 	local ak = `amulet_{ah.Id}_preset_preview`
+	local b = `amulet_{ah.Id}_load_preset`
 
-local b= {
+local c= {
 		ac.Folder("Preset", {
 			ac.Dropdown("Profile", ai, ah.Presets, "Custom"),
 			ac.Dropdown("Quality (for presets)", aj, { "Any", "Good", "Godroll" }, "Good", {
 				Tooltip = "Any = minimum possible, Good = ~70% of max, Godroll = ~90% of max",
 			}),
-			ac.Label("Mode: Custom — uses slots/stats configured below.", ak),
+			ac.Button("Load Preset into Custom", b, {
+				Tooltip = "Copies the selected preset & quality into Custom so you can edit individual stats",
+			}),
+			ac.Label("Mode: Custom — edit slots/stats below (wiki ranges shown in [min-max]).", ak),
 		}),
 	}
 
-local c = if ah.Id == "kb"
+local d = if ah.Id == "kb"
 		then ae(ai)
 		else af(ah, ai)
 
-for d, e in c do
-		table.insert(b, e)
+for e, f in d do
+		table.insert(c, f)
 	end
 
-return ac.Tab(`{ah.Title} Filter`, "", b)
+return ac.Tab(`{ah.Title} Filter`, "", c)
 end
 
 local ah= {}
@@ -7979,7 +8087,7 @@ for ai, aj in ad.List do
 end
 
 return ah
-end a.ay=function()local ab=a.cache.ay if not ab then ab={c=aa()}a.cache.ay=ab end return ab.c end end do local function aa()
+end a.az=function()local ab=a.cache.az if not ab then ab={c=aa()}a.cache.az=ab end return ab.c end end do local function aa()
 return {
 	{
 		Version = "v1.3.0",
@@ -7988,10 +8096,10 @@ return {
 		},
 	},
 }
-end a.az=function()local ab=a.cache.az if not ab then ab={c=aa()}a.cache.az=ab end return ab.c end end do local function aa()a.b()
+end a.aA=function()local ab=a.cache.aA if not ab then ab={c=aa()}a.cache.aA=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.ap()
-local ad = a.az()
+local ad = a.aA()
 
 local function ae(af, ag, ah)
 	local ai = Instance.new"TextLabel"
@@ -8030,7 +8138,7 @@ for b, c in ak.Changes do
 		end
 	end
 end
-end a.aA=function()local ab=a.cache.aA if not ab then ab={c=aa()}a.cache.aA=ab end return ab.c end end do local function aa()a.b()
+end a.aB=function()local ab=a.cache.aB if not ab then ab={c=aa()}a.cache.aB=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.h()
 local ad = a.ap()
@@ -8091,76 +8199,6 @@ aj.Instance.Destroying:Once(function()
 		ag = nil
 		e()
 	end)
-end
-end a.aB=function()local ab=a.cache.aB if not ab then ab={c=aa()}a.cache.aB=ab end return ab.c end end do local function aa()a.b()
-
-local ac = a.h()
-
-local ad = a.a()
-local ae = ad.TextService
-local af = ad.TweenService
-
-local ag = a.as()
-local ah = a.aq()
-local ai = a.ae()
-local aj = ai.AddCorner
-
-local ak = "rbxassetid://266543268"
-local b
-
-return function(c, d, e, f)
-	if not b then
-		local g = Instance.new"TextButton"
-b = g
-
-g.AutoButtonColor = false
-		g.BorderSizePixel = 0
-		g.ClipsDescendants = true
-		g.Font = Enum.Font.GothamBold
-		g.TextColor3 = Color3.new(1, 1, 1)
-		g.TextSize = 13
-		g.Size = UDim2.fromOffset(91, 20)
-		aj(g, 4)
-	end
-
-local g = b:Clone()
-	ai.BindMainColor(g)
-	g.Text = d
-
-local h = if f then f.Confirm else nil
-	local i = if h then ag(d, h) else nil
-
-local j = ae:GetTextSize(d, 13, Enum.Font.GothamBold, Vector2.new(300, 0)).X + 20
-	g.Size = UDim2.fromOffset(j, 20)
-
-g.Activated:Connect(function()
-		local k = Instance.new"ImageLabel"
-k.BackgroundTransparency = 1
-		k.ImageTransparency = 0.5
-		k.Image = ak
-		k.Parent = g
-
-local l = ad.UserInputService:GetMouseLocation()
-		k.Position = UDim2.fromOffset(l.X - k.AbsolutePosition.X, l.Y - k.AbsolutePosition.Y)
-
-local m = g.AbsoluteSize.X * 1.5
-		local n = af:Create(k, ai.Tween16, {
-			Size = UDim2.fromOffset(m, m),
-			Position = UDim2.new(0.5, -m / 2, 0.5, -m / 2),
-			ImageTransparency = 1,
-		})
-
-n.Completed:Once(function() k:Destroy() end)
-		n:Play()
-
-if e and (not i or i()) then
-			ac.RunAction(e)
-		end
-	end)
-
-ah.Bind(g, f and f.ShowIf)
-	g.Parent = c
-	return g
 end
 end a.aC=function()local ab=a.cache.aC if not ab then ab={c=aa()}a.cache.aC=ab end return ab.c end end do local function aa()a.b()
 
@@ -8473,7 +8511,7 @@ local ac = a.h()
 local ad = a.aq()
 local ae = a.ae()
 
-local af = a.aC()
+local af = a.aw()
 local ag = a.ap()
 local ah = a.aD()
 local ai = a.at()
@@ -8741,7 +8779,7 @@ return {
 }
 end a.aG=function()local ab=a.cache.aG if not ab then ab={c=aa()}a.cache.aG=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 local ad = a.aG()
 
 local ae = {
@@ -9280,7 +9318,7 @@ return {
 }
 end a.aL=function()local ab=a.cache.aL if not ab then ab={c=aa()}a.cache.aL=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 
 local ad = a.aL()
 local ae = #ad
@@ -9332,7 +9370,7 @@ local ab= {
 return ab
 end a.aN=function()local ab=a.cache.aN if not ab then ab={c=aa()}a.cache.aN=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 
 local ad = a.aN()
 local ae = #ad
@@ -9360,7 +9398,7 @@ end
 return ac.Tab("Lob Priorities", "", af)
 end a.aO=function()local ab=a.cache.aO if not ab then ab={c=aa()}a.cache.aO=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 
 local ad = a.aL()
 local ae = #ad
@@ -9402,7 +9440,7 @@ local ab= {
 return ab
 end a.aQ=function()local ab=a.cache.aQ if not ab then ab={c=aa()}a.cache.aQ=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 local ad = a.aQ()
 
 local ae= {}
@@ -9433,7 +9471,7 @@ end
 
 return ac.Tab("Smiley Conditions", "", ae)
 end a.aR=function()local ab=a.cache.aR if not ab then ab={c=aa()}a.cache.aR=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.T()
 
 local ad= {}
@@ -9456,7 +9494,7 @@ return ab.Tab("Duped Tokens", "", {
 })
 end a.aS=function()local ab=a.cache.aS if not ab then ab={c=aa()}a.cache.aS=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 local ad = a.d()
 .MemoryMatchGameTypes
 
@@ -9474,7 +9512,7 @@ table.insert(ae, ah)
 end
 
 return ac.Tab("Memory Match Items Blacklist", "", ae)
-end a.aT=function()local ab=a.cache.aT if not ab then ab={c=aa()}a.cache.aT=ab end return ab.c end end do local function aa()local ab = a.ax()
+end a.aT=function()local ab=a.cache.aT if not ab then ab={c=aa()}a.cache.aT=ab end return ab.c end end do local function aa()local ab = a.ay()
 local ac = a.T()
 local ad = a.aE()
 
@@ -9499,7 +9537,7 @@ return ab.Tab("Priority Tokens", "", {
 	}),
 })
 end a.aU=function()local ab=a.cache.aU if not ab then ab={c=aa()}a.cache.aU=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 
 return ab.Tab("Stickers", "", {
 	ab.Folder("Stickers", {
@@ -9508,8 +9546,8 @@ return ab.Tab("Stickers", "", {
 	}),
 })end a.aV=function()local ab=a.cache.aV if not ab then ab={c=aa()}a.cache.aV=ab end return ab.c end end do local function aa()
 local ab = a.h()
-local ac = a.aw()
-local ad = a.ay()
+local ac = a.ax()
+local ad = a.az()
 local ae = a.A()
 
 local function af(ag)
@@ -9524,27 +9562,104 @@ for ai, aj in ae.List do
 local aj = `amulet_{ag}_preset`
 	local ak = `amulet_{ag}_quality`
 	local b = `amulet_{ag}_preset_preview`
+	local c = `amulet_{ag}_load_preset`
 
-local function c()
-		local d = ab.GetEvents(b)
-		if not d or not d.Update then
+local function d()
+		local e = ab.GetEvents(b)
+		if not e or not e.Update then
 			return
 		end
-		local e = tostring(ab.Values[aj] or "Custom")
-		local f = tostring(ab.Values[ak] or "Good")
-		d.Update(ae.FormatPreset(ai, e, f))
+		local f = tostring(ab.Values[aj] or "Custom")
+		local g = tostring(ab.Values[ak] or "Good")
+		e.Update(ae.FormatPreset(ai, f, g))
 	end
 
-ab.OnChange(aj, c)
-	ab.OnChange(ak, c)
-	return c
+local function e()
+		local f = tostring(ab.Values[aj] or "Custom")
+		local g = ai.PresetRules[f]
+		if not g then
+			return
+		end
+
+local h = tostring(ab.Values[ak] or "Good")
+
+if ag == "kb" then
+
+ab.Set("amulet_kb_stat_convert_rate", false)
+			ab.Set("amulet_kb_slot_attack", "Any")
+			ab.Set("amulet_kb_slot_attack_req", true)
+			ab.Set("amulet_kb_slot_field1", "Any")
+			ab.Set("amulet_kb_slot_field2", "Any")
+
+local i= {
+				bee_attack = "Bee Attack",
+				blue_bee_attack = "Blue Bee Attack",
+				red_bee_attack = "Red Bee Attack",
+			}
+			local j= {
+				mushroom = "Mushroom Field",
+				blue_flower = "Blue Flower Field",
+				clover = "Clover Field",
+				strawberry = "Strawberry Field",
+				bamboo = "Bamboo Field",
+			}
+
+local k = 1
+			for l, m in g do
+				local n = if m.AnyOf then m.AnyOf[1] else m.Key
+				local o = if n then ai.ByKey[n] else nil
+				if not o then
+					continue
+				end
+				local p = ae.Threshold(o, h)
+				if n == "convert_rate" then
+					ab.Set("amulet_kb_stat_convert_rate", true)
+					ab.Set("amulet_kb_stat_convert_rate_min", p)
+					ab.Set("amulet_kb_stat_convert_rate_max", o.Max)
+				elseif i[n] then
+					ab.Set("amulet_kb_slot_attack", i[n])
+					ab.Set("amulet_kb_slot_attack_req", p >= 1)
+				elseif j[n] and k <= 2 then
+					ab.Set(`amulet_kb_slot_field{k}`, j[n])
+					ab.Set(`amulet_kb_slot_field{k}_min`, p)
+					k += 1
+				end
+			end
+		else
+			local i = `amulet_{ag}_stat_`
+			ab.Set(`amulet_{ag}_mode`, "All Selected")
+			for j, k in ai.Stats do
+				ab.Set(i .. k.Key, false)
+			end
+			for j, k in g do
+				local l = if k.AnyOf then k.AnyOf[1] else k.Key
+				local m = if l then ai.ByKey[l] else nil
+				if not m then
+					continue
+				end
+				ab.Set(i .. m.Key, true)
+				if (m.Max - m.Min) > 1 then
+					ab.Set(i .. m.Key .. "_min", ae.Threshold(m, h))
+					ab.Set(i .. m.Key .. "_max", m.Max)
+				end
+			end
+		end
+
+ab.Set(aj, "Custom")
+		d()
+	end
+
+ab.OnChange(aj, d)
+	ab.OnChange(ak, d)
+	ab.OnChange(c, e)
+	return d
 end
 
 return {
 
-Changelogs = a.aA(),
+Changelogs = a.aB(),
 
-DupedTokens = a.aB(),
+DupedTokens = a.aC(),
 	PriorityTokens = a.aF(),
 
 Materials = a.aI(),
@@ -9694,7 +9809,7 @@ a.ai()
 a.al()
 
 return a.aX()
-end a.aY=function()local ab=a.cache.aY if not ab then ab={c=aa()}a.cache.aY=ab end return ab.c end end do local function aa()local ab = a.ax()
+end a.aY=function()local ab=a.cache.aY if not ab then ab={c=aa()}a.cache.aY=ab end return ab.c end end do local function aa()local ab = a.ay()
 
 return ab.Tab("Home", "rbxassetid://10723415903", {
 	ab.Folder("Home", {
@@ -9713,7 +9828,7 @@ ab.Folder("Credits", {
 		ab.Button("Copy Discord", "discord_copy"),
 	}, { Right = true, Enabled = true }),
 })
-end a.aZ=function()local ab=a.cache.aZ if not ab then ab={c=aa()}a.cache.aZ=ab end return ab.c end end do local function aa()local ab = a.ax()
+end a.aZ=function()local ab=a.cache.aZ if not ab then ab={c=aa()}a.cache.aZ=ab end return ab.c end end do local function aa()local ab = a.ay()
 local ac = a.j()
 local ad = a.d()
 .IsBeesmas
@@ -10017,7 +10132,7 @@ ab.Dropdown(
 		}, { Right = true, Enabled_D = true }),
 	}),
 })
-end a.a_=function()local ab=a.cache.a_ if not ab then ab={c=aa()}a.cache.a_=ab end return ab.c end end do local function aa()local ab = a.ax()
+end a.a_=function()local ab=a.cache.a_ if not ab then ab={c=aa()}a.cache.a_=ab end return ab.c end end do local function aa()local ab = a.ay()
 local ac = a.d()
 .IsBeesmas
 
@@ -10154,7 +10269,7 @@ return {
 	"The Planter Of Plenty",
 }
 end a.a1=function()local ab=a.cache.a1 if not ab then ab={c=aa()}a.cache.a1=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.j()
 local ad = a.a1()
 local ae = a.d()
@@ -10321,7 +10436,7 @@ return {
 }
 end a.a5=function()local ab=a.cache.a5 if not ab then ab={c=aa()}a.cache.a5=ab end return ab.c end end do local function aa()a.b()
 
-local ac = a.ax()
+local ac = a.ay()
 local ad = a.j()
 
 local ae = a.a3()
@@ -10485,7 +10600,7 @@ aj(1),
 	ak(5),
 })
 end a.a6=function()local ab=a.cache.a6 if not ab then ab={c=aa()}a.cache.a6=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.j()
 local ad = a.a3()
 local ae = a.d()
@@ -10649,7 +10764,7 @@ ab.Folder("Nectar Condenser", {
 
 })
 end a.a7=function()local ab=a.cache.a7 if not ab then ab={c=aa()}a.cache.a7=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.j()
 
 return ab.Tab("RBC", "rbxassetid://113324128574355", {
@@ -10793,7 +10908,7 @@ ab.Folder("Amulet Settings", {
 	}, { Right = true }),
 })
 end a.a8=function()local ab=a.cache.a8 if not ab then ab={c=aa()}a.cache.a8=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 
 return ab.Tab("Webhook", "rbxassetid://10723426722", {
 	ab.Folder("Webhook", {
@@ -10831,7 +10946,7 @@ ab.Folder("Dashboard", {
 	}),
 })
 end a.a9=function()local ab=a.cache.a9 if not ab then ab={c=aa()}a.cache.a9=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.ae()
 
 return ab.Tab("Settings", ac.SettingsIcon, {
@@ -10913,7 +11028,7 @@ ab.Switch("Hide Duped Tokens", "hide_duped_tokens", false),
 	}, { Right = true, Enabled_D = true }),
 })
 end a.ba=function()local ab=a.cache.ba if not ab then ab={c=aa()}a.cache.ba=ab end return ab.c end end do local function aa()
-local ab = a.ax()
+local ab = a.ay()
 local ac = a.f()
 
 local ad = a.aj()
@@ -12801,7 +12916,7 @@ local ad = a.a()
 local ae = ad.GuiService
 
 local af = a.ao()
-local ag = a.aC()
+local ag = a.aw()
 local ah = a.ap()
 local ai = a.ar()
 local aj = a.bp()
@@ -13039,7 +13154,7 @@ local aj = a.at()
 local ak = a.au()
 local b = a.ar()
 local c = a.bq()
-local d = a.aC()
+local d = a.aw()
 local e = a.br()
 
 local function f(g, h, i)
