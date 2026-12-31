@@ -1327,7 +1327,7 @@ if q.Type == "Collect Pollen" then
 		else
 			return if e.quest_items then "Items" else nil
 		end
-	elseif q.Type == "Deliver Presents" then
+	elseif q.Type == "Deliver Presents" or q.Type == "Give Presents" then
 		return if e.quest_presents then "Present" else nil
 	elseif q.Type == "Feed Treats" then
 		return if e.quest_feed_bees then "Feed" else nil
