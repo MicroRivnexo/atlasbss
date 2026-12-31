@@ -54740,82 +54740,119 @@ if aA == "front" then
 return aC, aD
 end
 
-local function aA(
-	aB,
-	aC,
+local function aA(aB, aC, aD)
+local aE = aD.X - aC.X
+	local aF = aD.Z - aC.Z
+	local aG = aE * aE + aF * aF
+	if aG <= 1e-4 then
+		local aH = aB.X - aC.X
+		local aI = aB.Z - aC.Z
+		return aH * aH + aI * aI
+	end
+	local aH = math.clamp(((aB.X - aC.X) * aE + (aB.Z - aC.Z) * aF) / aG, 0, 1)
+	local aI = aC.X + aE * aH - aB.X
+	local aJ = aC.Z + aF * aH - aB.Z
+	return aI * aI + aJ * aJ
+end
+
+local function aB(aC, aD, aE)
+for aF, aG in aE do
+		local aH = aG.R * aG.R
+		local aI = aD.X - aG.Pos.X
+		local aJ = aD.Z - aG.Pos.Z
+		if aI * aI + aJ * aJ < aH then
+			return false
+		end
+
+local b = aC.X - aG.Pos.X
+		local c = aC.Z - aG.Pos.Z
+		if b * b + c * c <= aH then
+			continue
+		end
+
+if aA(aG.Pos, aC, aD) < aH then
+			return false
+		end
+	end
+	return true
+end
+
+local function aC(
 	aD,
 	aE,
-	aF
+	aF,
+	aG,
+	aH
 )
-local aG = workspace:FindFirstChild"Collectibles"
-if not aG then
+local aI = workspace:FindFirstChild"Collectibles"
+if not aI then
 		return nil
 	end
 
-local aH = ac.Root.Position
-	local aI = aF or 9
-	local aJ
-local b = math.huge
+local aJ = ac.Root.Position
+	local b = aH or 9
+	local c
+local d = math.huge
 
-for c, d in aG:GetChildren() do
-		if not d:IsA"BasePart"or d.Transparency >= 0.7 then
+for e, f in aI:GetChildren() do
+		if not f:IsA"BasePart"or f.Transparency >= 0.7 then
 			continue
 		end
 
-local e = d.Position
-		if math.abs(e.X - aB.X) > aC or math.abs(e.Z - aB.Z) > aD then
+local g = f.Position
+		if math.abs(g.X - aD.X) > aE or math.abs(g.Z - aD.Z) > aF then
 			continue
 		end
 
-if not ay(e, aE) then
+if not aB(aJ, g, aG) then
 			continue
 		end
 
-local f = e.X - aH.X
-		local g = e.Z - aH.Z
-		local h = f * f + g * g
-		if h > aI and h < b then
-			b = h
-			aJ = e
+local h = g.X - aJ.X
+		local i = g.Z - aJ.Z
+		local j = h * h + i * i
+		if j > b and j < d then
+			d = j
+			c = g
 		end
 	end
 
-return aJ
+return c
 end
 
-ab.Add("antchallenge", function(aB)
+ab.Add("antchallenge", function(aD)
 	if not af.autofarm or not af.ant then
 		ab.EnabledTasks.antchallenge = nil
 		return true
 	end
 
-local aC, aD = av"Ant Challenge"
-if not aC or not aD then
+local aE, aF = av"Ant Challenge"
+if not aE or not aF then
 		at"Ant Challenge skipped: toy not found"
 return true
 	end
 
-local aE = (aC:FindFirstChild"Busy")
-local aF = ac.Console
-local aG = ax()
+local aG = (aE:FindFirstChild"Busy")
+local aH = ac.Console
+local aI = ax()
 
-if not aG then
+if not aI then
 		if os.clock() < aq then
 			return true
 		end
 
-if aE and aE:IsA"BoolValue"and aE.Value then
+if aG and aG:IsA"BoolValue"and aG.Value then
 			at"Ant Challenge skipped: busy"
 return true
 		end
 
-local aH = aj.Cache()
-		local aI = au(aH)
-		if aI < 1 then
+local aJ = aj.Cache()
+		local b = au(aJ)
+		if b < 1 then
 
-local aJ, b = av"Free Ant Pass Dispenser"
-if aJ and b and am.GetCooldown("Free Ant Pass Dispenser", aJ, aH) == 0 then
-				am.DoToy("Free Ant Pass Dispenser", { Instance = aJ, Position = b.Position })
+local c, d = av"Free Ant Pass Dispenser"
+if c and d and am.GetCooldown("Free Ant Pass Dispenser", c, aJ) == 0 then
+				am.DoToy("Free Ant Pass Dispenser", { Instance = c, Position = d.Position })
 			end
 
 if au(aj.Cache()) < 1 then
@@ -54830,177 +54867,226 @@ return true
 			end
 		end
 
-aF.Status(nil, "Starting Ant Challenge")
+aH.Status(nil, "Starting Ant Challenge")
 
-if not ak.Move(aD.Position, "Ant Challenge") then
+if not ak.Move(aF.Position, "Ant Challenge") then
 			aq = os.clock() + ao
 			return false
 		end
 
 task.wait(1.5)
-		if aE and aE:IsA"BoolValue"and aE.Value then
+		if aG and aG:IsA"BoolValue"and aG.Value then
 			return true
 		end
 
-aj.Button("Toys", false, ai, aC)
+aj.Button("Toys", false, ai, aE)
 
-local aJ = os.clock() + 5
-		while not ax() and (not aE or not aE.Value) and af.autofarm and af.ant and os.clock() < aJ do
+local c = os.clock() + 5
+		while not ax() and (not aG or not aG.Value) and af.autofarm and af.ant and os.clock() < c do
 			ah.Heartbeat:Wait()
 		end
 
-if not ax() and (not aE or not aE.Value) then
-			aF.Status(true, "Failed to activate Ant Challenge")
+if not ax() and (not aG or not aG.Value) then
+			aH.Status(true, "Failed to activate Ant Challenge")
 			aq = os.clock() + ao
 			return true
 		end
 	else
-		aF.Status(true, "Resuming active Ant Challenge")
+		aH.Status(true, "Resuming active Ant Challenge")
 	end
 
 al.Set("Ant Field", true)
-	aF.Status(true, "Farming Ant Challenge")
+	aH.Status(true, "Farming Ant Challenge")
 
-local aH = workspace.FlowerZones:FindFirstChild"Ant Field"
-local aI = if aH and aH:IsA"BasePart"then aH.Position else (ac.FieldPosition or ac.Root.Position)
-	local aJ = if aH and aH:IsA"BasePart"then aH.Size else (ac.FieldSize or Vector3.new(120, 4, 40))
-	local b = math.max(aJ.X * 0.5 - 3, 10)
-	local c = math.max(aJ.Z * 0.5 - 3, 6)
+local aJ = workspace.FlowerZones:FindFirstChild"Ant Field"
+local b = if aJ and aJ:IsA"BasePart"then aJ.Position else (ac.FieldPosition or ac.Root.Position)
+	local c = if aJ and aJ:IsA"BasePart"then aJ.Size else (ac.FieldSize or Vector3.new(120, 4, 40))
+	local d = math.max(c.X * 0.5 - 3, 10)
+	local e = math.max(c.Z * 0.5 - 3, 6)
 
-local d
-local e = aC:FindFirstChild"Obstacles"
-local f = if e
-		then e.ChildRemoved:Connect(function()
-			d = nil
+local f
+local g = aE:FindFirstChild"Obstacles"
+local h = if g
+		then g.ChildRemoved:Connect(function()
+			f = nil
 		end)
 		else nil
 
-local g= {}
-	local h = workspace:FindFirstChild"Flowers"
-if h then
-		for i, j in h:GetDescendants() do
-			if j.Name == "FireParticles" and j.Parent and j.Parent:IsA"BasePart"then
-				g[j.Parent] = true
+local i= {}
+	local j = workspace:FindFirstChild"Flowers"
+if j then
+		for k, l in j:GetDescendants() do
+			if l.Name == "FireParticles" and l.Parent and l.Parent:IsA"BasePart"then
+				i[l.Parent] = true
 			end
 		end
 	end
-	local i = if h
-		then h.DescendantAdded:Connect(function(i)
-			if i.Name == "FireParticles" and i.Parent and i.Parent:IsA"BasePart"then
-				g[i.Parent] = true
+	local k = if j
+		then j.DescendantAdded:Connect(function(k)
+			if k.Name == "FireParticles" and k.Parent and k.Parent:IsA"BasePart"then
+				i[k.Parent] = true
 			end
 		end)
 		else nil
-	local j = if h
-		then h.DescendantRemoving:Connect(function(j)
-			if j.Name == "FireParticles" and j.Parent then
-				g[j.Parent] = nil
+	local l = if j
+		then j.DescendantRemoving:Connect(function(l)
+			if l.Name == "FireParticles" and l.Parent then
+				i[l.Parent] = nil
 			end
 		end)
 		else nil
 
-local k = aC:FindFirstChild"Walls"
-local l = if k then k:FindFirstChild"WallLeft"else nil
-	local m = if k then k:FindFirstChild"WallRight"else nil
-	local n = if l then (l:FindFirstChild"Door1")else nil
-	local o = if m then (m:FindFirstChild"Door1")else nil
-	local p = if l then (l:FindFirstChild"Door2")else nil
-	local q = if m then (m:FindFirstChild"Door2")else nil
+local m = aE:FindFirstChild"Walls"
+local n = if m then m:FindFirstChild"WallLeft"else nil
+	local o = if m then m:FindFirstChild"WallRight"else nil
+	local p = if n then (n:FindFirstChild"Door1")else nil
+	local q = if o then (o:FindFirstChild"Door1")else nil
+	local r = if n then (n:FindFirstChild"Door2")else nil
+	local s = if o then (o:FindFirstChild"Door2")else nil
 
-local r = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
-	local s = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
-	local t = aj.LocalCollect
-	local u = ag.ReplicatedStorage.ClickManager
-	local v = (aj.Cache().EquippedSprinkler or "") ~= ""
-	local w = false
-	local x = 0
-	local y = 0
+local t = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
+	local u = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
+	local v = aj.LocalCollect
+	local w = ag.ReplicatedStorage.ClickManager
+	local x = (aj.Cache().EquippedSprinkler or "") ~= ""
+	local y = false
 	local z = 0
-	local A = os.clock() + 300
+	local A = 0
+	local B = 0
+	local C
+local D = os.clock() + 300
 
 while
-		(ax() or (aE ~= nil and aE.Value))
+		(ax() or (aG ~= nil and aG.Value))
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
-		and os.clock() < A
+		and os.clock() < D
 	do
 
 ad.Cancelled = nil
 		ac.StopDig = nil
-		local B = os.clock()
+		local E = os.clock()
 
-if not w and v and ax() and ac.Humanoid.FloorMaterial ~= Enum.Material.Air then
-			w = true
+if not y and x and ax() and ac.Humanoid.FloorMaterial ~= Enum.Material.Air then
+			y = true
 			ac.SprinklersField = "Ant Field"
 			aj.Event.PlayerActivesCommand{ Name = "Sprinkler Builder" }
 end
 
-if B >= x then
-			aj.SecureCall(t.Run, u)
-			local C = aj.SecureCall(t.GetCollectorCooldown, u)
-			x = B + math.max(if type(C) == "number" then C else 0.35, 0.1)
+if E >= z then
+			aj.SecureCall(v.Run, w)
+			local F = aj.SecureCall(v.GetCollectorCooldown, w)
+			z = E + math.max(if type(F) == "number" then F else 0.35, 0.1)
 		end
 
-if (r or s) and B - z >= 0.4 then
-			z = B
-			an(aB, { Skip = true, Stingers = r, StarSaw = s })
+if (t or u) and E - B >= 0.4 then
+			B = E
+			an(aD, { Skip = true, Stingers = t, StarSaw = u })
 		end
 
-local C = d
-		if (n and n.BrickColor.Name == "Really red") or (o and o.BrickColor.Name == "Really red") then
-			d = "front"
-		elseif (p and p.BrickColor.Name == "Really red") or (q and q.BrickColor.Name == "Really red") then
-			d = "middle"
+local F = f
+		if (p and p.BrickColor.Name == "Really red") or (q and q.BrickColor.Name == "Really red") then
+			f = "front"
+		elseif (r and r.BrickColor.Name == "Really red") or (s and s.BrickColor.Name == "Really red") then
+			f = "middle"
 		end
-		if d ~= C and d ~= nil then
-			y = 0
+		if f ~= F and f ~= nil then
+			A = 0
 		end
 
-if B >= y then
-			local D, E = az(d, g)
+local G, H = az(f, i)
+		local I = ac.Root.Position
 
-local F = if E then 9 else 4
-			local G = if E then 0.7 else 0.45
-			local H = aA(aI, b, c, D, F)
-			if not H then
-				for I = 1, 20 do
-					local J = aI.X + math.random(-b, b)
-					local K = aI.Z + math.random(-c, c)
-					local L = Vector3.new(J, aI.Y, K)
-					if ay(L, D) then
-						H = L
+local J = E >= A
+			or (H and not ay(I, G))
+			or (C ~= nil and not aB(I, C, G))
+
+if J then
+
+local K = if H then 9 else 4
+			local L = if H then 0.35 else 0.4
+			local M = aC(b, d, e, G, K)
+
+if not M then
+
+for N = 1, 25 do
+					local O = b.X + math.random(-d, d)
+					local P = b.Z + math.random(-e, e)
+					local Q = Vector3.new(O, b.Y, P)
+					if aB(I, Q, G) then
+						M = Q
 						break
 					end
 				end
 			end
 
-if H then
-				local I = ac.Root.Position
-				local J = math.sqrt((H.X - I.X) * (H.X - I.X) + (H.Z - I.Z) * (H.Z - I.Z))
-				if J > 4 then
-					local K = J / math.max(ac.Humanoid.WalkSpeed, 16)
-					y = B + math.min(K, G)
-					ac.Humanoid:MoveTo(H)
+if not M then
+
+for N = 1, 20 do
+					local O = b.X + math.random(-d, d)
+					local P = b.Z + math.random(-e, e)
+					local Q = Vector3.new(O, b.Y, P)
+					if ay(Q, G) then
+						M = Q
+						break
+					end
+				end
+			end
+
+if not M then
+
+local N
+local O = math.huge
+				for P, Q in G do
+					local R = Q.Pos.X - I.X
+					local S = Q.Pos.Z - I.Z
+					local T = R * R + S * S
+					if T < O then
+						O = T
+						N = Q.Pos
+					end
+				end
+				if N then
+					local P = I.X - N.X
+					local Q = I.Z - N.Z
+					local R = math.sqrt(P * P + Q * Q)
+					if R > 0.1 then
+						M = Vector3.new(
+							math.clamp(I.X + (P / R) * 16, b.X - d, b.X + d),
+							b.Y,
+							math.clamp(I.Z + (Q / R) * 16, b.Z - e, b.Z + e)
+						)
+					end
+				end
+			end
+
+C = M
+			if M then
+				local N = math.sqrt((M.X - I.X) * (M.X - I.X) + (M.Z - I.Z) * (M.Z - I.Z))
+				if N > 4 then
+					local O = N / math.max(ac.Humanoid.WalkSpeed, 16)
+					A = E + math.min(O, L)
+					ac.Humanoid:MoveTo(M)
 				else
-					y = B + 0.12
+					A = E + 0.1
 				end
 			else
-				y = B + 0.15
+				A = E + 0.1
 			end
 		end
 
 ah.Heartbeat:Wait()
 	end
 
-if f then
-		f:Disconnect()
+if h then
+		h:Disconnect()
 	end
-	if i then
-		i:Disconnect()
+	if k then
+		k:Disconnect()
 	end
-	if j then
-		j:Disconnect()
+	if l then
+		l:Disconnect()
 	end
 
 ac.SprinklersField = nil
@@ -55008,15 +55094,15 @@ ac.SprinklersField = nil
 	return true
 end)
 
-local function aB()
+local function aD()
 	aq = 0
-	local aC = af.autofarm and af.ant
-	ab.Cancel("antchallenge", aC, ac.Task1, "Cancelled", true)
+	local aE = af.autofarm and af.ant
+	ab.Cancel("antchallenge", aE, ac.Task1, "Cancelled", true)
 end
 
-aB()
-ae.OnChange("ant", aB)
-ae.OnChange("autofarm", aB)
+aD()
+ae.OnChange("ant", aD)
+ae.OnChange("autofarm", aD)
 return nil
 end a.cy=function()local ab=a.cache.cy if not ab then ab={c=aa()}a.cache.cy=ab end return ab.c end end do local function aa()
 local ab = a.g()
