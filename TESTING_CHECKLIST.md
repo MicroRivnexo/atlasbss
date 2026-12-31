@@ -58,7 +58,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ## Этап 3 — Ивенты и активности
 ### Реализовано (`26.ant.luau`, `27.roboparty.luau`, `28.badges.luau`, `23.toys.luau`)
-- [ ] `ant` + `ant_buy_pass`: покупка пасса при `Bees >= 20` и `Ticket >= 10` (`Ant Pass < 10`), запуск `Ant Challenge`, фарм на `Ant Field` (проверка по позиции на поле и/или бафу).
+- [x] `ant` + `ant_buy_pass`: проверено в игре (Round 12 / Score 60; подхват активного раунда, бесплатный и тикетный пасс, `Auto Dig`, спринклер, `antfire`, газонокосилки с `R = 13`, сбор токенов и фарм квоты без антов). *Дополнительно ждёт проверки на большом хайве.*
 - [ ] `roboparty` + `roboparty_spawn` + `roboparty_mobs_bl`: поиск мобов `Party Cogmower/Cogturret/Mechsquito/Mega Mechsquito`, спавн через `Robo Party Cake`, фарм на поле моба (пропуск `Mountain Top Field`, если активен Mondo).
 - [ ] `gummy_beacon_activate`: раскомментирован в `23.toys.luau` (работает через `Toys.DoToy`).
 - [ ] `badges` + `badges_bl` + `badges_prio`: выбор поля по приоритету (`Highest Level`, `Lowest Level`, `Lowest Pollen Needed`), автовыключение с уведомлением при отсутствии доступных бейджей.

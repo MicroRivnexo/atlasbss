@@ -141,19 +141,19 @@ const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: b
 		end
 	end
 
-	-- Back wall lane (same as atlas v1.lua)
+	-- Back wall lane (R = 13 leaves a clean safe corridor during "front" lawnmower)
 	for x = 20, 160, 20 do
-		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 20 })
+		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 13 })
 	end
 
 	-- Active lawnmower lane from wall doors
 	if mower_lane == "front" then
 		for x = 20, 160, 20 do
-			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 20 })
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 13 })
 		end
 	elseif mower_lane == "middle" then
 		for x = 20, 160, 20 do
-			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 20 })
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 13 })
 		end
 	end
 
