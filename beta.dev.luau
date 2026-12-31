@@ -59454,7 +59454,7 @@ if monsters then
 				has_ants = true
 				local hrp = mob:FindFirstChild"HumanoidRootPart"
 if hrp and hrp:IsA"BasePart"then
-					local r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
+					local r = if string.find(mob.Name, "Giant Ant", 1, true) then 20 else 9
 					table.insert(avoid, { Pos = hrp.Position, R = r })
 				end
 			end
@@ -59555,8 +59555,15 @@ if not is_path_safe(rp, p, avoid) then
 local dx = p.X - rp.X
 		local dz = p.Z - rp.Z
 		local dsq = dx * dx + dz * dz
-		if dsq > min_sq and dsq < best_dist_sq then
-			best_dist_sq = dsq
+		if dsq <= min_sq then
+			continue
+		end
+
+local cdx = p.X - field_pos.X
+		local cdz = p.Z - field_pos.Z
+		local score = dsq + (cdx * cdx + cdz * cdz) * 0.35
+		if score < best_dist_sq then
+			best_dist_sq = score
 			best = p
 		end
 	end
@@ -59754,7 +59761,22 @@ local min_tok_sq = if has_ants then 9 else 4
 
 if not chosen then
 
-for _ = 1, 25 do
+local inner_x = half_x * 0.6
+				local inner_z = half_z * 0.6
+				for _ = 1, 20 do
+					local tx = field_pos.X + math.random(-inner_x, inner_x)
+					local tz = field_pos.Z + math.random(-inner_z, inner_z)
+					local cand = Vector3.new(tx, field_pos.Y, tz)
+					if is_path_safe(rp, cand, avoid) then
+						chosen = cand
+						break
+					end
+				end
+			end
+
+if not chosen then
+
+for _ = 1, 20 do
 					local tx = field_pos.X + math.random(-half_x, half_x)
 					local tz = field_pos.Z + math.random(-half_z, half_z)
 					local cand = Vector3.new(tx, field_pos.Y, tz)

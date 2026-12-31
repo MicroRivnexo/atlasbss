@@ -54710,7 +54710,7 @@ if aE then
 				aD = true
 				local aH = aG:FindFirstChild"HumanoidRootPart"
 if aH and aH:IsA"BasePart"then
-					local aI = if string.find(aG.Name, "Giant Ant", 1, true) then 25 else 15
+					local aI = if string.find(aG.Name, "Giant Ant", 1, true) then 20 else 9
 					table.insert(aC, { Pos = aH.Position, R = aI })
 				end
 			end
@@ -54811,8 +54811,15 @@ if not aB(aJ, g, aG) then
 local h = g.X - aJ.X
 		local i = g.Z - aJ.Z
 		local j = h * h + i * i
-		if j > b and j < d then
-			d = j
+		if j <= b then
+			continue
+		end
+
+local k = g.X - aD.X
+		local l = g.Z - aD.Z
+		local m = j + (k * k + l * l) * 0.35
+		if m < d then
+			d = m
 			c = g
 		end
 	end
@@ -55010,7 +55017,22 @@ local K = if H then 9 else 4
 
 if not M then
 
-for N = 1, 25 do
+local N = d * 0.6
+				local O = e * 0.6
+				for P = 1, 20 do
+					local Q = b.X + math.random(-N, N)
+					local R = b.Z + math.random(-O, O)
+					local S = Vector3.new(Q, b.Y, R)
+					if aB(I, S, G) then
+						M = S
+						break
+					end
+				end
+			end
+
+if not M then
+
+for N = 1, 20 do
 					local O = b.X + math.random(-d, d)
 					local P = b.Z + math.random(-e, e)
 					local Q = Vector3.new(O, b.Y, P)
