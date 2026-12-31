@@ -39,7 +39,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 
 ### Реализовано (`21.king_beetle.luau`, `22.tunnel_bear.luau`, `24.windy.luau`)
 - [ ] `king_beetle`: проверка `IsMobReady("KingBeetle")`, вход на `Vector3.new(182, 9, 150)`, патруль по периметру арены до убийства / смерти / отмены.
-- [ ] `tunnel_bear`: проверка `IsMobReady("TunnelBear")`, вход на `Vector3.new(403, 7, -37)`, кайт назад по туннелю (дистанция 25 стадов).
+- [ ] `tunnel_bear`: вход с 1 прыжком + глайдером в пике, затем чистая ходьба `48 → 62` студа до конца туннеля (вход и кайт подтверждены в игре; сбор лута с фильтром высоты/туннеля ждёт проверки при реальном убийстве).
 - [ ] `king_beetle` и `tunnel_bear`: уважают `baby_love` (не заходят к боссу без бафа Baby Love).
 - [ ] `windy`: фильтрация по `windy_min` / `windy_max`, суточный лимит `windy_max_kills`, преследование Windy Bee при смене поля.
 - [ ] `vials_donate` + `vials_min`: донат 1 `CloudVial` в Wind Shrine при готовности кд и достаточном количестве.
@@ -50,7 +50,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
   - пресеты (`Custom`, `Blue Hive`, `Red Hive`, `White Hive`, `Attack`) + качество (`Any` / `Good` / `Godroll`);
   - в `Custom` для King Beetle — **4 реальных слота** (`Convert Rate`, `Attack 1 из 3`, `Field 1`, `Field 2`);
   - для `Ant` / `Shell` / `Cog` — сгруппированные секции статов (официальная Wiki) + `All Selected` / `Any Selected`.
-- [ ] `crab` + `crab_oil` + `avoidcrab` (`10.crab.luau`): полный цикл убийства Coconut Crab — избегание тела краба (радиус 50), падающих кокосов (`Items.CrabCoconut`), горизонтальных ударов клешнями (X) и периодических свайпов клешней (Z), плюс Stingers/Star Saw/Oil и `baby_love`.
+- [x] `crab` + `crab_oil` + `avoidcrab` (`10.crab.luau`): проверено в игре — убивает Coconut Crab нормально, без урона и смертей (полоса вдоль края поля, отступ от обрыва 10 студов, предсказание зоны удара клешнями и обход кокосов).
 
 ### Осталось в Этапе 2
 - [ ] `windy_degrade` (остановка фарма при деградации лута)
