@@ -56041,9 +56041,11 @@ local aD = tonumber(aC.Honey) or 0
 
 local aE = ac.Console
 aE.Status(nil, `Auto Quest: Buying x{aB} Treats`)
+	aE.Log(`[Quest] Buying x{aB} Treats (cost: {aB * ao} honey)`)
 
 if not ah.Move(ai.TreatShop, "Treat Shop") then
 		as = os.clock() + 15
+		aE.Log(`[Quest] Treat purchase skipped: failed to reach Treat Shop`)
 		return false
 	end
 
@@ -56059,10 +56061,12 @@ local aF = tonumber((ag.Cache().Eggs ).Treat) or 0
 local aH = tonumber((ag.Cache().Eggs ).Treat) or 0
 	if aG and aH > aF then
 		as = 0
+		aE.Log(`[Quest] Bought Treats: {aF} -> {aH}`)
 		return true
 	end
 
 as = os.clock() + aq
+	aE.Log(`[Quest] Treat purchase failed (ok={tostring(aG)}, {aF} -> {aH}); retry in 60s`)
 	return false
 end
 
@@ -56116,6 +56120,7 @@ if not aw() then
 
 ar = os.clock()
 			aD.Status(nil, `Auto Quest: Feeding x{d} {aJ} to bee at {g},{h}`)
+			aD.Log(`[Quest] Feed: {aF.Title} | x{d} {aJ} -> {g},{h} | {aF.Description}`)
 local i, j =ag.Event.ConstructHiveCellFromEgg(e, f, aJ, d, false)
 			if j then
 				task.wait(0.25)
@@ -56150,6 +56155,7 @@ if not aw() then
 
 ar = os.clock()
 			aD.Status(nil, `Auto Quest: Feeding x{c} Treats to level bee at {aJ},{b}`)
+			aD.Log(`[Quest] Level: {aF.Title} | lvl {aG}, x{c} Treats -> {aJ},{b}`)
 local e, f =ag.Event.ConstructHiveCellFromEgg(aH, aI, "Treat", c, false)
 			if f then
 				task.wait(0.25)
@@ -56168,6 +56174,7 @@ local aG, aH, aI, aJ = az()
 
 ar = os.clock()
 			aD.Status(nil, `Auto Quest: Using Royal Jelly on bee at {aI},{aJ}`)
+			aD.Log(`[Quest] RJ: {aF.Title} | RoyalJelly -> {aI},{aJ} | {aF.Description}`)
 			ag.Event.PlayerSettingsEvent("RollToLegendary", false)
 			ag.Event.PlayerSettingsEvent("RollToMythic", false)
 			ag.Event.PlayerSettingsEvent("RollToMutation", false)
@@ -56691,18 +56698,20 @@ if as.Type ~= "Petals" then
 return if au == "Any" then af.field else ap(an[au])
 end
 
-local function as(at)
-if at.Type == "Duped" then
+local as
+
+local function at(au)
+if au.Type == "Duped" then
 		return "duped tokens"
-	elseif at.Type == "Goo" then
+	elseif au.Type == "Goo" then
 		return "goo"
 	end
 
-local au = if at.Type == "Petals" then "petals" else "pollen"
-	return if at.Color then `{string.lower(at.Color)} {au}` else au
+local av = if au.Type == "Petals" then "petals" else "pollen"
+	return if au.Color then `{string.lower(au.Color)} {av}` else av
 end
 
-ac.Add("quests", function(at)
+ac.Add("quests", function(au)
 	ag.Refresh()
 	table.clear(ai)
 
@@ -56711,54 +56720,70 @@ if af.winds_farm and af.winds_ignore_quests and am() then
 		return true
 	end
 
-for au, av in ah.List do
-		local aw = ar(av)
-		if not aw then
+for av, aw in ah.List do
+		local ax = ar(aw)
+		if not ax then
 			continue
 		end
 
-if aw ~= ad.FieldName then
-			aj.Set(aw, true, true)
+if ax ~= ad.FieldName then
+			aj.Set(ax, true, true)
 		end
 
-if av.Type == "Duped" then
+if aw.Type == "Duped" then
 			ai.DupedTokens = true
-		elseif av.Type == "Petals" then
+		elseif aw.Type == "Petals" then
 			ai.Petals = true
 			ai.Blooms = af.quest_near_blooms or nil
-		elseif av.Type == "Goo" and af.quest_goo_method == "Gumdrops" then
-			at.Gumdrops = true
+		elseif aw.Type == "Goo" and af.quest_goo_method == "Gumdrops" then
+			au.Gumdrops = true
 			ac.EnabledTasks.materials = true
 		end
 
-ah.Current = av
-		local ax = ad.Console
-ax.Status(true, `Auto Quest: Collecting {as(av)} in {aw} ({av.Title})`)
+ah.Current = aw
+		local ay = ad.Console
+local az = `Auto Quest: Collecting {at(aw)} in {ax} ({aw.Title})`
+		ay.Status(true, az)
+
+local aA = `{aw.Title}|{aw.NPC or ""}|{ax}|{aw.Type}`
+		if aA ~= as then
+			as = aA
+			local aB = if aw.NPC then ` [{aw.NPC}]` else ""
+			ay.Log(`[Quest]{aB} {aw.Title} -> {ax} | {aw.Description}`)
+		end
 		return "farm"
 	end
 
 ah.Current = nil
+	if as ~= "__none__" then
+		as = "__none__"
+		local av = ad.Console
+		if av then
+			av.Log(`[Quest] No runnable field quests (List={#ah.List}, Priority={#ah.Priority})`)
+		end
+	end
 	return true
 end)
 
-local at = a.N()
-ae.OnChange("quest_ants", at)
-at()
-
-local au = a.S()
-ae.OnChange("quest_near_blooms", au)
+local au = a.N()
+ae.OnChange("quest_ants", au)
 au()
 
-local av = a.Q()
-ae.OnChange("quest_puffs", av)
+local av = a.S()
+ae.OnChange("quest_near_blooms", av)
 av()
 
-local function aw()
+local aw = a.Q()
+ae.OnChange("quest_puffs", aw)
+aw()
+
+local function ax()
+	as = nil
 	ag.Reset()
 	ac.Cancel("quests", af.quest_enabled, ad.Task1, "Cancelled", true)
 end
 
-for ax, ay in
+for ay, az in
 	{
 		"quest_best_blue_field",
 		"quest_best_red_field",
@@ -56772,15 +56797,15 @@ for ax, ay in
 		"quest_bear_priority",
 	}
 do
-	ae.OnChange(ay, aw)
+	ae.OnChange(az, ax)
 end
 
 ae.OnChange("quest_enabled", function()
+	ax()
 	aw()
-	av()
 end)
 
-aw()
+ax()
 return nil
 end a.cO=function()local ab=a.cache.cO if not ab then ab={c=aa()}a.cache.cO=ab end return ab.c end end do local function aa()
 local ab = a.g()

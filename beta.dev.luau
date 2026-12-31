@@ -60801,9 +60801,11 @@ local data = Remotes.Cache() :: any
 
 local console = assert(State.Console)
 	console.Status(nil, `Auto Quest: Buying x{amount} Treats`)
+	console.Log(`[Quest] Buying x{amount} Treats (cost: {amount * TREAT_COST} honey)`)
 
 if not Movement.Move(Shops.TreatShop, "Treat Shop") then
 		buy_retry_at = os.clock() + 15
+		console.Log(`[Quest] Treat purchase skipped: failed to reach Treat Shop`)
 		return false
 	end
 
@@ -60819,10 +60821,12 @@ local before = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Treat) o
 local after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Treat) or 0
 	if ok and after > before then
 		buy_retry_at = 0
+		console.Log(`[Quest] Bought Treats: {before} -> {after}`)
 		return true
 	end
 
 buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
+	console.Log(`[Quest] Treat purchase failed (ok={tostring(ok)}, {before} -> {after}); retry in 60s`)
 	return false
 end
 
@@ -60876,6 +60880,7 @@ if not move_to_hive() then
 
 last_action = os.clock()
 			console.Status(nil, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
+			console.Log(`[Quest] Feed: {quest.Title} | x{needed} {item} -> {col_key},{row_key} | {quest.Description}`)
 local _new_count, ok =Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
 			if ok then
 				task.wait(0.25)
@@ -60910,6 +60915,7 @@ if not move_to_hive() then
 
 last_action = os.clock()
 			console.Status(nil, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
+			console.Log(`[Quest] Level: {quest.Title} | lvl {target_level}, x{treats_needed} Treats -> {col_key},{row_key}`)
 local _new_count, ok =Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
 			if ok then
 				task.wait(0.25)
@@ -60928,6 +60934,7 @@ local col, row, col_key, row_key = find_rj_cell()
 
 last_action = os.clock()
 			console.Status(nil, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
+			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {col_key},{row_key} | {quest.Description}`)
 			Remotes.Event.PlayerSettingsEvent("RollToLegendary", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMythic", false)
 			Remotes.Event.PlayerSettingsEvent("RollToMutation", false)
@@ -61451,6 +61458,8 @@ if quest.Type ~= "Petals" then
 return if color == "Any" then StateConfig.field else find_available(PetalFields[color])
 end
 
+local last_logged_key: string?
+
 local function get_target(quest: QuestData__DARKLUA_TYPE_l): string
 	if quest.Type == "Duped" then
 		return "duped tokens"
@@ -61493,11 +61502,26 @@ if quest.Type == "Duped" then
 
 StateQuests.Current = quest
 		local console = assert(State.Console)
-		console.Status(true, `Auto Quest: Collecting {get_target(quest)} in {field} ({quest.Title})`)
+		local status_msg = `Auto Quest: Collecting {get_target(quest)} in {field} ({quest.Title})`
+		console.Status(true, status_msg)
+
+local log_key = `{quest.Title}|{quest.NPC or ""}|{field}|{quest.Type}`
+		if log_key ~= last_logged_key then
+			last_logged_key = log_key
+			local npc_label = if quest.NPC then ` [{quest.NPC}]` else ""
+			console.Log(`[Quest]{npc_label} {quest.Title} -> {field} | {quest.Description}`)
+		end
 		return "farm"
 	end
 
 StateQuests.Current = nil
+	if last_logged_key ~= "__none__" then
+		last_logged_key = "__none__"
+		local console = State.Console
+		if console then
+			console.Log(`[Quest] No runnable field quests (List={#StateQuests.List}, Priority={#StateQuests.Priority})`)
+		end
+	end
 	return true
 end)
 
@@ -61514,6 +61538,7 @@ Config.OnChange("quest_puffs", PuffshroomsToggle)
 PuffshroomsToggle()
 
 local function refresh()
+	last_logged_key = nil
 	Quests.Reset()
 	Manager.Cancel("quests", StateConfig.quest_enabled, State.Task1, "Cancelled", true)
 end
