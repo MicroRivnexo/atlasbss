@@ -1,5 +1,7 @@
+const Types = require("@s/types")
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
+const Context = State.Context
 
 const Config = require("@s/core/config")
 const StateConfig = Config.State
@@ -13,10 +15,12 @@ const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
 const Walk = require("@s/movement/walk")
 const Field = require("@s/movement/field")
+const Farm = require("@s/tasks").Farm
 
 const RUNE_RETRY_COOLDOWN = 30
 const EVENT_LOG_THROTTLE = 5
-const BAMBOO_JUMP_COOLDOWN = 0.65
+const BAMBOO_JUMP_COOLDOWN = 0.9
+const BAMBOO_STEP_DELAY = 0.45
 
 const rune_retry_at: { [Instance]: number } = {}
 local last_event_log = 0
@@ -239,26 +243,26 @@ const function pick_next_climb_shoot(
 	end
 
 	const root_pos = State.Root.Position
-	-- Estimate current column by finding the closest Solid shoot at/below player height
+	-- Estimate current column ONLY if actually standing on top of a Solid shoot (HRP ≈ Top.Y + 3.0)
 	local cur_col = 0
 	local cur_dist_sq = math.huge
 	for _, s in shoots do
 		if not s.Solid then
 			continue
 		end
-		if root_pos.Y >= s.Top.Y - 3 then
+		if root_pos.Y >= s.Top.Y - 0.5 and root_pos.Y <= s.Top.Y + 6.5 then
 			const dx = s.Top.X - root_pos.X
 			const dz = s.Top.Z - root_pos.Z
 			const dsq = dx * dx + dz * dz
-			if dsq < cur_dist_sq then
+			if dsq <= 8 * 8 and dsq < cur_dist_sq then
 				cur_dist_sq = dsq
 				cur_col = s.Column
 			end
 		end
 	end
 
-	-- 1. If we're already on a column that has an uncollected loot shoot, hop sideways to it first.
-	if cur_dist_sq <= 16 * 16 then
+	-- 1. If we're standing on a column that has another uncollected loot shoot, hop sideways to it first.
+	if cur_col > 0 then
 		local side_best: BambooShootInfo?
 		local side_dsq = math.huge
 		for _, s in shoots do
@@ -476,13 +480,62 @@ const function try_activate_runes(): boolean
 	return false
 end
 
+const function steer_to_shoot(target_pos: Vector3, max_air_speed: number, stop_radius: number)
+	const root = State.Root
+	const rp = root.Position
+	const dx = target_pos.X - rp.X
+	const dz = target_pos.Z - rp.Z
+	const horiz = math.sqrt(dx * dx + dz * dz)
+
+	if horiz <= 0.1 then
+		State.Humanoid:Move(Vector3.zero, false)
+		return
+	end
+
+	const dir = Vector3.new(dx / horiz, 0, dz / horiz)
+	const vel = root.AssemblyLinearVelocity
+	const hvel = Vector3.new(vel.X, 0, vel.Z)
+	const hspeed = hvel.Magnitude
+	const forward_speed = hvel:Dot(dir)
+	const ws = math.max(State.Humanoid.WalkSpeed, 16)
+
+	if horiz <= stop_radius then
+		if hspeed > 6 then
+			const brake_mag = math.clamp(hspeed / ws, 0.15, 0.85)
+			State.Humanoid:Move(-hvel.Unit * brake_mag, false)
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+		end
+		return
+	end
+
+	const desired_speed = math.clamp(horiz * 2.0, 6, max_air_speed)
+	if forward_speed > desired_speed + 5 then
+		if forward_speed > desired_speed + 12 then
+			const brake_mag = math.clamp((forward_speed - desired_speed) / ws, 0.15, 0.6)
+			State.Humanoid:Move(-dir * brake_mag, false)
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+		end
+	else
+		const throttle = math.clamp(desired_speed / ws, 0.15, 1)
+		const lateral = hvel - dir * forward_speed
+		const corrected = dir * throttle - (lateral / ws) * 0.6
+		if corrected.Magnitude > 1 then
+			State.Humanoid:Move(corrected.Unit, false)
+		else
+			State.Humanoid:Move(corrected, false)
+		end
+	end
+end
+
 const function farm_bamboo_anomaly(minigame: Instance): boolean
 	const console = assert(State.Console)
 	console.Status(true, "Farming Bamboo Anomaly")
 	console.Log("[Anomaly] BambooMinigame active — moving to Bamboo Field")
 
+	Field.Set("Bamboo Field", true)
 	if Field.Find(State.Root.Position) ~= "Bamboo Field" then
-		Field.Set("Bamboo Field", true)
 		const field_pos = State.FieldPosition
 		if not field_pos or not Movement.Move(field_pos, "Bamboo Field") then
 			return false
@@ -491,14 +544,23 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 
 	const deadline = os.clock() + 180
 	const visited_loot: { [Instance]: boolean } = {}
+	const farm_options: Types.Context = {
+		OneSprinkler = true,
+		Range = 30,
+	}
 	local next_jump = 0
 	local phase2_logged = false
 	local loot_wait_until: number? = nil
+	local current_step: Model? = nil
+	local landed_on_step_at: number? = nil
+	local step_jumped_at = 0
 
 	while
 		minigame.Parent
+		and not Context.Cancelled
 		and StateConfig.autofarm
 		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
 		and State.Humanoid.Health > 0
 		and os.clock() < deadline
 	do
@@ -508,55 +570,99 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 
 		if has_growing then
 			loot_wait_until = nil
+			current_step = nil
+			landed_on_step_at = nil
+			step_jumped_at = 0
 			const shoot = pick_growing_shoot(shoots)
-			if shoot then
-				const root_pos = State.Root.Position
-				const dx = shoot.Top.X - root_pos.X
-				const dz = shoot.Top.Z - root_pos.Z
-				const dist = math.sqrt(dx * dx + dz * dz)
-
-				if dist > 6 then
-					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-				else
-					State.Humanoid:Move(Vector3.zero, false)
-				end
-			else
-				State.Humanoid:Move(Vector3.zero, false)
-			end
+			farm_options.Origin = if shoot then shoot.Top else State.FieldPosition
+			Farm(farm_options)
 		else
-			-- Phase 2: all shoots are grown (Solid); climb column by column with cooldown jumps
+			-- Phase 2: all shoots are grown (Solid); hop carefully one shoot at a time with settle delay
 			if not phase2_logged then
 				phase2_logged = true
 				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
 			end
 
-			const target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
+			const root_pos = State.Root.Position
+			const grounded = State.Humanoid.FloorMaterial ~= Enum.Material.Air
+
+			-- Keep the same target shoot while airborne so we don't flip targets mid-jump
+			local target: BambooShootInfo? = nil
+			local has_loot = false
+			if current_step then
+				for _, s in shoots do
+					if s.Model == current_step and s.Solid then
+						target = s
+						has_loot = true
+						break
+					end
+				end
+			end
+
+			if not target then
+				const picked, picked_loot = pick_next_climb_shoot(shoots, visited_loot)
+				if picked and picked_loot then
+					target = picked
+					has_loot = true
+					current_step = picked.Model
+					landed_on_step_at = nil
+					step_jumped_at = 0
+					console.Log(`[Anomaly] Bamboo step -> {picked.Model.Name} (Col {picked.Column})`)
+				end
+			end
+
 			if target and has_loot then
 				loot_wait_until = nil
-				const root_pos = State.Root.Position
 				const dx = target.Top.X - root_pos.X
 				const dz = target.Top.Z - root_pos.Z
 				const horiz = math.sqrt(dx * dx + dz * dz)
-				const dy = target.Top.Y - root_pos.Y
+				const on_target = horiz <= 4.5
+					and root_pos.Y >= target.Top.Y - 0.5
+					and root_pos.Y <= target.Top.Y + 6.5
 
-				if horiz <= 3.5 and math.abs(dy) <= 4.5 then
-					State.Humanoid:Move(Vector3.zero, false)
-					if target.HasLoot then
-						task.wait(0.2)
-						visited_loot[target.Model] = true
-						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+				if on_target and grounded then
+					const vel = State.Root.AssemblyLinearVelocity
+					const hvel = Vector3.new(vel.X, 0, vel.Z)
+					if hvel.Magnitude > 8 then
+						const ws = math.max(State.Humanoid.WalkSpeed, 16)
+						State.Humanoid:Move(-hvel.Unit * math.clamp(hvel.Magnitude / ws, 0.15, 0.6), false)
+					else
+						State.Humanoid:Move(Vector3.zero, false)
 					end
+					if not landed_on_step_at then
+						landed_on_step_at = now
+					elseif now - landed_on_step_at >= BAMBOO_STEP_DELAY then
+						if target.HasLoot then
+							visited_loot[target.Model] = true
+							console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+						end
+						current_step = nil
+						landed_on_step_at = nil
+						step_jumped_at = 0
+					end
+				elseif not grounded then
+					-- Airborne: speed-aware steering + lateral drift damping so high WalkSpeed doesn't overshoot
+					const dy = target.Top.Y - root_pos.Y
+					const max_air_speed = if dy > 2 then 32 else 28
+					steer_to_shoot(target.Top, max_air_speed, 2.2)
 				else
-					if horiz > 0.5 then
-						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
-					end
-					if
-						now >= next_jump
-						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
-						and (dy > 2 or horiz > 6)
-					then
+					-- Grounded and not yet on target shoot
+					landed_on_step_at = nil
+					if step_jumped_at > 0 and now - step_jumped_at >= 0.45 then
+						-- Landed somewhere else (missed or slipped); re-evaluate current column cleanly
+						State.Humanoid:Move(Vector3.zero, false)
+						current_step = nil
+						step_jumped_at = 0
+					elseif target.Column == 1 and root_pos.Y < target.Top.Y - 0.5 and horiz > 10 then
+						-- Walk on the field floor at controlled speed until close to Column 1 before jumping
+						steer_to_shoot(target.Top, 30, 2.5)
+					elseif now >= next_jump and horiz > 0.5 then
+						steer_to_shoot(target.Top, 32, 2.2)
 						Walk.Jump()
+						step_jumped_at = now
 						next_jump = now + BAMBOO_JUMP_COOLDOWN
+					else
+						State.Humanoid:Move(Vector3.zero, false)
 					end
 				end
 			else
@@ -570,7 +676,11 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 			end
 		end
 
-		RunService.PreRender:Wait()
+		if has_growing then
+			RunService.Heartbeat:Wait()
+		else
+			RunService.PreRender:Wait()
+		end
 	end
 
 	pcall(function()
