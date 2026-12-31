@@ -8486,11 +8486,11 @@ if
 			and not StateConfig.face_blooms
 			and not StateConfig.hide_blooms
 		then
-			if hooked then
-				for _, func in { func_spawn, func_update, func_remove } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_spawn, func_update, func_remove } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 table.clear(Blooms)
@@ -8707,11 +8707,11 @@ if not StateConfig.smiley then
 		end
 
 if not farm and not StateConfig.smiley and not StateConfig.hide_duped_tokens then
-			if hooked then
-				for _, func in { func_create, func_destroy, func_charge, func_uncharge } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_create, func_destroy, func_charge, func_uncharge } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 table.clear(DupedIdMap)
@@ -8838,10 +8838,10 @@ if
 			and not StateConfig.smiley_marks
 			and not StateConfig.scorching
 		then
-			if hooked then
-				restorefunction(func)
-				Hooks[func] = nil
+			if isfunctionhooked(func) then
+				pcall(restorefunction, func)
 			end
+			Hooks[func] = nil
 
 table.clear(Marks)
 			table.clear(PreciseMarks)
@@ -9655,11 +9655,11 @@ return function(enabled: ConfigValue__DARKLUA_TYPE_c?)
 		local hooked = isfunctionhooked(func_move)
 
 if not enabled then
-			if hooked then
-				for _, func in { func_move, func_move_to_part, func_create, func_destroy } do
-					restorefunction(func)
-					Hooks[func] = nil
+			for _, func in { func_move, func_move_to_part, func_create, func_destroy } do
+				if isfunctionhooked(func) then
+					pcall(restorefunction, func)
 				end
+				Hooks[func] = nil
 			end
 
 table.clear(RbcMobsIdToBucket)
@@ -9741,7 +9741,7 @@ if not isfunctionhooked(fn) then
 		elseif not value then
 			Listeners.Disconnect"hide_bees"
 			if isfunctionhooked(fn) then
-				restorefunction(fn)
+				pcall(restorefunction, fn)
 				Hooks[fn] = nil
 
 for _, bees in SecureCall(LocalBees.GetOwnerBeeArrays, Mask) do
@@ -52969,8 +52969,11 @@ WaitWhile(function()
 		end, 2)
 
 for hook in Hooks do
-			restorefunction(hook)
+			if isfunctionhooked(hook) then
+				pcall(restorefunction, hook)
+			end
 		end
+		table.clear(Hooks)
 
 if _G.atlas == screen then
 			_G.atlas = nil

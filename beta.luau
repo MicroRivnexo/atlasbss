@@ -4080,11 +4080,11 @@ if
 			and not f.face_blooms
 			and not f.hide_blooms
 		then
-			if u then
-				for v, w in { l, m, n } do
-					restorefunction(w)
-					i[w] = nil
+			for v, w in { l, m, n } do
+				if isfunctionhooked(w) then
+					pcall(restorefunction, w)
 				end
+				i[w] = nil
 			end
 
 table.clear(j)
@@ -4300,11 +4300,11 @@ if not f.smiley then
 		end
 
 if not J and not f.smiley and not f.hide_duped_tokens then
-			if I then
-				for K, L in { n, o, p, q } do
-					restorefunction(L)
-					k[L] = nil
+			for K, L in { n, o, p, q } do
+				if isfunctionhooked(L) then
+					pcall(restorefunction, L)
 				end
+				k[L] = nil
 			end
 
 table.clear(v)
@@ -4432,10 +4432,10 @@ if
 			and not e.smiley_marks
 			and not e.scorching
 		then
-			if p then
-				restorefunction(m)
-				h[m] = nil
+			if isfunctionhooked(m) then
+				pcall(restorefunction, m)
 			end
+			h[m] = nil
 
 table.clear(i)
 			table.clear(j)
@@ -5243,11 +5243,11 @@ return function(H)
 		local I = isfunctionhooked(m)
 
 if not H then
-			if I then
-				for J, K in { m, n, o, p } do
-					restorefunction(K)
-					k[K] = nil
+			for J, K in { m, n, o, p } do
+				if isfunctionhooked(K) then
+					pcall(restorefunction, K)
 				end
+				k[K] = nil
 			end
 
 table.clear(q)
@@ -5329,7 +5329,7 @@ if not isfunctionhooked(s) then
 		elseif not q then
 			e.Disconnect"hide_bees"
 			if isfunctionhooked(s) then
-				restorefunction(s)
+				pcall(restorefunction, s)
 				d[s] = nil
 
 for t, u in m(r.GetOwnerBeeArrays, n) do
@@ -13634,8 +13634,11 @@ ag(function()
 		end, 2)
 
 for F in aj do
-			restorefunction(F)
+			if isfunctionhooked(F) then
+				pcall(restorefunction, F)
+			end
 		end
+		table.clear(aj)
 
 if _G.atlas == n then
 			_G.atlas = nil
