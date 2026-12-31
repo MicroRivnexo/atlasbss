@@ -19,7 +19,7 @@ const TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 const TUNNEL_START_X = 403
 const TUNNEL_MIN_X = 320
 const TUNNEL_Z_MAIN = -37
-const LOOT_RADIUS = 65
+const LOOT_RADIUS = 120
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
@@ -251,19 +251,24 @@ const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }):
 			continue
 		end
 
+		const ipos = item.Position
+		if not is_in_tunnel(ipos) or math.abs(ipos.Y - root_pos.Y) > 12 then
+			continue
+		end
+
 		const skip_until = skip[item]
 		if skip_until and now < skip_until then
 			continue
 		end
 
-		const cdx = item.Position.X - center.X
-		const cdz = item.Position.Z - center.Z
+		const cdx = ipos.X - center.X
+		const cdz = ipos.Z - center.Z
 		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
 			continue
 		end
 
-		const dx = item.Position.X - root_pos.X
-		const dz = item.Position.Z - root_pos.Z
+		const dx = ipos.X - root_pos.X
+		const dz = ipos.Z - root_pos.Z
 		const dist_sq = dx * dx + dz * dz
 		if dist_sq < best_dist then
 			best = item
@@ -282,7 +287,7 @@ const function collect_loot(center: Vector3)
 	local last_loot = start
 	const skip: { [Instance]: number } = {}
 
-	while active() and State.Humanoid.Health > 0 and os.clock() - start < 15 do
+	while active() and State.Humanoid.Health > 0 and os.clock() - start < 20 do
 		const token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
@@ -291,14 +296,14 @@ const function collect_loot(center: Vector3)
 			const dz = token.Position.Z - root_pos.Z
 			const dist = math.sqrt(dx * dx + dz * dz)
 
-			if dist <= 4 then
-				skip[token] = os.clock() + 1.5
+			if dist <= 2.5 then
+				skip[token] = os.clock() + 0.8
 			else
 				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
 			end
 		else
 			State.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - last_loot > 2.0 then
+			if os.clock() - last_loot > 2.5 then
 				break
 			end
 		end
