@@ -72,7 +72,7 @@ const function try_buy_pass(): boolean
 	end
 
 	if not Movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
-		buy_retry_at = os.clock() + 30
+		buy_retry_at = os.clock() + 10
 		return false
 	end
 
@@ -117,12 +117,14 @@ const function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } })
 	return true
 end
 
-const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): { { Pos: Vector3, R: number } }
+const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): ({ { Pos: Vector3, R: number } }, boolean)
 	const avoid: { { Pos: Vector3, R: number } } = {}
+	local has_ants = false
 	const monsters = workspace:FindFirstChild("Monsters")
 	if monsters then
 		for _, mob in monsters:GetChildren() do
 			if mob:IsA("Model") and string.find(mob.Name, "Ant", 1, true) then
+				has_ants = true
 				const hrp = mob:FindFirstChild("HumanoidRootPart")
 				if hrp and hrp:IsA("BasePart") then
 					const r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
@@ -155,14 +157,15 @@ const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: b
 		end
 	end
 
-	return avoid
+	return avoid, has_ants
 end
 
 const function find_safe_token(
 	field_pos: Vector3,
 	half_x: number,
 	half_z: number,
-	avoid: { { Pos: Vector3, R: number } }
+	avoid: { { Pos: Vector3, R: number } },
+	min_dist_sq: number?
 ): Vector3?
 	const collectibles = workspace:FindFirstChild("Collectibles")
 	if not collectibles then
@@ -170,6 +173,7 @@ const function find_safe_token(
 	end
 
 	const rp = State.Root.Position
+	const min_sq = min_dist_sq or 9
 	local best: Vector3? = nil
 	local best_dist_sq = math.huge
 
@@ -190,7 +194,7 @@ const function find_safe_token(
 		const dx = p.X - rp.X
 		const dz = p.Z - rp.Z
 		const dsq = dx * dx + dz * dz
-		if dsq > 9 and dsq < best_dist_sq then
+		if dsq > min_sq and dsq < best_dist_sq then
 			best_dist_sq = dsq
 			best = p
 		end
@@ -378,9 +382,11 @@ Manager.Add("antchallenge", function(context)
 		end
 
 		if now >= next_move then
-			const avoid = collect_ant_avoid(mower_lane, ant_fires)
-			-- Prefer nearest safe token/loot inside Ant Field, otherwise move to a safe spot
-			local chosen = find_safe_token(field_pos, half_x, half_z, avoid)
+			const avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
+			-- When no ants are alive, aggressively farm tokens/flowers to fill the spawn quota faster
+			const min_tok_sq = if has_ants then 9 else 4
+			const max_step = if has_ants then 0.7 else 0.45
+			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
 			if not chosen then
 				for _ = 1, 20 do
 					const tx = field_pos.X + math.random(-half_x, half_x)
@@ -396,15 +402,15 @@ Manager.Add("antchallenge", function(context)
 			if chosen then
 				const rp = State.Root.Position
 				const d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
-				if d > 5 then
+				if d > 4 then
 					const travel = d / math.max(State.Humanoid.WalkSpeed, 16)
-					next_move = now + math.min(travel, 0.8)
+					next_move = now + math.min(travel, max_step)
 					State.Humanoid:MoveTo(chosen)
 				else
-					next_move = now + 0.15
+					next_move = now + 0.12
 				end
 			else
-				next_move = now + 0.2
+				next_move = now + 0.15
 			end
 		end
 

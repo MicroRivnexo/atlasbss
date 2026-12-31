@@ -43,20 +43,56 @@ const function Move(waypoint: Vector3, name: string?, waypoints: { Types.Waypoin
 	end
 
 	const root = State.Root
-	if (root.Position - waypoint).Magnitude > 9 then
-		if not Pathfind(waypoint, name, waypoints) then
+	const humanoid = State.Humanoid
+	if (root.Position - waypoint).Magnitude <= 9 then
+		return true
+	end
+
+	-- Global anti-stuck & retry across all toys/dispensers/NPCs/bosses:
+	-- 2 Pathfind attempts + direct WalkTo finish if we stopped just short of the target.
+	for attempt = 1, 2 do
+		if Stopped(humanoid) then
+			return false
+		end
+
+		Pathfind(waypoint, name, waypoints)
+		if Stopped(humanoid) then
 			return false
 		end
 
 		WaitWhile(function()
-			return root.AssemblyLinearVelocity.Magnitude > 0.1
-		end, 2)
+			return not Stopped(humanoid) and root.AssemblyLinearVelocity.Magnitude > 0.1
+		end, 1.5)
 
-		if (root.Position - waypoint).Magnitude > 9 then
+		if Stopped(humanoid) then
 			return false
 		end
+
+		local dist = (root.Position - waypoint).Magnitude
+		if dist <= 10 then
+			return true
+		end
+
+		if dist <= 32 then
+			Walk.WalkTo(humanoid, root, waypoint, 6, false)
+			dist = (root.Position - waypoint).Magnitude
+			if dist > 10 and not Stopped(humanoid) then
+				Walk.Jump()
+				Walk.WalkTo(humanoid, root, waypoint, 6, false)
+				dist = (root.Position - waypoint).Magnitude
+			end
+			if dist <= 10 then
+				return true
+			end
+		end
+
+		if attempt == 1 and not Stopped(humanoid) then
+			Walk.Jump()
+			task.wait(0.15)
+		end
 	end
-	return true
+
+	return false
 end
 
 --todo update glue dispenser
