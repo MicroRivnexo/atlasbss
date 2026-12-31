@@ -49,8 +49,9 @@ const function Move(waypoint: Vector3, name: string?, waypoints: { Types.Waypoin
 	end
 
 	-- Global anti-stuck & retry across all toys/dispensers/NPCs/bosses:
-	-- 2 Pathfind attempts + direct WalkTo finish if we stopped just short of the target.
-	for attempt = 1, 2 do
+	-- 3 Pathfind attempts with real back/sideways step-out if wedged under a tree/ledge,
+	-- plus direct WalkTo finish if we stopped just short of the target.
+	for attempt = 1, 3 do
 		if Stopped(humanoid) then
 			return false
 		end
@@ -86,9 +87,22 @@ const function Move(waypoint: Vector3, name: string?, waypoints: { Types.Waypoin
 			end
 		end
 
-		if attempt == 1 and not Stopped(humanoid) then
+		if attempt < 3 and not Stopped(humanoid) then
+			-- Actually pull free from under trees/ledges before retrying Pathfind
+			const to_wp = Vector3.new(waypoint.X - root.Position.X, 0, waypoint.Z - root.Position.Z)
+			const flat_dir = if to_wp.Magnitude > 0.1 then to_wp.Unit else Vector3.new(1, 0, 0)
+			const escape_dir = if attempt == 1
+				then Vector3.new(-flat_dir.Z, 0, flat_dir.X) -- step sideways first
+				else -flat_dir -- step straight back on second retry
+
 			Walk.Jump()
-			task.wait(0.15)
+			const esc_end = os.clock() + 0.55
+			while os.clock() < esc_end and not Stopped(humanoid) do
+				humanoid:Move(escape_dir, false)
+				RunService.PreRender:Wait()
+			end
+			humanoid:Move(Vector3.zero, false)
+			task.wait(0.1)
 		end
 	end
 
