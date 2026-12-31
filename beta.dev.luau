@@ -44930,7 +44930,7 @@ local root = State.Root
 		return true
 	end
 
-for attempt = 1, 2 do
+for attempt = 1, 3 do
 		if Stopped(humanoid) then
 			return false
 		end
@@ -44966,9 +44966,22 @@ if dist <= 32 then
 			end
 		end
 
-if attempt == 1 and not Stopped(humanoid) then
-			Walk.Jump()
-			task.wait(0.15)
+if attempt < 3 and not Stopped(humanoid) then
+
+local to_wp = Vector3.new(waypoint.X - root.Position.X, 0, waypoint.Z - root.Position.Z)
+			local flat_dir = if to_wp.Magnitude > 0.1 then to_wp.Unit else Vector3.new(1, 0, 0)
+			local escape_dir = if attempt == 1
+				then Vector3.new(-flat_dir.Z, 0, flat_dir.X)
+				else -flat_dir
+
+Walk.Jump()
+			local esc_end = os.clock() + 0.55
+			while os.clock() < esc_end and not Stopped(humanoid) do
+				humanoid:Move(escape_dir, false)
+				RunService.PreRender:Wait()
+			end
+			humanoid:Move(Vector3.zero, false)
+			task.wait(0.1)
 		end
 	end
 

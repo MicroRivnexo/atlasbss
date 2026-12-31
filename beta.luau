@@ -47916,7 +47916,7 @@ local r = ad.Root
 		return true
 	end
 
-for t = 1, 2 do
+for t = 1, 3 do
 		if d(s) then
 			return false
 		end
@@ -47952,9 +47952,22 @@ if u <= 32 then
 			end
 		end
 
-if t == 1 and not d(s) then
-			c.Jump()
-			task.wait(0.15)
+if t < 3 and not d(s) then
+
+local v = Vector3.new(n.X - r.Position.X, 0, n.Z - r.Position.Z)
+			local w = if v.Magnitude > 0.1 then v.Unit else Vector3.new(1, 0, 0)
+			local x = if t == 1
+				then Vector3.new(-w.Z, 0, w.X)
+				else -w
+
+c.Jump()
+			local y = os.clock() + 0.55
+			while os.clock() < y and not d(s) do
+				s:Move(x, false)
+				ag.PreRender:Wait()
+			end
+			s:Move(Vector3.zero, false)
+			task.wait(0.1)
 		end
 	end
 
