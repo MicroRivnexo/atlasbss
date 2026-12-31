@@ -58073,7 +58073,7 @@ local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 local TUNNEL_START_X = 403
 
-local LOOT_RADIUS = 65
+local LOOT_RADIUS = 120
 local FAIL_RETRY = 30
 local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
@@ -58269,19 +58269,24 @@ for _, item in collectibles:GetChildren() do
 			continue
 		end
 
+local ipos = item.Position
+		if not is_in_tunnel(ipos) or math.abs(ipos.Y - root_pos.Y) > 12 then
+			continue
+		end
+
 local skip_until = skip[item]
 		if skip_until and now < skip_until then
 			continue
 		end
 
-local cdx = item.Position.X - center.X
-		local cdz = item.Position.Z - center.Z
+local cdx = ipos.X - center.X
+		local cdz = ipos.Z - center.Z
 		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
 			continue
 		end
 
-local dx = item.Position.X - root_pos.X
-		local dz = item.Position.Z - root_pos.Z
+local dx = ipos.X - root_pos.X
+		local dz = ipos.Z - root_pos.Z
 		local dist_sq = dx * dx + dz * dz
 		if dist_sq < best_dist then
 			best = item
@@ -58300,7 +58305,7 @@ local start = os.clock()
 	local last_loot = start
 	local skip: { [Instance]: number } = {}
 
-while active() and State.Humanoid.Health > 0 and os.clock() - start < 15 do
+while active() and State.Humanoid.Health > 0 and os.clock() - start < 20 do
 		local token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
@@ -58309,14 +58314,14 @@ while active() and State.Humanoid.Health > 0 and os.clock() - start < 15 do
 			local dz = token.Position.Z - root_pos.Z
 			local dist = math.sqrt(dx * dx + dz * dz)
 
-if dist <= 4 then
-				skip[token] = os.clock() + 1.5
+if dist <= 2.5 then
+				skip[token] = os.clock() + 0.8
 			else
 				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
 			end
 		else
 			State.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - last_loot > 2.0 then
+			if os.clock() - last_loot > 2.5 then
 				break
 			end
 		end

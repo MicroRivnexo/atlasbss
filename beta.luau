@@ -53329,7 +53329,7 @@ local an = a.bO().Pathfind
 local ao = Vector3.new(284, 6, -46)
 local ap = 403
 
-local as = 65
+local as = 120
 local at = 30
 local au = 60
 local av = 150
@@ -53525,23 +53525,28 @@ for m, n in h:GetChildren() do
 			continue
 		end
 
-local o = g[n]
-		if o and i < o then
+local o = n.Position
+		if not aH(o) or math.abs(o.Y - j.Y) > 12 then
 			continue
 		end
 
-local p = n.Position.X - f.X
-		local q = n.Position.Z - f.Z
-		if p * p + q * q > as * as then
+local p = g[n]
+		if p and i < p then
 			continue
 		end
 
-local r = n.Position.X - j.X
-		local s = n.Position.Z - j.Z
-		local t = r * r + s * s
-		if t < l then
+local q = o.X - f.X
+		local r = o.Z - f.Z
+		if q * q + r * r > as * as then
+			continue
+		end
+
+local s = o.X - j.X
+		local t = o.Z - j.Z
+		local u = s * s + t * t
+		if u < l then
 			k = n
-			l = t
+			l = u
 		end
 	end
 
@@ -53556,7 +53561,7 @@ local i = os.clock()
 	local j = i
 	local k= {}
 
-while aF() and ac.Humanoid.Health > 0 and os.clock() - i < 15 do
+while aF() and ac.Humanoid.Health > 0 and os.clock() - i < 20 do
 		local l = e(g, k)
 		if l then
 			j = os.clock()
@@ -53565,14 +53570,14 @@ while aF() and ac.Humanoid.Health > 0 and os.clock() - i < 15 do
 			local o = l.Position.Z - m.Z
 			local p = math.sqrt(n * n + o * o)
 
-if p <= 4 then
-				k[l] = os.clock() + 1.5
+if p <= 2.5 then
+				k[l] = os.clock() + 0.8
 			else
 				ac.Humanoid:Move(Vector3.new(n / p, 0, o / p), false)
 			end
 		else
 			ac.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - j > 2.0 then
+			if os.clock() - j > 2.5 then
 				break
 			end
 		end
