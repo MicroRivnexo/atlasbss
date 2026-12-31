@@ -26,6 +26,7 @@ const rune_retry_at: { [Instance]: number } = {}
 local last_event_log = 0
 local sunflower_conn: RBXScriptConnection?
 local bramble_conn: RBXScriptConnection?
+local completed_bamboo: Instance? = nil
 
 const function log_anomaly_event(event_name: string, ...: unknown)
 	if not StateConfig.anomalies_farm then
@@ -124,7 +125,15 @@ end
 
 const function get_bamboo_minigame(): Instance?
 	const happenings = workspace:FindFirstChild("Happenings")
-	return if happenings then happenings:FindFirstChild("BambooMinigame") else nil
+	const mg = if happenings then happenings:FindFirstChild("BambooMinigame") else nil
+	if not mg then
+		completed_bamboo = nil
+		return nil
+	end
+	if mg == completed_bamboo then
+		return nil
+	end
+	return mg
 end
 
 type BambooShootInfo = {
@@ -186,7 +195,7 @@ const function scan_bamboo_shoots(minigame: Instance): ({ BambooShootInfo }, boo
 			Solid = solid,
 			Locked = locked,
 			IsToken = is_token,
-			HasLoot = solid and has_loot_above(pos, collectibles),
+			HasLoot = solid and (is_token or has_loot_above(pos, collectibles)),
 		})
 	end
 
@@ -607,7 +616,8 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 					current_step = picked.Model
 					landed_on_step_at = nil
 					step_jumped_at = 0
-					console.Log(`[Anomaly] Bamboo step -> {picked.Model.Name} (Col {picked.Column})`)
+					const step_tag = if picked.IsToken then " [TokenShoot]" else ""
+					console.Log(`[Anomaly] Bamboo step -> {picked.Model.Name} (Col {picked.Column}){step_tag}`)
 				end
 			end
 
@@ -616,7 +626,9 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 				const dx = target.Top.X - root_pos.X
 				const dz = target.Top.Z - root_pos.Z
 				const horiz = math.sqrt(dx * dx + dz * dz)
-				const on_target = horiz <= 4.5
+				const arrive_radius = if target.IsToken then 3.5 else 4.5
+				const settle_delay = if target.IsToken then 0.7 else BAMBOO_STEP_DELAY
+				const on_target = horiz <= arrive_radius
 					and root_pos.Y >= target.Top.Y - 0.5
 					and root_pos.Y <= target.Top.Y + 6.5
 
@@ -631,10 +643,11 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 					end
 					if not landed_on_step_at then
 						landed_on_step_at = now
-					elseif now - landed_on_step_at >= BAMBOO_STEP_DELAY then
+					elseif now - landed_on_step_at >= settle_delay then
 						if target.HasLoot then
 							visited_loot[target.Model] = true
-							console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+							const tag = if target.IsToken then " [TokenShoot]" else ""
+							console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column}){tag}`)
 						end
 						current_step = nil
 						landed_on_step_at = nil
@@ -670,6 +683,7 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 				if not loot_wait_until then
 					loot_wait_until = now + 4
 				elseif now >= loot_wait_until then
+					completed_bamboo = minigame
 					console.Log("[Anomaly] Bamboo Phase 2: no loot remaining on shoots")
 					break
 				end
