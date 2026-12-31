@@ -2627,7 +2627,7 @@ return {
 end a.B=function()local c=a.cache.B if not c then c={c=b()}a.cache.B=c end return c.c end end do local function b()a.b()
 
 local d = a.g()
-local _=a.h().State
+local e = a.h().State
 a.j()
 local g = a.y()
 
@@ -2665,7 +2665,12 @@ local C = p.TextBox.Text
 	local G = false
 
 while p.Visible and k.Heartbeat:Wait() do
-		if i.Cancelled then
+		if y then
+			if not e.autofarm or not e.quest_presents or h.Humanoid.Health <= 0 then
+				return false
+			end
+			i.Cancelled = nil
+		elseif i.Cancelled then
 			return false
 		end
 
@@ -57064,21 +57069,22 @@ return nil
 end a.cK=function()local ab=a.cache.cK if not ab then ab={c=aa()}a.cache.cK=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
+local ad = ac.Context
 
-local ad = a.h()
-local ae = ad.State
+local ae = a.h()
+local af = ae.State
 
-local af = a.a()
-local ag = af.RunService
-local ah = af.LocalPlayer
+local ag = a.a()
+local ah = ag.RunService
+local ai = ag.LocalPlayer
 
-local ai = a.d()
-local aj = a.bQ()
-local ak = a.y()
-local al = a.C()
-local am = al.Dialog
+local aj = a.d()
+local ak = a.bQ()
+local al = a.y()
+local am = a.C()
+local an = am.Dialog
 
-local an= {
+local ao= {
 	{ Name = "Bucko Bee", Bees = 5 },
 	{ Name = "Bubble Bee Man", Bees = 30 },
 	{ Name = "Robo Bear", Bees = 25 },
@@ -57091,85 +57097,85 @@ local an= {
 	{ Name = "Mother Bear", Bees = 0 },
 }
 
-local ao = 300
-local ap= {}
-local aq = 0
+local ap = 300
+local aq= {}
+local ar = 0
 
-local function ar(as)
-	local at = os.clock()
-	if at - aq >= 20 then
-		aq = at
-		local au = ac.Console
-		if au then
-			au.Log(as)
+local function as(at)
+	local au = os.clock()
+	if au - ar >= 20 then
+		ar = au
+		local av = ac.Console
+		if av then
+			av.Log(at)
 		end
 	end
-end
-
-local function as(at, au)
-if type(at) ~= "table" then
-		return false
-	end
-	for av, aw in at do
-		if type(aw) == "string" and (aw == au .. "Xmas2025" or aw == au .. "Xmas2026") then
-			return true
-		end
-	end
-	return false
 end
 
 local function at(au, av)
-local aw = au and au.Accessories
-	if type(aw) ~= "table" then
+if type(au) ~= "table" then
 		return false
 	end
-	return table.find(aw, av) ~= nil
-end
-
-local function au()
-ak.Refresh()
-	for av, aw in ak.State.Priority do
-		if aw.Type == "Present" then
+	for aw, ax in au do
+		if type(ax) == "string" and (ax == av .. "Xmas2025" or ax == av .. "Xmas2026") then
 			return true
 		end
 	end
 	return false
 end
 
-local function av(aw)
-local ax = workspace:FindFirstChild"NPCs"
-if not ax then
+local function au(av, aw)
+local ax = av and av.Accessories
+	if type(ax) ~= "table" then
+		return false
+	end
+	return table.find(ax, aw) ~= nil
+end
+
+local function av()
+al.Refresh()
+	for aw, ax in al.State.Priority do
+		if ax.Type == "Present" then
+			return true
+		end
+	end
+	return false
+end
+
+local function aw(ax)
+local ay = workspace:FindFirstChild"NPCs"
+if not ay then
 		return nil, nil, nil
 	end
 
-local ay = os.clock()
-	for az, aA in an do
-		local aB = aA.Name
-		if aB == "Panda Bear" and not ae.quest_presents_panda then
+local az = os.clock()
+	for aA, aB in ao do
+		local aC = aB.Name
+		if aC == "Panda Bear" and not af.quest_presents_panda then
 			continue
 		end
 
-if ac.Bees < aA.Bees then
+if ac.Bees < aB.Bees then
 			continue
 		end
 
-if aA.RequiresMask and not at(aw, aA.RequiresMask) then
+if aB.RequiresMask and not au(ax, aB.RequiresMask) then
 			continue
 		end
 
-local aC = ap[aB]
-		if aC and ay < aC then
+local aD = aq[aC]
+		if aD and az < aD then
 			continue
 		end
 
-if as(aw.Flags, aB) then
+if at(ax.Flags, aC) then
 			continue
 		end
 
-local aD = ax:FindFirstChild(aB)
-		local aE = if aD then aD:FindFirstChild"Platform"else nil
-		if aD and aE and aE:IsA"BasePart"then
-			return aB, aD, aE
+local aE = ay:FindFirstChild(aC)
+		local aF = if aE then aE:FindFirstChild"Platform"else nil
+		if aE and aF and aF:IsA"BasePart"then
+			return aC, aE, aF
 		end
 	end
 
@@ -57177,104 +57183,108 @@ return nil, nil, nil
 end
 
 ab.Add("quest_presents", function()
-	if not ae.autofarm or not ae.quest_enabled or not ae.quest_presents then
+	if not af.autofarm or not af.quest_enabled or not af.quest_presents then
 		ab.EnabledTasks.quest_presents = nil
 		return true
 	end
 
-if not au() then
+if not av() then
 		return true
 	end
 
-local aw = (ai.Cache() )
-local ax = aw and aw.Eggs
-	local ay = tonumber(ax and (ax.Present or ax.Present)) or 0
-	if ay < 1 then
-		ar(`[Present] Skipped: no Presents in inventory (count={ay})`)
+local ax = (aj.Cache() )
+local ay = ax and ax.Eggs
+	local az = tonumber(ay and (ay.Present or ay.Present)) or 0
+	if az < 1 then
+		as(`[Present] Skipped: no Presents in inventory (count={az})`)
 		return true
 	end
 
-local az = ac.Console
-for aA = 1, #an do
-		if not ae.autofarm or not ae.quest_enabled or not ae.quest_presents then
+local aA = ac.Console
+for aB = 1, #ao do
+		if not af.autofarm or not af.quest_enabled or not af.quest_presents or ac.Humanoid.Health <= 0 then
 			break
 		end
 
-local aB = (ai.Cache() )
-local aC = aB and aB.Eggs
-		local aD = tonumber(aC and (aC.Present or aC.Present)) or 0
-		if aD < 1 then
+ad.Cancelled = nil
+
+local aC = (aj.Cache() )
+local aD = aC and aC.Eggs
+		local aE = tonumber(aD and (aD.Present or aD.Present)) or 0
+		if aE < 1 then
 			break
 		end
 
-local aE, aF, aG = av(aB)
-		if not aE or not aF or not aG then
-			ar(`[Present] Skipped: no eligible NPC found (presents={aD}, bees={ac.Bees}, panda={ae.quest_presents_panda})`)
+local aF, aG, aH = aw(aC)
+		if not aF or not aG or not aH then
+			as(`[Present] Skipped: no eligible NPC found (presents={aE}, bees={ac.Bees}, panda={af.quest_presents_panda})`)
 			break
 		end
 
-az.Status(true, `Delivering Present to {aE}`)
-		az.Log(`[Present] Moving to {aE} (Presents={aD})`)
+aA.Status(true, `Delivering Present to {aF}`)
+		aA.Log(`[Present] Moving to {aF} (Presents={aE})`)
 
-local aH = if aE == "Gummy Bear" then "Gummy Mask" else aE
-		if not aj.Move(aG.Position, aH) then
-			ap[aE] = os.clock() + 30
-			az.Log(`[Present] Could not reach {aE} — skipping 30s`)
+local aI = if aF == "Gummy Bear" then "Gummy Mask" else aF
+		if not ak.Move(aH.Position, aI) then
+			aq[aF] = os.clock() + 30
+			aA.Log(`[Present] Could not reach {aF} — skipping 30s`)
 			continue
 		end
 
 task.wait(0.3)
-		ai.Button("NPCs", false, ah, aF)
+		aj.Button("NPCs", false, ai, aG)
 
-local aI = os.clock() + 3.0
-		while not am.Visible and ae.autofarm and ae.quest_presents and os.clock() < aI do
-			ag.Heartbeat:Wait()
+local aJ = os.clock() + 3.0
+		while not an.Visible and af.autofarm and af.quest_presents and os.clock() < aJ do
+			ah.Heartbeat:Wait()
 		end
 
-if not am.Visible then
-			ap[aE] = os.clock() + ao
-			az.Log(`[Present] Dialog did not open for {aE} — skipping 5m`)
+if not an.Visible then
+			aq[aF] = os.clock() + ap
+			aA.Log(`[Present] Dialog did not open for {aF} — skipping 5m`)
 			continue
 		end
 
-local aJ = string.lower(am.TextBox.Text or "")
-		if string.find(aJ, "translator", 1, true) then
-			ap[aE] = os.clock() + 1800
-			az.Log(`[Present] {aE} needs a Translator — skipping 30m`)
+local b = string.lower(an.TextBox.Text or "")
+		if string.find(b, "translator", 1, true) then
+			aq[aF] = os.clock() + 1800
+			aA.Log(`[Present] {aF} needs a Translator — skipping 30m`)
 			continue
 		end
 
-al.DoDialog(true)
+ad.Cancelled = nil
+		am.DoDialog(true)
 		task.wait(1.0)
+		ad.Cancelled = nil
 
-local b = tonumber((ai.Cache().Eggs ).Present) or 0
-		if b < aD then
-			az.Log(`[Present] Delivered Present to {aE}! ({aD} -> {b})`)
-			ak.Reset()
+local c = tonumber((aj.Cache().Eggs ).Present) or 0
+		if c < aE then
+			aA.Log(`[Present] Delivered Present to {aF}! ({aE} -> {c})`)
+			al.Reset()
 			task.wait(3.0)
 			break
 		else
-			ap[aE] = os.clock() + ao
-			az.Log(`[Present] {aE} did not accept Present ({aD} -> {b}) — skipping 5m`)
+			aq[aF] = os.clock() + ap
+			aA.Log(`[Present] {aF} did not accept Present ({aE} -> {c}) — skipping 5m`)
 		end
 	end
 
 return true
 end)
 
-local function aw()
-	table.clear(ap)
-	aq = 0
-	ak.Reset()
-	local ax = ae.autofarm and ae.quest_enabled and ae.quest_presents
-	ab.Cancel("quest_presents", ax, ac.Task1, "Cancelled", true)
+local function ax()
+	table.clear(aq)
+	ar = 0
+	al.Reset()
+	local ay = af.autofarm and af.quest_enabled and af.quest_presents
+	ab.Cancel("quest_presents", ay, ac.Task1, "Cancelled", true)
 end
 
-aw()
-ad.OnChange("autofarm", aw)
-ad.OnChange("quest_enabled", aw)
-ad.OnChange("quest_presents", aw)
-ad.OnChange("quest_presents_panda", aw)
+ax()
+ae.OnChange("autofarm", ax)
+ae.OnChange("quest_enabled", ax)
+ae.OnChange("quest_presents", ax)
+ae.OnChange("quest_presents_panda", ax)
 return nil
 end a.cL=function()local ab=a.cache.cL if not ab then ab={c=aa()}a.cache.cL=ab end return ab.c end end do local function aa()
 local ab = a.g()

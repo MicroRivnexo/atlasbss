@@ -7064,7 +7064,7 @@ return {
 end __DARKLUA_BUNDLE_MODULES.B=function()local v=__DARKLUA_BUNDLE_MODULES.cache.B if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.B=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
-local _=__DARKLUA_BUNDLE_MODULES.h().State
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 __DARKLUA_BUNDLE_MODULES.j()
 local Quests = __DARKLUA_BUNDLE_MODULES.y()
 
@@ -7102,7 +7102,12 @@ local last_text = Dialog.TextBox.Text
 	local logged_present = false
 
 while Dialog.Visible and RunService.Heartbeat:Wait() do
-		if Context.Cancelled then
+		if give_present then
+			if not StateConfig.autofarm or not StateConfig.quest_presents or State.Humanoid.Health <= 0 then
+				return false
+			end
+			Context.Cancelled = nil
+		elseif Context.Cancelled then
 			return false
 		end
 
@@ -61856,6 +61861,7 @@ return nil
 end __DARKLUA_BUNDLE_MODULES.cN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cN=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local Context = State.Context
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
@@ -61988,9 +61994,11 @@ local data = Remotes.Cache() :: any
 
 local console = assert(State.Console)
 	for _ = 1, #PRESENT_ORDER do
-		if not StateConfig.autofarm or not StateConfig.quest_enabled or not StateConfig.quest_presents then
+		if not StateConfig.autofarm or not StateConfig.quest_enabled or not StateConfig.quest_presents or State.Humanoid.Health <= 0 then
 			break
 		end
+
+Context.Cancelled = nil
 
 local cur_data = Remotes.Cache() :: any
 		local cur_eggs = cur_data and cur_data.Eggs
@@ -62036,8 +62044,10 @@ local dialog_text = string.lower(Dialog.TextBox.Text or "")
 			continue
 		end
 
-MenuTask.DoDialog(true)
+Context.Cancelled = nil
+		MenuTask.DoDialog(true)
 		task.wait(1.0)
+		Context.Cancelled = nil
 
 local after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Present) or 0
 		if after < cur_presents then
