@@ -17,16 +17,16 @@ const Pathfind = require("@s/movement/pathfinding").Pathfind
 
 const TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 const TUNNEL_MIN_X = 320
-const TUNNEL_END_X = 558
+const TUNNEL_END_X = 525
 const TUNNEL_Z_MAIN = -37
-const TUNNEL_Z_ALT = -58
 const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
-const SAFE_DISTANCE = 32
+const SAFE_DISTANCE = 60
 const GLIDE_OPEN_DELAY = 0.24
 const GLIDE_RUNWAY_MIN = 55
+const ENTRY_MAX_JUMPS = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -84,9 +84,15 @@ const function close_glider_if_open()
 	humanoid.Jump = false
 end
 
--- Continuously rush straight down the tunnel (no intermediate stops/checkpoints),
--- jumping and opening the glider immediately on entry and re-opening if we touch down early.
-const function rush_tunnel_straight(target_x: number, target_z: number, timeout: number, use_glider: boolean, stop_on_dead: Model?): boolean
+-- Rush straight down the tunnel (no intermediate stops, no going around the bear).
+-- Limits glider jumps when max_jumps is provided (2 jumps on entry is enough).
+const function rush_tunnel_straight(
+	target_x: number,
+	timeout: number,
+	use_glider: boolean,
+	stop_on_dead: Model?,
+	max_jumps: number?
+): boolean
 	const humanoid = State.Humanoid
 	const root = State.Root
 	const started = os.clock()
@@ -94,6 +100,7 @@ const function rush_tunnel_straight(target_x: number, target_z: number, timeout:
 	const dir_sign = if target_x >= root.Position.X then 1 else -1
 
 	local jump_started: number? = nil
+	local jumps_used = 0
 	local last_x = root.Position.X
 	local stuck_time = 0
 
@@ -108,24 +115,25 @@ const function rush_tunnel_straight(target_x: number, target_z: number, timeout:
 			break
 		end
 
-		const dx = target_x - pos.X
-		-- Pull into the target Z lane quickly so we pass alongside Tunnel Bear cleanly
-		const dz = (target_z - pos.Z) * 3
-		const move_dir = Vector3.new(dx, 0, dz).Unit
-		humanoid:Move(move_dir, false)
+		-- Pure straight line along X (no Z sidestepping / trying to go around Tunnel Bear)
+		humanoid:Move(Vector3.new(dir_sign, 0, 0), false)
 
 		const gliding = root:FindFirstChild("SteeringVelocity") ~= nil
+		const can_jump = not max_jumps or jumps_used < max_jumps
 		if use_glider then
 			const on_ground = humanoid.FloorMaterial ~= Enum.Material.Air
 			if gliding then
 				humanoid.Jump = false
 				jump_started = nil
 			elseif on_ground then
-				Walk.Jump()
-				jump_started = os.clock()
+				if can_jump then
+					Walk.Jump()
+					jumps_used += 1
+					jump_started = os.clock()
+				end
 			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
 				humanoid.Jump = not humanoid.Jump
-			elseif not jump_started then
+			elseif not jump_started and can_jump then
 				jump_started = os.clock()
 			end
 		end
@@ -219,10 +227,10 @@ const function walk_to_spawn(): boolean
 		end
 	end
 
-	-- The instant we're inside the tunnel, jump & glide nonstop straight to the far end.
+	-- The instant we're inside the tunnel, jump & glide straight forward (max 2 jumps).
 	const console = assert(State.Console)
 	console.Status(true, "Tunnel Bear — gliding straight down tunnel")
-	return rush_tunnel_straight(TUNNEL_END_X, TUNNEL_Z_MAIN, 7, has_glider())
+	return rush_tunnel_straight(TUNNEL_END_X, 6, has_glider(), nil, ENTRY_MAX_JUMPS)
 end
 
 const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
@@ -347,9 +355,8 @@ Manager.Add("tunnel_bear", function()
 	console.Status(true, "Tunnel Bear engaged — full-speed kite")
 
 	local last_boss_pos = boss_root.Position
-	-- We just rushed to the far end (TUNNEL_END_X), so first kite back toward TUNNEL_MIN_X
-	local direction = -1
-	local lane_z = TUNNEL_Z_ALT
+	-- Keep heading straight forward (+X); only turn around at the far end of the tunnel
+	local direction = 1
 	const deadline = os.clock() + FIGHT_TIMEOUT
 	const use_glider = has_glider()
 
@@ -363,22 +370,18 @@ Manager.Add("tunnel_bear", function()
 		).Magnitude
 
 		if dist <= SAFE_DISTANCE then
-			if direction == 1 and root_pos.X >= TUNNEL_END_X - 12 then
+			if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
 				direction = -1
-				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
-				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
-			elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 12 then
+			elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 10 then
 				direction = 1
-				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
-				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
+			end
+
+			const target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
+			const runway = (target_x - root_pos.X) * direction
+			if use_glider and runway >= GLIDE_RUNWAY_MIN then
+				rush_tunnel_straight(target_x, 5, true, boss, 2)
 			else
-				const target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
-				const runway = (target_x - root_pos.X) * direction
-				if use_glider and runway >= GLIDE_RUNWAY_MIN then
-					rush_tunnel_straight(target_x, lane_z, 5, true, boss)
-				else
-					rush_tunnel_straight(target_x, lane_z, 4, false, boss)
-				end
+				rush_tunnel_straight(target_x, 4, false, boss)
 			end
 		else
 			close_glider_if_open()

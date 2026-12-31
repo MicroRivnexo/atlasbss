@@ -5,14 +5,16 @@ const Context = State.Context
 const Config = require("@s/core/config")
 const StateConfig = Config.State
 
-const RunService = require("@s/services").RunService
+const Services = require("@s/services")
+const RunService = Services.RunService
+const Player = Services.LocalPlayer
 const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
 const Field = require("@s/movement/field")
 const Toys = require("@s/features/toys")
-const Farm = require("@s/tasks").Farm
+const Materials = require("@s/features/materials").Run
 
-const RETRY_COOLDOWN = 60
+const RETRY_COOLDOWN = 30
 const BUY_RETRY_COOLDOWN = 300
 
 local retry_at = 0
@@ -48,12 +50,57 @@ const function try_buy_pass(): boolean
 	return Toys.DoToy("Ant Pass Dispenser", { Instance = toy, Position = platform.Position })
 end
 
-const function in_ant_challenge(): boolean
-	return Field.Find(State.Root.Position) == "Ant Field" or Remotes.GetBuffInfo("Ant Challenge") ~= nil
+const function in_ant_field(): boolean
+	return Field.Find(State.Root.Position) == "Ant Field"
 end
 
-Manager.Add("antchallenge", function()
-	if not StateConfig.ant then
+const function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } }): boolean
+	for _, z in avoid do
+		const dx = p.X - z.Pos.X
+		const dz = p.Z - z.Pos.Z
+		if dx * dx + dz * dz < z.R * z.R then
+			return false
+		end
+	end
+	return true
+end
+
+const function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: number } }
+	const avoid: { { Pos: Vector3, R: number } } = {}
+	const monsters = workspace:FindFirstChild("Monsters")
+	if monsters then
+		for _, mob in monsters:GetChildren() do
+			if mob:IsA("Model") and string.find(mob.Name, "Ant", 1, true) then
+				const hrp = mob:FindFirstChild("HumanoidRootPart")
+				if hrp and hrp:IsA("BasePart") then
+					const r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
+					table.insert(avoid, { Pos = hrp.Position, R = r })
+				end
+			end
+		end
+	end
+
+	-- Back wall lane (same as atlas v1.lua)
+	for x = 20, 160, 20 do
+		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 20 })
+	end
+
+	-- Active lawnmower lane from wall doors
+	if mower_lane == "front" then
+		for x = 20, 160, 20 do
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 20 })
+		end
+	elseif mower_lane == "middle" then
+		for x = 20, 160, 20 do
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 20 })
+		end
+	end
+
+	return avoid
+end
+
+Manager.Add("antchallenge", function(context)
+	if not StateConfig.autofarm or not StateConfig.ant then
 		Manager.EnabledTasks.antchallenge = nil
 		return true
 	end
@@ -67,7 +114,7 @@ Manager.Add("antchallenge", function()
 		return true
 	end
 
-	const busy = toy:FindFirstChild("Busy")
+	const busy = toy:FindFirstChild("Busy") :: BoolValue?
 	if busy and busy:IsA("BoolValue") and busy.Value then
 		return true
 	end
@@ -95,14 +142,16 @@ Manager.Add("antchallenge", function()
 		return true
 	end
 
-	Remotes.Button("Toys", false, toy)
+	-- IMPORTANT: Activatables.Toys.ButtonEffect expects (Player, toy)
+	Remotes.Button("Toys", false, Player, toy)
 
 	const start_wait = os.clock() + 4
-	while not in_ant_challenge() and not Context.Cancelled and os.clock() < start_wait do
+	while not in_ant_field() and not Context.Cancelled and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
 		RunService.Heartbeat:Wait()
 	end
 
-	if not in_ant_challenge() then
+	if not in_ant_field() then
+		console.Status(true, "Failed to activate Ant Challenge")
 		retry_at = os.clock() + RETRY_COOLDOWN
 		return true
 	end
@@ -110,15 +159,86 @@ Manager.Add("antchallenge", function()
 	Field.Set("Ant Field", true)
 	console.Status(true, "Farming Ant Challenge")
 
+	const field_pos = State.FieldPosition or State.Root.Position
+	const field_size = State.FieldSize or Vector3.new(120, 4, 40)
+	const half_x = math.max(field_size.X * 0.5 - 4, 10)
+	const half_z = math.max(field_size.Z * 0.5 - 4, 6)
+
+	local mower_lane: string? = nil
+	const obstacles = toy:FindFirstChild("Obstacles")
+	const obs_conn = if obstacles
+		then obstacles.ChildRemoved:Connect(function()
+			mower_lane = nil
+		end)
+		else nil
+
+	const walls = toy:FindFirstChild("Walls")
+	const wall_left = if walls then walls:FindFirstChild("WallLeft") else nil
+	const wall_right = if walls then walls:FindFirstChild("WallRight") else nil
+	const l_door1 = if wall_left then wall_left:FindFirstChild("Door1") :: BasePart? else nil
+	const r_door1 = if wall_right then wall_right:FindFirstChild("Door1") :: BasePart? else nil
+	const l_door2 = if wall_left then wall_left:FindFirstChild("Door2") :: BasePart? else nil
+	const r_door2 = if wall_right then wall_right:FindFirstChild("Door2") :: BasePart? else nil
+
+	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Ant Challenge"] else nil
+	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Ant Challenge"] else nil
+	local next_move = 0
+	local last_mat = 0
 	const deadline = os.clock() + 300
+
 	while
-		in_ant_challenge()
+		(in_ant_field() or (busy ~= nil and busy.Value))
 		and State.Humanoid.Health > 0
+		and StateConfig.autofarm
+		and StateConfig.ant
 		and not Context.Cancelled
 		and os.clock() < deadline
-		and RunService.Heartbeat:Wait()
 	do
-		Farm()
+		const now = os.clock()
+		if (stingers or starsaw) and now - last_mat >= 0.4 then
+			last_mat = now
+			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
+		end
+
+		if (l_door1 and l_door1.BrickColor.Name == "Really red") or (r_door1 and r_door1.BrickColor.Name == "Really red") then
+			mower_lane = "front"
+		elseif (l_door2 and l_door2.BrickColor.Name == "Really red") or (r_door2 and r_door2.BrickColor.Name == "Really red") then
+			mower_lane = "middle"
+		end
+
+		if now >= next_move then
+			const avoid = collect_ant_avoid(mower_lane)
+			local chosen: Vector3? = nil
+			for _ = 1, 20 do
+				const tx = field_pos.X + math.random(-half_x, half_x)
+				const tz = field_pos.Z + math.random(-half_z, half_z)
+				const cand = Vector3.new(tx, field_pos.Y, tz)
+				if is_safe_point(cand, avoid) then
+					chosen = cand
+					break
+				end
+			end
+
+			if chosen then
+				const rp = State.Root.Position
+				const d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
+				if d > 5 then
+					const travel = d / math.max(State.Humanoid.WalkSpeed, 16)
+					next_move = now + math.min(travel, 0.8)
+					State.Humanoid:MoveTo(chosen)
+				else
+					next_move = now + 0.15
+				end
+			else
+				next_move = now + 0.2
+			end
+		end
+
+		RunService.Heartbeat:Wait()
+	end
+
+	if obs_conn then
+		obs_conn:Disconnect()
 	end
 
 	retry_at = os.clock() + 5
@@ -127,9 +247,11 @@ end)
 
 const function refresh()
 	retry_at = 0
-	Manager.Cancel("antchallenge", StateConfig.ant, State.Task1, "Cancelled", true)
+	const enabled = StateConfig.autofarm and StateConfig.ant
+	Manager.Cancel("antchallenge", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("ant", refresh)
+Config.OnChange("autofarm", refresh)
 return nil

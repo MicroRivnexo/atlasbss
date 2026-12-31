@@ -30,7 +30,7 @@ return UI.Tab("Settings", Utils.SettingsIcon, {
 
 	UI.Folder("User Interface", {
 		UI.Switch("Slider Text Boxes", "slider_text_boxes", false),
-		UI.Switch("Mobile Toggle Button", "mobile_toggle", false),
+		UI.Switch("Mobile Toggle Button", "mobile_toggle", true),
 		UI.Switch("Start Minimized", "start_minimized", false, { Indent = true, ShowIf = { Id = "mobile_toggle" } }),
 
 		UI.TextBox("Window Title", "window_title", ""),

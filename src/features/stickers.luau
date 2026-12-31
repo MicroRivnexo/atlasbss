@@ -58,7 +58,7 @@ const function Stack(): boolean
 		const files = SecureCall(stack_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
 		if files then
 			for _, file in files do
-				const type_name = SecureCall(file.GetTypeName, file)
+				const type_name = SecureCall(file.GetTypeName, ReplicatedStorage.StickerStack, file)
 				if
 					type(type_name) == "string"
 					and not is_protected(type_name)
@@ -111,12 +111,25 @@ const function Discard(): boolean
 	const console = assert(State.Console)
 	local discarded = false
 	for _, sticker in book do
-		const name = SecureCall(sticker.GetTypeName, sticker)
+		const name = SecureCall(sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
 		if type(name) == "string" and not is_protected(name) and StateConfig.discard_stickers[name] then
 			console.Log("Discarding sticker:", name)
 			Remotes.Event.StickerDiscard(sticker)
 			discarded = true
-			task.wait(0.2)
+			task.wait(0.25)
+		end
+	end
+
+	const inbox = if stickers then stickers.Inbox else nil
+	if inbox then
+		for _, sticker in inbox do
+			const name = SecureCall(sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
+			if type(name) == "string" and not is_protected(name) and StateConfig.discard_stickers[name] then
+				console.Log("Discarding inbox sticker:", name)
+				Remotes.Event.StickerDiscard(sticker)
+				discarded = true
+				task.wait(0.25)
+			end
 		end
 	end
 
