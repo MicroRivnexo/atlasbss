@@ -137,10 +137,10 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 				ShowIf = { Id = "anomalies_farm" },
 				Tooltip = "Logs SunflowerBeamsAnomalyEvent until farming support is added",
 			}),
-			UI.Switch("Rose Anomaly (Log Only)", "anomalies_rose", false, {
+			UI.Switch("Rose Anomaly (Bramble)", "anomalies_rose", false, {
 				Indent = true,
 				ShowIf = { Id = "anomalies_farm" },
-				Tooltip = "Logs BrambleAnomalyEvent until farming support is added",
+				Tooltip = "Farms Rose Field brambles, collects tokens, and dodges ThornPulse waves",
 			}),
 		}, { Right = true }),
 	}),

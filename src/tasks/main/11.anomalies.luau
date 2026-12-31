@@ -24,6 +24,7 @@ const BAMBOO_JUMP_COOLDOWN = 0.9
 const BAMBOO_STEP_DELAY = 0.45
 
 const rune_retry_at: { [Instance]: number } = {}
+const active_bramble_pulses: { [number]: number } = {}
 local last_event_log = 0
 local sunflower_conn: RBXScriptConnection?
 local bramble_conn: RBXScriptConnection?
@@ -114,14 +115,34 @@ const function sync_event_loggers()
 		if not bramble_conn then
 			const ev = events:FindFirstChild("BrambleAnomalyEvent")
 			if ev and ev:IsA("RemoteEvent") then
-				bramble_conn = ev.OnClientEvent:Connect(function(...)
-					log_anomaly_event("Bramble", ...)
+				bramble_conn = ev.OnClientEvent:Connect(function(payload: any, ...)
+					if type(payload) == "table" and payload.Action == "ThornPulse" then
+						const id = tonumber(payload.Bramble)
+						if id then
+							const warn_t = tonumber(payload.Warn) or 0.2
+							const travel_t = tonumber(payload.Travel) or 0.15
+							const out_t = tonumber(payload.Out) or 0.1
+							const hold_t = tonumber(payload.Hold) or 0.2
+							const back_t = tonumber(payload.Back) or 0.1
+							const end_at = os.clock() + warn_t + travel_t + out_t + hold_t + back_t + 0.35
+							const prev = active_bramble_pulses[id]
+							if not prev or end_at > prev then
+								active_bramble_pulses[id] = end_at
+							end
+						end
+						return
+					end
+					if type(payload) == "table" and payload.Action == "Recover" then
+						return
+					end
+					log_anomaly_event("Bramble", payload, ...)
 				end)
 			end
 		end
 	elseif bramble_conn then
 		bramble_conn:Disconnect()
 		bramble_conn = nil
+		table.clear(active_bramble_pulses)
 	end
 end
 
@@ -590,6 +611,230 @@ const function collect_bamboo_loot()
 	console.Log("[Anomaly] Finished Bamboo ground loot")
 end
 
+const function get_bramble_anomaly(): Instance?
+	const happenings = workspace:FindFirstChild("Happenings")
+	return if happenings then happenings:FindFirstChild("BrambleAnomaly") else nil
+end
+
+const function get_bramble_pos(model: Model): Vector3
+	const top = model:FindFirstChild("Top")
+	if top and top:IsA("BasePart") then
+		return top.Position
+	end
+	const root = model:FindFirstChild("Root")
+	if root and root:IsA("BasePart") then
+		return root.Position
+	end
+	return model:GetPivot().Position
+end
+
+const function snap_num(n: number, step: number): number
+	return math.floor(n / step + 0.5) * step
+end
+
+const function collect_bramble_avoid(folder: Instance): ({ [any]: number }?, number, number, boolean)
+	const now = os.clock()
+	const rp = State.Root.Position
+	const field_pos = State.FieldPosition
+	const floor_y = if field_pos then math.floor(field_pos.Y + 0.5) else math.floor(rp.Y)
+	local avoid: { [any]: number }? = nil
+	local repel_x, repel_z = 0, 0
+	local need_escape = false
+
+	for id, end_at in active_bramble_pulses do
+		if now >= end_at then
+			active_bramble_pulses[id] = nil
+			continue
+		end
+
+		const model = folder:FindFirstChild(`Bramble{id}`)
+		if not model or not model:IsA("Model") then
+			continue
+		end
+
+		if not avoid then
+			avoid = {}
+		end
+
+		-- Sample Root, midpoint Vine, and Top to cover the pulsing bramble without bloating GetMesh
+		const pts: { Vector3 } = {}
+		const root_part = model:FindFirstChild("Root")
+		const top_part = model:FindFirstChild("Top")
+		if root_part and root_part:IsA("BasePart") then
+			table.insert(pts, root_part.Position)
+		end
+		if top_part and top_part:IsA("BasePart") then
+			table.insert(pts, top_part.Position)
+		end
+		if #pts == 0 then
+			table.insert(pts, model:GetPivot().Position)
+		end
+
+		const vines: { BasePart } = {}
+		for _, ch in model:GetChildren() do
+			if ch.Name == "Vine" and ch:IsA("BasePart") then
+				table.insert(vines, ch)
+			end
+		end
+		if #vines > 0 then
+			table.insert(pts, vines[math.max(1, math.floor(#vines * 0.5))].Position)
+		end
+
+		for _, p in pts do
+			(avoid :: any)[Vector3.new(snap_num(p.X, 2), floor_y, snap_num(p.Z, 2))] = 10
+			const dx = rp.X - p.X
+			const dz = rp.Z - p.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+			if dist < 12 and dist > 0.05 then
+				const weight = (12 - dist) / 12
+				repel_x += (dx / dist) * weight
+				repel_z += (dz / dist) * weight
+				need_escape = true
+			end
+		end
+	end
+
+	return avoid, repel_x, repel_z, need_escape
+end
+
+const function pick_target_bramble(folder: Instance): Vector3?
+	const rp = State.Root.Position
+	const now = os.clock()
+	local best_pos: Vector3? = nil
+	local best_ratio = -1
+	local best_dist_sq = math.huge
+	local best_need = math.huge
+
+	for _, child in folder:GetChildren() do
+		if not child:IsA("Model") or not string.find(child.Name, "Bramble", 1, true) then
+			continue
+		end
+		if child:GetAttribute("State") ~= "Up" then
+			continue
+		end
+		const id = tonumber(child:GetAttribute("BrambleID"))
+		if id then
+			const pulse_end = active_bramble_pulses[id]
+			if pulse_end and now < pulse_end then
+				continue
+			end
+		end
+
+		const meter = tonumber(child:GetAttribute("Meter")) or 0
+		const need = tonumber(child:GetAttribute("Need")) or 0
+		const ratio = if need > 0 then meter / need else 0
+		const pos = get_bramble_pos(child)
+		const dx = pos.X - rp.X
+		const dz = pos.Z - rp.Z
+		const dist_sq = dx * dx + dz * dz
+
+		-- Prefer nearly finished brambles (meter > 0); otherwise lowest Need then nearest
+		const better = if not best_pos
+			then true
+			elseif ratio > 0 and best_ratio == 0 then true
+			elseif ratio > 0 and best_ratio > 0 and ratio > best_ratio + 0.05 then true
+			elseif ratio == 0 and best_ratio == 0 and need > 0 and need < best_need then true
+			elseif ratio == 0 and best_ratio == 0 and need == best_need and dist_sq < best_dist_sq then true
+			else false
+
+		if better then
+			best_pos = pos
+			best_ratio = ratio
+			best_need = if need > 0 then need else math.huge
+			best_dist_sq = dist_sq
+		end
+	end
+
+	return best_pos
+end
+
+const function farm_bramble_anomaly(folder: Instance): boolean
+	const console = assert(State.Console)
+	console.Status(true, "Farming Rose Anomaly")
+	console.Log("[Anomaly] BrambleAnomaly active — moving to Rose Field")
+
+	Field.Set("Rose Field", true)
+	if Field.Find(State.Root.Position) ~= "Rose Field" then
+		const field_pos = State.FieldPosition
+		if not field_pos or not Movement.Move(field_pos, "Rose Field") then
+			return false
+		end
+	end
+
+	const field_pos = State.FieldPosition
+	const field_size = State.FieldSize
+	const deadline = os.clock() + 300
+	const farm_options: Types.Context = {
+		OneSprinkler = true,
+		Range = 32,
+	}
+
+	while
+		folder.Parent
+		and not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_rose
+		and State.Humanoid.Health > 0
+		and os.clock() < deadline
+	do
+		State.StopDig = nil
+		const avoid, repel_x, repel_z, need_escape = collect_bramble_avoid(folder)
+
+		if need_escape and field_pos and field_size then
+			const rp = State.Root.Position
+			const mag = math.sqrt(repel_x * repel_x + repel_z * repel_z)
+			if mag > 0.05 then
+				local dir_x = repel_x / mag
+				local dir_z = repel_z / mag
+				const hx = math.max(field_size.X * 0.5 - 4, 4)
+				const hz = math.max(field_size.Z * 0.5 - 4, 4)
+				const clamped_x = math.clamp(rp.X + dir_x * 8, field_pos.X - hx, field_pos.X + hx) - rp.X
+				const clamped_z = math.clamp(rp.Z + dir_z * 8, field_pos.Z - hz, field_pos.Z + hz) - rp.Z
+				const cmag = math.sqrt(clamped_x * clamped_x + clamped_z * clamped_z)
+				if cmag > 0.1 then
+					dir_x = clamped_x / cmag
+					dir_z = clamped_z / cmag
+				else
+					dir_x, dir_z = -dir_z, dir_x
+				end
+
+				const esc_end = os.clock() + 0.25
+				while os.clock() < esc_end and folder.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm do
+					State.Humanoid:Move(Vector3.new(dir_x, 0, dir_z), false)
+					RunService.PreRender:Wait()
+				end
+			end
+		end
+
+		const target_pos = pick_target_bramble(folder)
+		if target_pos and field_pos and field_size then
+			const hx = math.max(field_size.X * 0.5 - 6, 4)
+			const hz = math.max(field_size.Z * 0.5 - 6, 4)
+			farm_options.Origin = Vector3.new(
+				math.clamp(target_pos.X, field_pos.X - hx, field_pos.X + hx),
+				field_pos.Y,
+				math.clamp(target_pos.Z, field_pos.Z - hz, field_pos.Z + hz)
+			)
+			farm_options.Range = 32
+		else
+			farm_options.Origin = field_pos
+			farm_options.Range = nil
+		end
+		farm_options.Avoid = avoid
+
+		Farm(farm_options)
+		RunService.Heartbeat:Wait()
+	end
+
+	table.clear(active_bramble_pulses)
+	pcall(function()
+		State.Humanoid:Move(Vector3.zero, false)
+	end)
+	console.Log("[Anomaly] BrambleAnomaly ended")
+	return true
+end
+
 const function farm_bamboo_anomaly(minigame: Instance): boolean
 	const console = assert(State.Console)
 	console.Status(true, "Farming Bamboo Anomaly")
@@ -799,6 +1044,13 @@ Manager.Add("anomalies", function()
 		const bamboo = get_bamboo_minigame()
 		if bamboo then
 			return farm_bamboo_anomaly(bamboo)
+		end
+	end
+
+	if StateConfig.anomalies_farm and StateConfig.anomalies_rose then
+		const bramble = get_bramble_anomaly()
+		if bramble then
+			return farm_bramble_anomaly(bramble)
 		end
 	end
 
