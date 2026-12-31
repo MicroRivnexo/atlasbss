@@ -5704,6 +5704,11 @@ local function get_quest_type(task_info: QuestTask__DARKLUA_TYPE_bH): string?
 			return "Planter Tokens"
 		elseif task_info.Zone and FieldNames[task_info.Zone] then
 			return if StateConfig.quest_pollen then "Tokens" else nil
+		elseif type(task_info.Tag) == "string" then
+			local zone = string.gsub(task_info.Tag, "^In%s+", "")
+			if FieldNames[zone] then
+				return if StateConfig.quest_pollen then "Tokens" else nil
+			end
 		end
 	elseif task_info.Type == "Use Toy" then
 		return if StateConfig.quest_toys then "Toy" else nil
@@ -5728,6 +5733,8 @@ local function get_quest_type(task_info: QuestTask__DARKLUA_TYPE_bH): string?
 		else
 			return if StateConfig.quest_items then "Items" else nil
 		end
+	elseif task_info.Type == "Feed Treats" then
+		return if StateConfig.quest_feed_bees then "Feed" else nil
 	elseif task_info.Type == "Have Bees" then
 		return if StateConfig.quest_level_bees and task_info.Level then "Level" else nil
 	elseif task_info.Type == "Collect Items" then
@@ -5915,7 +5922,15 @@ if is_zone then
 
 table.insert(list, quest)
 					elseif quest_type == "Tokens" then
-						quest.Field = task_info.Zone
+						local tag_zone = if type(task_info.Tag) == "string" then string.gsub(task_info.Tag, "^In%s+", "") else nil
+						local field = if task_info.Zone and FieldNames[task_info.Zone]
+							then task_info.Zone
+							elseif tag_zone and FieldNames[tag_zone] then tag_zone
+							else nil
+						if not field then
+							continue
+						end
+						quest.Field = field
 						quest.NPC = quest_data.NPC
 						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(list, quest)
@@ -5944,9 +5959,10 @@ if field and FieldNames[field] then
 							quest.NPC = quest_data.NPC
 							table.insert(list, quest)
 						end
-					elseif quest_type == "Items" and string.find(quest.Description, "Feed", 1, true) then
+					elseif quest_type == "Feed" or (quest_type == "Items" and string.find(quest.Description, "Feed", 1, true)) then
 						quest.Type = "Feed"
 						quest.Progress = task_prog
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
 						table.insert(priority, quest)
 					elseif
 						quest_type == "Craft"
@@ -60896,7 +60912,7 @@ local item = normalize_item(raw_item)
 local cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
 			local prog = quest.Progress
 			local cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
-			local goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or 0
+			local goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or quest.Amount or 0
 			local needed = goal - cur
 			if needed <= 0 or (eggs[item] or 0) < needed then
 				continue

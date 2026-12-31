@@ -1295,6 +1295,11 @@ if q.Type == "Collect Pollen" then
 			return "Planter Tokens"
 		elseif q.Zone and f[q.Zone] then
 			return if e.quest_pollen then "Tokens" else nil
+		elseif type(q.Tag) == "string" then
+			local r = string.gsub(q.Tag, "^In%s+", "")
+			if f[r] then
+				return if e.quest_pollen then "Tokens" else nil
+			end
 		end
 	elseif q.Type == "Use Toy" then
 		return if e.quest_toys then "Toy" else nil
@@ -1319,6 +1324,8 @@ if q.Type == "Collect Pollen" then
 		else
 			return if e.quest_items then "Items" else nil
 		end
+	elseif q.Type == "Feed Treats" then
+		return if e.quest_feed_bees then "Feed" else nil
 	elseif q.Type == "Have Bees" then
 		return if e.quest_level_bees and q.Level then "Level" else nil
 	elseif q.Type == "Collect Items" then
@@ -1506,7 +1513,15 @@ if M then
 
 table.insert(w, L)
 					elseif I == "Tokens" then
-						L.Field = H.Zone
+						local M = if type(H.Tag) == "string" then string.gsub(H.Tag, "^In%s+", "") else nil
+						local N = if H.Zone and f[H.Zone]
+							then H.Zone
+							elseif M and f[M] then M
+							else nil
+						if not N then
+							continue
+						end
+						L.Field = N
 						L.NPC = C.NPC
 						L.Amount = if type(H.Amount) == "number" then H.Amount else nil
 						table.insert(w, L)
@@ -1535,9 +1550,10 @@ if M and f[M] then
 							L.NPC = C.NPC
 							table.insert(w, L)
 						end
-					elseif I == "Items" and string.find(L.Description, "Feed", 1, true) then
+					elseif I == "Feed" or (I == "Items" and string.find(L.Description, "Feed", 1, true)) then
 						L.Type = "Feed"
 						L.Progress = G
+						L.Amount = if type(H.Amount) == "number" then H.Amount else nil
 						table.insert(x, L)
 					elseif
 						I == "Craft"
@@ -56132,7 +56148,7 @@ local aI = au(aH)
 local aJ, b = string.match(string.gsub(aG.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
 			local c = aG.Progress
 			local d = (if c and type(c[2]) == "number" then c[2] else nil) or tonumber(aJ) or 0
-			local e = (if c and type(c[3]) == "number" then c[3] else nil) or tonumber(b) or 0
+			local e = (if c and type(c[3]) == "number" then c[3] else nil) or tonumber(b) or aG.Amount or 0
 			local f = e - d
 			if f <= 0 or (aD[aI] or 0) < f then
 				continue
