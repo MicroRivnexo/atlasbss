@@ -44925,20 +44925,54 @@ if not skip_cave_exit and (State.Root.Position - waypoint).Magnitude > 9 and not
 	end
 
 local root = State.Root
-	if (root.Position - waypoint).Magnitude > 9 then
-		if not Pathfind(waypoint, name, waypoints) then
+	local humanoid = State.Humanoid
+	if (root.Position - waypoint).Magnitude <= 9 then
+		return true
+	end
+
+for attempt = 1, 2 do
+		if Stopped(humanoid) then
+			return false
+		end
+
+Pathfind(waypoint, name, waypoints)
+		if Stopped(humanoid) then
 			return false
 		end
 
 WaitWhile(function()
-			return root.AssemblyLinearVelocity.Magnitude > 0.1
-		end, 2)
+			return not Stopped(humanoid) and root.AssemblyLinearVelocity.Magnitude > 0.1
+		end, 1.5)
 
-if (root.Position - waypoint).Magnitude > 9 then
+if Stopped(humanoid) then
 			return false
 		end
+
+local dist = (root.Position - waypoint).Magnitude
+		if dist <= 10 then
+			return true
+		end
+
+if dist <= 32 then
+			Walk.WalkTo(humanoid, root, waypoint, 6, false)
+			dist = (root.Position - waypoint).Magnitude
+			if dist > 10 and not Stopped(humanoid) then
+				Walk.Jump()
+				Walk.WalkTo(humanoid, root, waypoint, 6, false)
+				dist = (root.Position - waypoint).Magnitude
+			end
+			if dist <= 10 then
+				return true
+			end
+		end
+
+if attempt == 1 and not Stopped(humanoid) then
+			Walk.Jump()
+			task.wait(0.15)
+		end
 	end
-	return true
+
+return false
 end
 
 MoveToGlueDispenser = function(waypoint: Vector3): boolean
@@ -59365,7 +59399,7 @@ local console = State.Console
 	end
 
 if not Movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
-		buy_retry_at = os.clock() + 30
+		buy_retry_at = os.clock() + 10
 		return false
 	end
 
@@ -59410,12 +59444,14 @@ local function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } })
 	return true
 end
 
-local function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): { { Pos: Vector3, R: number } }
+local function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: boolean? }): ({ { Pos: Vector3, R: number } }, boolean)
 	local avoid: { { Pos: Vector3, R: number } } = {}
+	local has_ants = false
 	local monsters = workspace:FindFirstChild"Monsters"
 if monsters then
 		for _, mob in monsters:GetChildren() do
 			if mob:IsA"Model"and string.find(mob.Name, "Ant", 1, true) then
+				has_ants = true
 				local hrp = mob:FindFirstChild"HumanoidRootPart"
 if hrp and hrp:IsA"BasePart"then
 					local r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
@@ -59445,14 +59481,15 @@ if mower_lane == "front" then
 		end
 	end
 
-return avoid
+return avoid, has_ants
 end
 
 local function find_safe_token(
 	field_pos: Vector3,
 	half_x: number,
 	half_z: number,
-	avoid: { { Pos: Vector3, R: number } }
+	avoid: { { Pos: Vector3, R: number } },
+	min_dist_sq: number?
 ): Vector3?
 	local collectibles = workspace:FindFirstChild"Collectibles"
 if not collectibles then
@@ -59460,6 +59497,7 @@ if not collectibles then
 	end
 
 local rp = State.Root.Position
+	local min_sq = min_dist_sq or 9
 	local best: Vector3?
 local best_dist_sq = math.huge
 
@@ -59480,7 +59518,7 @@ if not is_safe_point(p, avoid) then
 local dx = p.X - rp.X
 		local dz = p.Z - rp.Z
 		local dsq = dx * dx + dz * dz
-		if dsq > 9 and dsq < best_dist_sq then
+		if dsq > min_sq and dsq < best_dist_sq then
 			best_dist_sq = dsq
 			best = p
 		end
@@ -59664,9 +59702,11 @@ local prev_lane = mower_lane
 		end
 
 if now >= next_move then
-			local avoid = collect_ant_avoid(mower_lane, ant_fires)
+			local avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
 
-local chosen = find_safe_token(field_pos, half_x, half_z, avoid)
+local min_tok_sq = if has_ants then 9 else 4
+			local max_step = if has_ants then 0.7 else 0.45
+			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
 			if not chosen then
 				for _ = 1, 20 do
 					local tx = field_pos.X + math.random(-half_x, half_x)
@@ -59682,15 +59722,15 @@ local chosen = find_safe_token(field_pos, half_x, half_z, avoid)
 if chosen then
 				local rp = State.Root.Position
 				local d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
-				if d > 5 then
+				if d > 4 then
 					local travel = d / math.max(State.Humanoid.WalkSpeed, 16)
-					next_move = now + math.min(travel, 0.8)
+					next_move = now + math.min(travel, max_step)
 					State.Humanoid:MoveTo(chosen)
 				else
-					next_move = now + 0.15
+					next_move = now + 0.12
 				end
 			else
-				next_move = now + 0.2
+				next_move = now + 0.15
 			end
 		end
 

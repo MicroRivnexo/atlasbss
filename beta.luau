@@ -47911,20 +47911,54 @@ if not q and (ad.Root.Position - n).Magnitude > 9 and not k() then
 	end
 
 local r = ad.Root
-	if (r.Position - n).Magnitude > 9 then
-		if not b(n, o, p) then
+	local s = ad.Humanoid
+	if (r.Position - n).Magnitude <= 9 then
+		return true
+	end
+
+for t = 1, 2 do
+		if d(s) then
+			return false
+		end
+
+b(n, o, p)
+		if d(s) then
 			return false
 		end
 
 ai(function()
-			return r.AssemblyLinearVelocity.Magnitude > 0.1
-		end, 2)
+			return not d(s) and r.AssemblyLinearVelocity.Magnitude > 0.1
+		end, 1.5)
 
-if (r.Position - n).Magnitude > 9 then
+if d(s) then
 			return false
 		end
+
+local u = (r.Position - n).Magnitude
+		if u <= 10 then
+			return true
+		end
+
+if u <= 32 then
+			c.WalkTo(s, r, n, 6, false)
+			u = (r.Position - n).Magnitude
+			if u > 10 and not d(s) then
+				c.Jump()
+				c.WalkTo(s, r, n, 6, false)
+				u = (r.Position - n).Magnitude
+			end
+			if u <= 10 then
+				return true
+			end
+		end
+
+if t == 1 and not d(s) then
+			c.Jump()
+			task.wait(0.15)
+		end
 	end
-	return true
+
+return false
 end
 
 l = function(n)
@@ -54621,7 +54655,7 @@ local aC = ac.Console
 	end
 
 if not ak.Move(aB.Position, "Ant Pass Dispenser", nil, true) then
-		ar = os.clock() + 30
+		ar = os.clock() + 10
 		return false
 	end
 
@@ -54668,81 +54702,85 @@ end
 
 local function az(aA, aB)
 local aC= {}
-	local aD = workspace:FindFirstChild"Monsters"
-if aD then
-		for aE, aF in aD:GetChildren() do
-			if aF:IsA"Model"and string.find(aF.Name, "Ant", 1, true) then
-				local aG = aF:FindFirstChild"HumanoidRootPart"
-if aG and aG:IsA"BasePart"then
-					local aH = if string.find(aF.Name, "Giant Ant", 1, true) then 25 else 15
-					table.insert(aC, { Pos = aG.Position, R = aH })
+	local aD = false
+	local aE = workspace:FindFirstChild"Monsters"
+if aE then
+		for aF, aG in aE:GetChildren() do
+			if aG:IsA"Model"and string.find(aG.Name, "Ant", 1, true) then
+				aD = true
+				local aH = aG:FindFirstChild"HumanoidRootPart"
+if aH and aH:IsA"BasePart"then
+					local aI = if string.find(aG.Name, "Giant Ant", 1, true) then 25 else 15
+					table.insert(aC, { Pos = aH.Position, R = aI })
 				end
 			end
 		end
 	end
 
-for aE in aB do
-		if aE.Parent and aE:IsA"BasePart"then
-			table.insert(aC, { Pos = aE.Position, R = 8 })
+for aF in aB do
+		if aF.Parent and aF:IsA"BasePart"then
+			table.insert(aC, { Pos = aF.Position, R = 8 })
 		end
 	end
 
-for aE = 20, 160, 20 do
-		table.insert(aC, { Pos = Vector3.new(aE, 39, 612), R = 20 })
+for aF = 20, 160, 20 do
+		table.insert(aC, { Pos = Vector3.new(aF, 39, 612), R = 20 })
 	end
 
 if aA == "front" then
-		for aE = 20, 160, 20 do
-			table.insert(aC, { Pos = Vector3.new(aE, 39, 574), R = 20 })
+		for aF = 20, 160, 20 do
+			table.insert(aC, { Pos = Vector3.new(aF, 39, 574), R = 20 })
 		end
 	elseif aA == "middle" then
-		for aE = 20, 160, 20 do
-			table.insert(aC, { Pos = Vector3.new(aE, 39, 593), R = 20 })
+		for aF = 20, 160, 20 do
+			table.insert(aC, { Pos = Vector3.new(aF, 39, 593), R = 20 })
 		end
 	end
 
-return aC
+return aC, aD
 end
 
 local function aA(
 	aB,
 	aC,
 	aD,
-	aE
+	aE,
+	aF
 )
-local aF = workspace:FindFirstChild"Collectibles"
-if not aF then
+local aG = workspace:FindFirstChild"Collectibles"
+if not aG then
 		return nil
 	end
 
-local aG = ac.Root.Position
-	local aH
-local aI = math.huge
+local aH = ac.Root.Position
+	local aI = aF or 9
+	local aJ
+local b = math.huge
 
-for aJ, b in aF:GetChildren() do
-		if not b:IsA"BasePart"or b.Transparency >= 0.7 then
+for c, d in aG:GetChildren() do
+		if not d:IsA"BasePart"or d.Transparency >= 0.7 then
 			continue
 		end
 
-local c = b.Position
-		if math.abs(c.X - aB.X) > aC or math.abs(c.Z - aB.Z) > aD then
+local e = d.Position
+		if math.abs(e.X - aB.X) > aC or math.abs(e.Z - aB.Z) > aD then
 			continue
 		end
 
-if not ay(c, aE) then
+if not ay(e, aE) then
 			continue
 		end
 
-local d = c.X - aG.X
-		local e = c.Z - aG.Z
-		local f = d * d + e * e
-		if f > 9 and f < aI then
-			aI = f
-			aH = c
+local f = e.X - aH.X
+		local g = e.Z - aH.Z
+		local h = f * f + g * g
+		if h > aI and h < b then
+			b = h
+			aJ = e
 		end
 	end
 
-return aH
+return aJ
 end
 
 ab.Add("antchallenge", function(aB)
@@ -54920,33 +54958,35 @@ local C = d
 		end
 
 if B >= y then
-			local D = az(d, g)
+			local D, E = az(d, g)
 
-local E = aA(aI, b, c, D)
-			if not E then
-				for F = 1, 20 do
-					local G = aI.X + math.random(-b, b)
-					local H = aI.Z + math.random(-c, c)
-					local I = Vector3.new(G, aI.Y, H)
-					if ay(I, D) then
-						E = I
+local F = if E then 9 else 4
+			local G = if E then 0.7 else 0.45
+			local H = aA(aI, b, c, D, F)
+			if not H then
+				for I = 1, 20 do
+					local J = aI.X + math.random(-b, b)
+					local K = aI.Z + math.random(-c, c)
+					local L = Vector3.new(J, aI.Y, K)
+					if ay(L, D) then
+						H = L
 						break
 					end
 				end
 			end
 
-if E then
-				local F = ac.Root.Position
-				local G = math.sqrt((E.X - F.X) * (E.X - F.X) + (E.Z - F.Z) * (E.Z - F.Z))
-				if G > 5 then
-					local H = G / math.max(ac.Humanoid.WalkSpeed, 16)
-					y = B + math.min(H, 0.8)
-					ac.Humanoid:MoveTo(E)
+if H then
+				local I = ac.Root.Position
+				local J = math.sqrt((H.X - I.X) * (H.X - I.X) + (H.Z - I.Z) * (H.Z - I.Z))
+				if J > 4 then
+					local K = J / math.max(ac.Humanoid.WalkSpeed, 16)
+					y = B + math.min(K, G)
+					ac.Humanoid:MoveTo(H)
 				else
-					y = B + 0.15
+					y = B + 0.12
 				end
 			else
-				y = B + 0.2
+				y = B + 0.15
 			end
 		end
 
