@@ -43,13 +43,52 @@ const function log_anomaly_event(event_name: string, ...: unknown)
 	end
 end
 
+const ANOMALY_FIELDS = { "Bamboo Field", "Sunflower Field", "Rose Field" }
+
+const function nearest_anomaly_field(pos: Vector3): string?
+	const zones = workspace:FindFirstChild("FlowerZones")
+	if not zones then
+		return nil
+	end
+
+	local best: string?
+	local best_dsq = math.huge
+	for _, field_name in ANOMALY_FIELDS do
+		const zone = zones:FindFirstChild(field_name)
+		if zone and zone:IsA("BasePart") then
+			const zp = zone.Position
+			const dx = pos.X - zp.X
+			const dz = pos.Z - zp.Z
+			const dsq = dx * dx + dz * dz
+			if dsq < best_dsq then
+				best_dsq = dsq
+				best = field_name
+			end
+		end
+	end
+
+	return best
+end
+
+const function rune_field_enabled(field_name: string?): boolean
+	if field_name == "Bamboo Field" then
+		return StateConfig.runes_bamboo
+	elseif field_name == "Sunflower Field" then
+		return StateConfig.runes_sunflower
+	elseif field_name == "Rose Field" then
+		return StateConfig.runes_rose
+	end
+	return false
+end
+
 const function sync_event_loggers()
 	const events = ReplicatedStorage:FindFirstChild("Events")
 	if not events then
 		return
 	end
 
-	if StateConfig.anomalies_farm then
+	const want_sunflower = StateConfig.anomalies_farm and StateConfig.anomalies_sunflower
+	if want_sunflower then
 		if not sunflower_conn then
 			const ev = events:FindFirstChild("SunflowerBeamsAnomalyEvent")
 			if ev and ev:IsA("RemoteEvent") then
@@ -58,6 +97,13 @@ const function sync_event_loggers()
 				end)
 			end
 		end
+	elseif sunflower_conn then
+		sunflower_conn:Disconnect()
+		sunflower_conn = nil
+	end
+
+	const want_rose = StateConfig.anomalies_farm and StateConfig.anomalies_rose
+	if want_rose then
 		if not bramble_conn then
 			const ev = events:FindFirstChild("BrambleAnomalyEvent")
 			if ev and ev:IsA("RemoteEvent") then
@@ -66,15 +112,9 @@ const function sync_event_loggers()
 				end)
 			end
 		end
-	else
-		if sunflower_conn then
-			sunflower_conn:Disconnect()
-			sunflower_conn = nil
-		end
-		if bramble_conn then
-			bramble_conn:Disconnect()
-			bramble_conn = nil
-		end
+	elseif bramble_conn then
+		bramble_conn:Disconnect()
+		bramble_conn = nil
 	end
 end
 
@@ -319,6 +359,11 @@ const function try_activate_runes(): boolean
 			continue
 		end
 
+		const rune_field = nearest_anomaly_field(base.Position)
+		if not rune_field_enabled(rune_field) then
+			continue
+		end
+
 		const ok, text, color, disabled = pcall(Remotes.Button, "Runes", true, Player, rune)
 		if not ok or not text or color == "Red" or disabled then
 			continue
@@ -338,7 +383,7 @@ const function try_activate_runes(): boolean
 		end
 
 		const shape = tostring(rune:GetAttribute("Shape") or "?")
-		console.Log(`[Runes] Activating {rune.Name} (Shape={shape}) | {tostring(text2)}`)
+		console.Log(`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
 		pcall(Remotes.Button, "Runes", false, Player, rune)
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 		task.wait(1)
@@ -458,7 +503,7 @@ Manager.Add("anomalies", function()
 		return true
 	end
 
-	if StateConfig.anomalies_farm then
+	if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
 		const bamboo = get_bamboo_minigame()
 		if bamboo then
 			return farm_bamboo_anomaly(bamboo)
@@ -480,6 +525,12 @@ end
 
 refresh()
 Config.OnChange("runes_activate", refresh)
+Config.OnChange("runes_bamboo", refresh)
+Config.OnChange("runes_sunflower", refresh)
+Config.OnChange("runes_rose", refresh)
 Config.OnChange("anomalies_farm", refresh)
+Config.OnChange("anomalies_bamboo", refresh)
+Config.OnChange("anomalies_sunflower", refresh)
+Config.OnChange("anomalies_rose", refresh)
 Config.OnChange("autofarm", refresh)
 return nil

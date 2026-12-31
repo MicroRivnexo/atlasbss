@@ -109,8 +109,35 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 
 		UI.Folder("Runes & Anomalies", {
 			UI.Switch("Auto Activate Runes", "runes_activate", false),
+			UI.Switch("Bamboo Rune", "runes_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			UI.Switch("Sunflower Rune", "runes_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+			UI.Switch("Rose Rune", "runes_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "runes_activate" },
+			}),
+
 			UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
-				Tooltip = "Farms Bamboo Shoots anomaly when active (logs Sunflower/Rose events for support)",
+				Tooltip = "Select which anomalies to farm / log",
+			}),
+			UI.Switch("Bamboo Anomaly (Shoots)", "anomalies_bamboo", true, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+			}),
+			UI.Switch("Sunflower Anomaly (Log Only)", "anomalies_sunflower", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs SunflowerBeamsAnomalyEvent until farming support is added",
+			}),
+			UI.Switch("Rose Anomaly (Log Only)", "anomalies_rose", false, {
+				Indent = true,
+				ShowIf = { Id = "anomalies_farm" },
+				Tooltip = "Logs BrambleAnomalyEvent until farming support is added",
 			}),
 		}, { Right = true }),
 	}),
