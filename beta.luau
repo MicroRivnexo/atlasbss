@@ -48590,11 +48590,6 @@ ah.vicious = ac.vicious
 		end
 	else
 		b[i] = true
-		local o = ae.Task1
-
-if o and o.Name == "antchallenge" then
-			af.Cancelled = true
-		end
 
 if
 			ac.avoid_mobs
@@ -48607,11 +48602,11 @@ if
 				or j == "Werewolf (Lvl 7)"
 			)
 		then
-			local p = i:WaitForChild("Target", 2)
-			if p and p:IsA"ObjectValue"and i.Parent and aj.Get"monsters1"then
-				local q = p.Value
+			local o = i:WaitForChild("Target", 2)
+			if o and o:IsA"ObjectValue"and i.Parent and aj.Get"monsters1"then
+				local p = o.Value
 
-if q and q.Name == ai.Name then
+if p and p.Name == ai.Name then
 					ag.Cancel("avoidmobs", true, ae.Task2, "Cancelled2", true)
 				end
 			end
@@ -54616,7 +54611,16 @@ ar = os.clock() + ap
 end
 
 local function ax()
-return al.Find(ac.Root.Position) == "Ant Field"
+local ay = workspace.FlowerZones:FindFirstChild"Ant Field"
+if not ay or not ay:IsA"BasePart"then
+		return false
+	end
+	local az = ac.Root.Position
+	local aA = ay.Position
+	local aB = ay.Size
+	return math.abs(az.X - aA.X) <= aB.X * 0.5 + 6
+		and math.abs(az.Z - aA.Z) <= aB.Z * 0.5 + 6
+		and math.abs(az.Y - aA.Y) <= 25
 end
 
 local function ay(az, aA)
@@ -54687,13 +54691,21 @@ return true
 local aE = aj.Cache()
 	local aF = au(aE)
 	if aF < 1 then
-		if not aw() then
-			at(`Ant Challenge skipped: no Ant Pass (count={aF}, Auto Buy={af.ant_buy_pass})`)
-			return true
+
+local aG, aH = av"Free Ant Pass Dispenser"
+if aG and aH and am.GetCooldown("Free Ant Pass Dispenser", aG, aE) == 0 then
+			am.DoToy("Free Ant Pass Dispenser", { Instance = aG, Position = aH.Position })
 		end
-		if au(aj.Cache()) < 1 then
-			at"Ant Challenge skipped: failed to buy Ant Pass"
+
+if au(aj.Cache()) < 1 then
+			if not aw() then
+				at(`Ant Challenge skipped: no Ant Pass (count={au(aj.Cache())}, Auto Buy={af.ant_buy_pass})`)
+				return true
+			end
+			if au(aj.Cache()) < 1 then
+				at"Ant Challenge skipped: failed to buy Ant Pass"
 return true
+			end
 		end
 	end
 
@@ -54712,12 +54724,12 @@ task.wait(1.5)
 
 aj.Button("Toys", false, ai, aB)
 
-local aH = os.clock() + 4
-	while not ax() and not ad.Cancelled and af.autofarm and af.ant and os.clock() < aH do
+local aH = os.clock() + 5
+	while not ax() and (not aD or not aD.Value) and af.autofarm and af.ant and os.clock() < aH do
 		ah.Heartbeat:Wait()
 	end
 
-if not ax() then
+if not ax() and (not aD or not aD.Value) then
 		aG.Status(true, "Failed to activate Ant Challenge")
 		aq = os.clock() + ao
 		return true
@@ -54758,9 +54770,10 @@ while
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
-		and not ad.Cancelled
 		and os.clock() < r
 	do
+
+ad.Cancelled = nil
 		local s = os.clock()
 		if (n or o) and s - q >= 0.4 then
 			q = s
