@@ -59359,8 +59359,31 @@ local toy, platform = find_toy"Ant Pass Dispenser"	if not toy or not platform th
 		return false
 	end
 
+local console = State.Console
+	if console then
+		console.Status(true, "Buying Ant Pass (10 Tickets)")
+	end
+
+if not Movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
+		buy_retry_at = os.clock() + 30
+		return false
+	end
+
+task.wait(0.4)
+	Remotes.Button("Toys", false, Player, toy)
+
+local buy_wait = os.clock() + 2.5
+	while get_ant_passes(Remotes.Cache()) < 1 and StateConfig.autofarm and StateConfig.ant and os.clock() < buy_wait do
+		RunService.Heartbeat:Wait()
+	end
+
+if get_ant_passes(Remotes.Cache()) >= 1 then
+		buy_retry_at = 0
+		return true
+	end
+
 buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
-	return Toys.DoToy("Ant Pass Dispenser", { Instance = toy, Position = platform.Position })
+	return false
 end
 
 local function in_ant_field(): boolean
@@ -59520,6 +59543,11 @@ local wall_left = if walls then walls:FindFirstChild"WallLeft"else nil
 
 local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Ant Challenge"] else nil
 	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Ant Challenge"] else nil
+	local LocalCollect = Remotes.LocalCollect
+	local ClickMask = Services.ReplicatedStorage.ClickManager
+	local has_sprinkler = (Remotes.Cache().EquippedSprinkler or "") ~= ""
+	local sprinkler_placed = false
+	local next_dig = 0
 	local next_move = 0
 	local last_mat = 0
 	local deadline = os.clock() + 300
@@ -59533,8 +59561,22 @@ while
 	do
 
 Context.Cancelled = nil
+		State.StopDig = nil
 		local now = os.clock()
-		if (stingers or starsaw) and now - last_mat >= 0.4 then
+
+if not sprinkler_placed and has_sprinkler and in_ant_field() and State.Humanoid.FloorMaterial ~= Enum.Material.Air then
+			sprinkler_placed = true
+			State.SprinklersField = "Ant Field"
+			Remotes.Event.PlayerActivesCommand{ Name = "Sprinkler Builder" }
+end
+
+if now >= next_dig then
+			Remotes.SecureCall(LocalCollect.Run, ClickMask)
+			local cd = Remotes.SecureCall(LocalCollect.GetCollectorCooldown, ClickMask)
+			next_dig = now + math.max(if type(cd) == "number" then cd else 0.35, 0.1)
+		end
+
+if (stingers or starsaw) and now - last_mat >= 0.4 then
 			last_mat = now
 			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
 		end
@@ -59580,7 +59622,8 @@ if obs_conn then
 		obs_conn:Disconnect()
 	end
 
-retry_at = os.clock() + 5
+State.SprinklersField = nil
+	retry_at = os.clock() + 5
 	return not Context.Cancelled
 end)
 

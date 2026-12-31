@@ -54615,8 +54615,31 @@ if not aA or not aB then
 		return false
 	end
 
+local aC = ac.Console
+	if aC then
+		aC.Status(true, "Buying Ant Pass (10 Tickets)")
+	end
+
+if not ak.Move(aB.Position, "Ant Pass Dispenser", nil, true) then
+		ar = os.clock() + 30
+		return false
+	end
+
+task.wait(0.4)
+	aj.Button("Toys", false, ai, aA)
+
+local aD = os.clock() + 2.5
+	while au(aj.Cache()) < 1 and af.autofarm and af.ant and os.clock() < aD do
+		ah.Heartbeat:Wait()
+	end
+
+if au(aj.Cache()) >= 1 then
+		ar = 0
+		return true
+	end
+
 ar = os.clock() + ap
-	return am.DoToy("Ant Pass Dispenser", { Instance = aA, Position = aB.Position })
+	return false
 end
 
 local function ax()
@@ -54776,22 +54799,41 @@ local f = if e then e:FindFirstChild"WallLeft"else nil
 
 local l = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
 	local m = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
-	local n = 0
-	local o = 0
-	local p = os.clock() + 300
+	local n = aj.LocalCollect
+	local o = ag.ReplicatedStorage.ClickManager
+	local p = (aj.Cache().EquippedSprinkler or "") ~= ""
+	local q = false
+	local r = 0
+	local s = 0
+	local t = 0
+	local u = os.clock() + 300
 
 while
 		(ax() or (aD ~= nil and aD.Value))
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
-		and os.clock() < p
+		and os.clock() < u
 	do
 
 ad.Cancelled = nil
-		local q = os.clock()
-		if (l or m) and q - o >= 0.4 then
-			o = q
+		ac.StopDig = nil
+		local v = os.clock()
+
+if not q and p and ax() and ac.Humanoid.FloorMaterial ~= Enum.Material.Air then
+			q = true
+			ac.SprinklersField = "Ant Field"
+			aj.Event.PlayerActivesCommand{ Name = "Sprinkler Builder" }
+end
+
+if v >= r then
+			aj.SecureCall(n.Run, o)
+			local w = aj.SecureCall(n.GetCollectorCooldown, o)
+			r = v + math.max(if type(w) == "number" then w else 0.35, 0.1)
+		end
+
+if (l or m) and v - t >= 0.4 then
+			t = v
 			an(aA, { Skip = true, Stingers = l, StarSaw = m })
 		end
 
@@ -54801,31 +54843,31 @@ if (h and h.BrickColor.Name == "Really red") or (i and i.BrickColor.Name == "Rea
 			b = "middle"
 		end
 
-if q >= n then
-			local r = az(b)
-			local s
-for t = 1, 20 do
-				local u = aG.X + math.random(-aI, aI)
-				local v = aG.Z + math.random(-aJ, aJ)
-				local w = Vector3.new(u, aG.Y, v)
-				if ay(w, r) then
-					s = w
+if v >= s then
+			local w = az(b)
+			local x
+for y = 1, 20 do
+				local z = aG.X + math.random(-aI, aI)
+				local A = aG.Z + math.random(-aJ, aJ)
+				local B = Vector3.new(z, aG.Y, A)
+				if ay(B, w) then
+					x = B
 					break
 				end
 			end
 
-if s then
-				local t = ac.Root.Position
-				local u = math.sqrt((s.X - t.X) * (s.X - t.X) + (s.Z - t.Z) * (s.Z - t.Z))
-				if u > 5 then
-					local v = u / math.max(ac.Humanoid.WalkSpeed, 16)
-					n = q + math.min(v, 0.8)
-					ac.Humanoid:MoveTo(s)
+if x then
+				local y = ac.Root.Position
+				local z = math.sqrt((x.X - y.X) * (x.X - y.X) + (x.Z - y.Z) * (x.Z - y.Z))
+				if z > 5 then
+					local A = z / math.max(ac.Humanoid.WalkSpeed, 16)
+					s = v + math.min(A, 0.8)
+					ac.Humanoid:MoveTo(x)
 				else
-					n = q + 0.15
+					s = v + 0.15
 				end
 			else
-				n = q + 0.2
+				s = v + 0.2
 			end
 		end
 
@@ -54836,7 +54878,8 @@ if d then
 		d:Disconnect()
 	end
 
-aq = os.clock() + 5
+ac.SprinklersField = nil
+	aq = os.clock() + 5
 	return not ad.Cancelled
 end)
 
