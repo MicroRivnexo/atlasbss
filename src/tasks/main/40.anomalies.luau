@@ -11,10 +11,12 @@ const ReplicatedStorage = Services.ReplicatedStorage
 
 const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
+const Walk = require("@s/movement/walk")
 const Field = require("@s/movement/field")
 
 const RUNE_RETRY_COOLDOWN = 30
 const EVENT_LOG_THROTTLE = 5
+const BAMBOO_JUMP_COOLDOWN = 0.65
 
 const rune_retry_at: { [Instance]: number } = {}
 local last_event_log = 0
@@ -81,44 +83,212 @@ const function get_bamboo_minigame(): Instance?
 	return if happenings then happenings:FindFirstChild("BambooMinigame") else nil
 end
 
-const function pick_bamboo_shoot(minigame: Instance): (Model?, Vector3?)
-	const root_pos = State.Root.Position
-	local best_model: Model?
-	local best_pos: Vector3?
-	local best_is_token = false
-	local best_dist_sq = math.huge
+type BambooShootInfo = {
+	Model: Model,
+	Top: Vector3,
+	Column: number,
+	Solid: boolean,
+	Locked: boolean,
+	IsToken: boolean,
+	HasLoot: boolean,
+}
+
+const function has_loot_above(top: Vector3, collectibles: Instance?): boolean
+	if not collectibles then
+		return false
+	end
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
+			continue
+		end
+		const p = item.Position
+		if
+			math.abs(p.X - top.X) <= 3.5
+			and math.abs(p.Z - top.Z) <= 3.5
+			and math.abs(p.Y - (top.Y + 3)) <= 3.5
+		then
+			return true
+		end
+	end
+	return false
+end
+
+const function scan_bamboo_shoots(minigame: Instance): ({ BambooShootInfo }, boolean)
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	const shoots: { BambooShootInfo } = {}
+	local has_growing = false
 
 	for _, child in minigame:GetChildren() do
 		if not child:IsA("Model") or not string.find(child.Name, "BambooShoot", 1, true) then
 			continue
 		end
 
-		if child:GetAttribute("Solid") == true or child:GetAttribute("Locked") == true then
-			continue
-		end
-
 		const top = child:FindFirstChild("Top")
 		const pos = if top and top:IsA("BasePart") then top.Position else child:GetPivot().Position
-		const dx = pos.X - root_pos.X
-		const dz = pos.Z - root_pos.Z
-		const dist_sq = dx * dx + dz * dz
+		const solid = child:GetAttribute("Solid") == true
+		const locked = child:GetAttribute("Locked") == true
+		const col_raw = child:GetAttribute("Column")
+		const col = if type(col_raw) == "number" then col_raw else 0
 		const is_token = child:GetAttribute("TokenShoot") == true
 
-		const better = if not best_model
-			then true
-			elseif is_token and not best_is_token then true
-			elseif is_token == best_is_token and dist_sq < best_dist_sq then true
-			else false
+		if not solid and not locked then
+			has_growing = true
+		end
 
+		table.insert(shoots, {
+			Model = child,
+			Top = pos,
+			Column = col,
+			Solid = solid,
+			Locked = locked,
+			IsToken = is_token,
+			HasLoot = solid and has_loot_above(pos, collectibles),
+		})
+	end
+
+	table.sort(shoots, function(a, b)
+		if a.Column ~= b.Column then
+			return a.Column < b.Column
+		end
+		return a.Top.Z < b.Top.Z
+	end)
+
+	return shoots, has_growing
+end
+
+const function pick_growing_shoot(shoots: { BambooShootInfo }): BambooShootInfo?
+	const root_pos = State.Root.Position
+	local best: BambooShootInfo?
+	local best_dist_sq = math.huge
+
+	for _, s in shoots do
+		if s.Solid or s.Locked then
+			continue
+		end
+		const dx = s.Top.X - root_pos.X
+		const dz = s.Top.Z - root_pos.Z
+		const dist_sq = dx * dx + dz * dz
+		const better = if not best
+			then true
+			elseif s.IsToken and not best.IsToken then true
+			elseif s.IsToken == best.IsToken and dist_sq < best_dist_sq then true
+			else false
 		if better then
-			best_model = child
-			best_pos = pos
-			best_is_token = is_token
+			best = s
 			best_dist_sq = dist_sq
 		end
 	end
 
-	return best_model, best_pos
+	return best
+end
+
+-- Phase 2 staircase climb: pick the next Solid shoot to jump to in order to collect all loot tops.
+const function pick_next_climb_shoot(
+	shoots: { BambooShootInfo },
+	visited: { [Instance]: boolean }
+): (BambooShootInfo?, boolean)
+	local any_loot_remaining = false
+	for _, s in shoots do
+		if s.HasLoot and not visited[s.Model] then
+			any_loot_remaining = true
+			break
+		end
+	end
+	if not any_loot_remaining then
+		return nil, false
+	end
+
+	const root_pos = State.Root.Position
+	-- Estimate current column by finding the closest Solid shoot at/below player height
+	local cur_col = 0
+	local cur_dist_sq = math.huge
+	for _, s in shoots do
+		if not s.Solid then
+			continue
+		end
+		if root_pos.Y >= s.Top.Y - 3 then
+			const dx = s.Top.X - root_pos.X
+			const dz = s.Top.Z - root_pos.Z
+			const dsq = dx * dx + dz * dz
+			if dsq < cur_dist_sq then
+				cur_dist_sq = dsq
+				cur_col = s.Column
+			end
+		end
+	end
+
+	-- 1. If we're already on a column that has an uncollected loot shoot, hop sideways to it first.
+	if cur_dist_sq <= 16 * 16 then
+		local side_best: BambooShootInfo?
+		local side_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.Column == cur_col and s.HasLoot and not visited[s.Model] then
+				const dx = s.Top.X - root_pos.X
+				const dz = s.Top.Z - root_pos.Z
+				const dsq = dx * dx + dz * dz
+				if dsq < side_dsq then
+					side_dsq = dsq
+					side_best = s
+				end
+			end
+		end
+		if side_best then
+			return side_best, true
+		end
+	end
+
+	-- 2. Otherwise step one column higher (cur_col + 1) toward the remaining loot.
+	-- If we fell to the field floor, cur_col is 0 so this cleanly starts at Column 1.
+	local target_col = math.huge
+	for _, s in shoots do
+		if s.Solid and s.Column > cur_col and s.Column < target_col then
+			target_col = s.Column
+		end
+	end
+
+	if target_col == math.huge then
+		-- Already at top column; pick nearest remaining loot shoot (will drop down if needed).
+		local fallback: BambooShootInfo?
+		local fb_dsq = math.huge
+		for _, s in shoots do
+			if s.Solid and s.HasLoot and not visited[s.Model] then
+				const dx = s.Top.X - root_pos.X
+				const dz = s.Top.Z - root_pos.Z
+				const dsq = dx * dx + dz * dz
+				if dsq < fb_dsq then
+					fb_dsq = dsq
+					fallback = s
+				end
+			end
+		end
+		return fallback, true
+	end
+
+	-- Prefer an unvisited loot shoot in target_col; else the closest bridge shoot in target_col.
+	local best: BambooShootInfo?
+	local best_has_loot = false
+	local best_dsq = math.huge
+	for _, s in shoots do
+		if not s.Solid or s.Column ~= target_col then
+			continue
+		end
+		const has_loot = s.HasLoot and not visited[s.Model]
+		const dx = s.Top.X - root_pos.X
+		const dz = s.Top.Z - root_pos.Z
+		const dsq = dx * dx + dz * dz
+		const better = if not best
+			then true
+			elseif has_loot and not best_has_loot then true
+			elseif has_loot == best_has_loot and dsq < best_dsq then true
+			else false
+		if better then
+			best = s
+			best_has_loot = has_loot
+			best_dsq = dsq
+		end
+	end
+
+	return best, true
 end
 
 const function try_activate_runes(): boolean
@@ -192,6 +362,11 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 	end
 
 	const deadline = os.clock() + 180
+	const visited_loot: { [Instance]: boolean } = {}
+	local next_jump = 0
+	local phase2_logged = false
+	local loot_wait_until: number? = nil
+
 	while
 		minigame.Parent
 		and StateConfig.autofarm
@@ -200,20 +375,71 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 		and os.clock() < deadline
 	do
 		State.StopDig = nil
-		const shoot, pos = pick_bamboo_shoot(minigame)
-		if shoot and pos then
-			const root_pos = State.Root.Position
-			const dx = pos.X - root_pos.X
-			const dz = pos.Z - root_pos.Z
-			const dist = math.sqrt(dx * dx + dz * dz)
+		const now = os.clock()
+		const shoots, has_growing = scan_bamboo_shoots(minigame)
 
-			if dist > 6 then
-				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+		if has_growing then
+			loot_wait_until = nil
+			const shoot = pick_growing_shoot(shoots)
+			if shoot then
+				const root_pos = State.Root.Position
+				const dx = shoot.Top.X - root_pos.X
+				const dz = shoot.Top.Z - root_pos.Z
+				const dist = math.sqrt(dx * dx + dz * dz)
+
+				if dist > 6 then
+					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				else
+					State.Humanoid:Move(Vector3.zero, false)
+				end
 			else
 				State.Humanoid:Move(Vector3.zero, false)
 			end
 		else
-			State.Humanoid:Move(Vector3.zero, false)
+			-- Phase 2: all shoots are grown (Solid); climb column by column with cooldown jumps
+			if not phase2_logged then
+				phase2_logged = true
+				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
+			end
+
+			const target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
+			if target and has_loot then
+				loot_wait_until = nil
+				const root_pos = State.Root.Position
+				const dx = target.Top.X - root_pos.X
+				const dz = target.Top.Z - root_pos.Z
+				const horiz = math.sqrt(dx * dx + dz * dz)
+				const dy = target.Top.Y - root_pos.Y
+
+				if horiz <= 3.5 and math.abs(dy) <= 4.5 then
+					State.Humanoid:Move(Vector3.zero, false)
+					if target.HasLoot then
+						task.wait(0.2)
+						visited_loot[target.Model] = true
+						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+					end
+				else
+					if horiz > 0.5 then
+						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
+					end
+					if
+						now >= next_jump
+						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
+						and (dy > 2 or horiz > 6)
+					then
+						Walk.Jump()
+						next_jump = now + BAMBOO_JUMP_COOLDOWN
+					end
+				end
+			else
+				State.Humanoid:Move(Vector3.zero, false)
+				if not loot_wait_until then
+					loot_wait_until = now + 4
+				elseif now >= loot_wait_until then
+					console.Log("[Anomaly] Bamboo Phase 2: no loot remaining on shoots")
+					break
+				end
+			end
 		end
 
 		RunService.PreRender:Wait()
