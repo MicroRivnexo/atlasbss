@@ -7468,22 +7468,109 @@ Heartbeat:Wait()
 return false
 end
 
-local function MoveTowardFor(humanoid: Humanoid, root: BasePart, target: Vector3, duration: number): boolean
+local function MoveScaled(
+	humanoid: Humanoid,
+	root: BasePart,
+	target: Vector3,
+	max_speed: number,
+	brake_radius: number
+)
+	local rp = root.Position
+	local dx = target.X - rp.X
+	local dz = target.Z - rp.Z
+	local horiz = math.sqrt(dx * dx + dz * dz)
+
+if horiz <= 0.1 then
+		humanoid:Move(Vector3.zero, false)
+		return
+	end
+
+local dir = Vector3.new(dx / horiz, 0, dz / horiz)
+	local vel = root.AssemblyLinearVelocity
+	local hvel = Vector3.new(vel.X, 0, vel.Z)
+	local hspeed = hvel.Magnitude
+	local forward_speed = hvel:Dot(dir)
+	local ws = math.max(humanoid.WalkSpeed, 16)
+
+if horiz <= brake_radius then
+		if hspeed > 6 then
+			humanoid:Move(-hvel.Unit * math.clamp(hspeed / ws, 0.15, 0.85), false)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+		return
+	end
+
+local desired_speed = math.clamp(horiz * 2.4, 8, max_speed)
+	if forward_speed > desired_speed + 6 then
+		if forward_speed > desired_speed + 14 then
+			local brake_mag = math.clamp((forward_speed - desired_speed) / ws, 0.15, 0.65)
+			humanoid:Move(-dir * brake_mag, false)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+	else
+		local throttle = math.clamp(desired_speed / ws, 0.15, 1)
+		local lateral = hvel - dir * forward_speed
+		local corrected = dir * throttle - (lateral / ws) * 0.5
+		if corrected.Magnitude > 1 then
+			humanoid:Move(corrected.Unit, false)
+		else
+			humanoid:Move(corrected, false)
+		end
+	end
+end
+
+local function BrakeToSpeed(humanoid: Humanoid, root: BasePart, max_speed: number, timeout: number)
+	local end_time = os.clock() + timeout
+	while not Stopped(humanoid) and os.clock() < end_time do
+		local vel = root.AssemblyLinearVelocity
+		local hvel = Vector3.new(vel.X, 0, vel.Z)
+		local hspeed = hvel.Magnitude
+		if hspeed <= max_speed then
+			break
+		end
+		local ws = math.max(humanoid.WalkSpeed, 16)
+		humanoid:Move(-hvel.Unit * math.clamp(hspeed / ws, 0.15, 0.85), false)
+		PreRender:Wait()
+	end
+	humanoid:Move(Vector3.zero, false)
+end
+
+local function MoveTowardFor(
+	humanoid: Humanoid,
+	root: BasePart,
+	target: Vector3,
+	duration: number,
+	max_speed: number?,
+	stop_radius: number?
+): boolean
 	local x, z = target.X, target.Z
+	local stop_sq = if stop_radius then stop_radius * stop_radius else 16
 
 while not Stopped(humanoid) do
 		local pos = root.Position
 		local dx, dz = x - pos.X, z - pos.Z
 
-if dx * dx + dz * dz < 16 or duration <= 0 then
+if dx * dx + dz * dz < stop_sq or duration <= 0 then
+			if max_speed then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return true
 		end
 
-humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+if max_speed then
+			MoveScaled(humanoid, root, target, max_speed, if stop_radius then math.min(stop_radius, 1.5) else 1.5)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
 		duration -= PreRender:Wait()
 	end
 
-return false
+if max_speed then
+		humanoid:Move(Vector3.zero, false)
+	end
+	return false
 end
 
 local STUCK_FRAMES = 6
@@ -7505,12 +7592,34 @@ local function WalkTo(
 	local last = root.Position
 	local pos = last
 
+local init_dist = math.sqrt(HorizontalDistanceSquared(last, target))
+	local max_elapsed = if bounded
+		then math.clamp(init_dist / math.max(humanoid.WalkSpeed, 12) + 3.5, 6, 14)
+		else math.huge
+
+local slow_on_arrive = not farm_path
+	local straight_pass = false
+	if not farm_path and next_target then
+		local to_cur = Vector3.new(x - last.X, 0, z - last.Z)
+		local to_nxt = Vector3.new(next_target.X - x, 0, next_target.Z - z)
+		local height_step = math.abs(next_target.Y - target.Y)
+		if to_cur.Magnitude > 0.5 and to_nxt.Magnitude > 0.5 and height_step <= 2 then
+			straight_pass = to_cur.Unit:Dot(to_nxt.Unit) > 0.72
+		end
+	end
+	if straight_pass and radius >= 4 then
+		slow_on_arrive = false
+	end
+
 while not Stopped(humanoid) and not (farm_path and Context.Cancelled2) do
 		local dx, dz = x - pos.X, z - pos.Z
 		local dy = if spatial then y - pos.Y else 0
 		local horizontal = dx * dx + dz * dz
 
 if horizontal + dy * dy < limit then
+			if slow_on_arrive then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return true
 		end
 
@@ -7520,12 +7629,22 @@ if next_target and route_start_y and route_start_y > pos.Y + 2 then
 			end
 		end
 
-if (bounded and elapsed >= 6) or (stuck > 0.1 and stuck_frames >= STUCK_FRAMES) or horizontal == 0 then
+if (bounded and elapsed >= max_elapsed) or (stuck > 0.1 and stuck_frames >= STUCK_FRAMES) or horizontal == 0 then
 			break
 		end
 
-humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
-		local dt = PreRender:Wait()
+if not farm_path and humanoid.WalkSpeed > 36 then
+			local cap = if radius <= 3
+				then (if horizontal < 324 then 30 else 55)
+				elseif slow_on_arrive
+					then (if horizontal < 324 then 36 else 60)
+					else 60
+			MoveScaled(humanoid, root, target, cap, if slow_on_arrive then math.min(radius * 0.5, 1.5) else 0)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
+
+local dt = PreRender:Wait()
 		elapsed += dt
 
 pos = root.Position
@@ -7576,7 +7695,9 @@ return {
 	Jump = Jump,
 	WaitUntilLanded = WaitUntilLanded,
 
-MoveTowardFor = MoveTowardFor,
+MoveScaled = MoveScaled,
+	BrakeToSpeed = BrakeToSpeed,
+	MoveTowardFor = MoveTowardFor,
 	WalkTo = WalkTo,
 	WalkRoute = WalkRoute,
 }
@@ -11119,7 +11240,8 @@ if not WalkTo(humanoid, root, if flower then FLOWER_START else START, 2) then
 		return false
 	end
 
-task.wait(0.35)
+Walk.BrakeToSpeed(humanoid, root, 16, 0.2)
+	task.wait(0.2)
 	if Stopped(humanoid) then return false end
 	Jump()
 
@@ -11561,7 +11683,9 @@ if elapsed > MIN_OPEN_TIME and humanoid.FloorMaterial ~= Enum.Material.Air then
 			break
 		end
 
-if offset.Magnitude > 1 then
+if closed and offset.Magnitude < 8 then
+			Walk.MoveScaled(humanoid, root, target, 32, 1.8)
+		elseif offset.Magnitude > 1 then
 			humanoid:Move(offset.Unit, false)
 		else
 			humanoid:Move(Vector3.zero, false)
@@ -11668,21 +11792,27 @@ local function DropWait(_target: Vector3): boolean
 end
 
 local function TunnelBearDrop(target: Vector3): boolean
-	task.wait(0.2)
 	local humanoid, root = State.Humanoid, State.Root
-	return MoveTowardFor(humanoid, root, target, 0.2) and MoveTowardFor(humanoid, root, target + WAIT_OFFSET, 0.2)
+
+Walk.BrakeToSpeed(humanoid, root, 8, 0.25)
+	task.wait(0.1)
+	if not MoveTowardFor(humanoid, root, target, 1.4, 24, 2) then
+		return false
+	end
+	return MoveTowardFor(humanoid, root, target + WAIT_OFFSET, 1.0, 22, 2)
 end
 
 local function Night(target: Vector3): boolean
 	local character, humanoid, root = State.Character, State.Humanoid, State.Root
-	task.wait(0.25)
+	Walk.BrakeToSpeed(humanoid, root, 16, 0.2)
+	task.wait(0.15)
 
 if Stopped(humanoid) then
 		return false
 	end
 
 Jump()
-	return MoveTowardFor(humanoid, root, target, 1) and WaitUntilLanded(character, humanoid)
+	return MoveTowardFor(humanoid, root, target, 1.2, 32, 3) and WaitUntilLanded(character, humanoid)
 end
 
 return {
@@ -11733,7 +11863,7 @@ if coconut or height > 2 then
 			Jump()
 		end
 
-humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+Movement.MoveScaled(humanoid, root, Vector3.new(x, y, z), if coconut then 36 else 32, 2.5)
 		RunService.PreRender:Wait()
 	end
 
@@ -45056,8 +45186,8 @@ if label ~= "" and not should_jump then
 			local start_y = root.Position.Y
 
 if should_jump then
-				if label == "Jump1" and humanoid.WalkSpeed > 55 then
-					task.wait(0.1)
+				if humanoid.WalkSpeed > 45 then
+					Walk.BrakeToSpeed(humanoid, root, 36, if label == "Jump1" then 0.25 else 0.18)
 				end
 
 local distance: number
@@ -50279,10 +50409,10 @@ UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
 				ShowIf = { Id = "anomalies_farm" },
 				Tooltip = "Logs SunflowerBeamsAnomalyEvent until farming support is added",
 			}),
-			UI.Switch("Rose Anomaly (Log Only)", "anomalies_rose", false, {
+			UI.Switch("Rose Anomaly (Bramble)", "anomalies_rose", false, {
 				Indent = true,
 				ShowIf = { Id = "anomalies_farm" },
-				Tooltip = "Logs BrambleAnomalyEvent until farming support is added",
+				Tooltip = "Farms Rose Field brambles, collects tokens, and dodges ThornPulse waves",
 			}),
 		}, { Right = true }),
 	}),
@@ -54734,20 +54864,54 @@ if type(value) == "boolean" then
 
 if value and not Tasks.Get"autodig"then
 		Tasks.Add("autodig", function()
-			while StateConfig.autofarm do
-				if State.StopDig or not State.Character or not State.Humanoid or State.Humanoid.Health <= 0 then
+			local last_err_log = 0
+			local last_status_log = 0
+			while true do
+				if
+					not StateConfig.autofarm
+					or State.StopDig
+					or not State.Character
+					or not State.Humanoid
+					or State.Humanoid.Health <= 0
+				then
+					if
+						StateConfig.autofarm
+						and State.StopDig
+						and os.clock() - last_status_log >= 15
+					then
+						last_status_log = os.clock()
+						local console = State.Console
+						if console then
+							console.Log"[AutoDig] Paused by State.StopDig"						end
+					end
 					task.wait(0.1)
 					continue
 				end
 
-pcall(SecureCall, LocalCollect.Run, Mask)
-				local ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
-				local wait_t = if ok and type(t) == "number" then math.max(t, 0.1) else 0.35
+local ok_run, err_run = pcall(SecureCall, LocalCollect.Run, Mask)
+				if not ok_run and os.clock() - last_err_log >= 15 then
+					last_err_log = os.clock()
+					local console = State.Console
+					if console then
+						console.Log(`[AutoDig] Run error: {tostring(err_run)}`)
+					end
+				end
+
+local ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
+				if not ok and os.clock() - last_err_log >= 15 then
+					last_err_log = os.clock()
+					local console = State.Console
+					if console then
+						console.Log(`[AutoDig] Cooldown error: {tostring(t)}`)
+					end
+				end
+				local wait_t = if ok and type(t) == "number" then math.clamp(t, 0.1, 1.0) else 0.35
 				task.wait(wait_t)
 			end
 		end)
 	elseif not value then
-		Tasks.Cancel"autodig"		pcall(function()
+		Tasks.Cancel"autodig"
+pcall(function()
 			State.Humanoid:Move(Vector3.zero, false)
 			State.Humanoid:MoveTo(State.Root.Position)
 		end)
@@ -56004,9 +56168,11 @@ end __DARKLUA_BUNDLE_MODULES.cf=function()local v=__DARKLUA_BUNDLE_MODULES.cache
 local UpdateConfigLabels = __DARKLUA_BUNDLE_MODULES.al()
 UpdateConfigLabels()
 return true
-end __DARKLUA_BUNDLE_MODULES.cg=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cg if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cg=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cg=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cg if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cg=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local Context = State.Context
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
@@ -56020,15 +56186,53 @@ local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
+local Farm = __DARKLUA_BUNDLE_MODULES.b8().Farm
+local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 
 local RUNE_RETRY_COOLDOWN = 30
+local RUNE_REACH_COOLDOWN = 5
+local RUNE_SPAWN_WAIT = 15
 local EVENT_LOG_THROTTLE = 5
-local BAMBOO_JUMP_COOLDOWN = 0.65
+local BAMBOO_JUMP_COOLDOWN = 0.9
+local BAMBOO_STEP_DELAY = 0.45
+
+local ClickMask = ReplicatedStorage.ClickManager
+
+local function swing_tool_once(next_dig: number): number
+	local now = os.clock()
+	if now < next_dig then
+		return next_dig
+	end
+	State.StopDig = nil
+	pcall(Remotes.SecureCall, Remotes.LocalCollect.Run, ClickMask)
+	local ok, cd = pcall(Remotes.SecureCall, Remotes.LocalCollect.GetCollectorCooldown, ClickMask)
+	local delay_t = if ok and type(cd) == "number" then math.clamp(cd, 0.1, 1.0) else 0.35
+	return now + delay_t
+end
+
+local function try_place_sprinkler(field_name: string, placed: boolean): boolean
+	if placed then
+		return true
+	end
+	local has_sprinkler = (Remotes.Cache().EquippedSprinkler or "") ~= ""
+	if not has_sprinkler then
+		return true
+	end
+	if Field.Find(State.Root.Position) ~= field_name or State.Humanoid.FloorMaterial == Enum.Material.Air then
+		return false
+	end
+	State.SprinklersField = field_name
+	Remotes.Event.PlayerActivesCommand{ Name = "Sprinkler Builder" }
+return true
+end
 
 local rune_retry_at: { [Instance]: number } = {}
+local active_bramble_pulses: { [number]: number } = {}
 local last_event_log = 0
 local sunflower_conn: RBXScriptConnection?
 local bramble_conn: RBXScriptConnection?
+local completed_bamboo: Instance?
+local pending_bamboo_loot = false
 
 local function log_anomaly_event(event_name: string, ...: unknown)
 	if not StateConfig.anomalies_farm then
@@ -56114,20 +56318,48 @@ local want_rose = StateConfig.anomalies_farm and StateConfig.anomalies_rose
 		if not bramble_conn then
 			local ev = events:FindFirstChild"BrambleAnomalyEvent"
 if ev and ev:IsA"RemoteEvent"then
-				bramble_conn = ev.OnClientEvent:Connect(function(...)
-					log_anomaly_event("Bramble", ...)
+				bramble_conn = ev.OnClientEvent:Connect(function(payload: any, ...)
+					if type(payload) == "table" and payload.Action == "ThornPulse" then
+						local id = tonumber(payload.Bramble)
+						if id then
+							local warn_t = tonumber(payload.Warn) or 0.2
+							local travel_t = tonumber(payload.Travel) or 0.15
+							local out_t = tonumber(payload.Out) or 0.1
+							local hold_t = tonumber(payload.Hold) or 0.2
+							local back_t = tonumber(payload.Back) or 0.1
+							local end_at = os.clock() + warn_t + travel_t + out_t + hold_t + back_t + 0.35
+							local prev = active_bramble_pulses[id]
+							if not prev or end_at > prev then
+								active_bramble_pulses[id] = end_at
+							end
+						end
+						return
+					end
+					if type(payload) == "table" and payload.Action == "Recover" then
+						return
+					end
+					log_anomaly_event("Bramble", payload, ...)
 				end)
 			end
 		end
 	elseif bramble_conn then
 		bramble_conn:Disconnect()
 		bramble_conn = nil
+		table.clear(active_bramble_pulses)
 	end
 end
 
 local function get_bamboo_minigame(): Instance?
 	local happenings = workspace:FindFirstChild"Happenings"
-return if happenings then happenings:FindFirstChild"BambooMinigame"else nil
+local mg = if happenings then happenings:FindFirstChild"BambooMinigame"else nil
+	if not mg then
+		completed_bamboo = nil
+		return nil
+	end
+	if mg == completed_bamboo then
+		return nil
+	end
+	return mg
 end
 
 local function has_loot_above(top: Vector3, collectibles: Instance?): boolean
@@ -56179,7 +56411,7 @@ table.insert(shoots, {
 			Solid = solid,
 			Locked = locked,
 			IsToken = is_token,
-			HasLoot = solid and has_loot_above(pos, collectibles),
+			HasLoot = solid and (is_token or has_loot_above(pos, collectibles)),
 		})
 	end
 
@@ -56242,18 +56474,18 @@ local cur_col = 0
 		if not s.Solid then
 			continue
 		end
-		if root_pos.Y >= s.Top.Y - 3 then
+		if root_pos.Y >= s.Top.Y - 0.5 and root_pos.Y <= s.Top.Y + 6.5 then
 			local dx = s.Top.X - root_pos.X
 			local dz = s.Top.Z - root_pos.Z
 			local dsq = dx * dx + dz * dz
-			if dsq < cur_dist_sq then
+			if dsq <= 64 and dsq < cur_dist_sq then
 				cur_dist_sq = dsq
 				cur_col = s.Column
 			end
 		end
 	end
 
-if cur_dist_sq <= 256 then
+if cur_col > 0 then
 		local side_best: BambooShootInfo__DARKLUA_TYPE_eD?
 		local side_dsq = math.huge
 		for _, s in shoots do
@@ -56328,14 +56560,14 @@ local function is_shape_button(text: unknown): boolean
 	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
 end
 
-local function try_activate_runes(): boolean
+local function try_activate_runes(): string?
 	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
-		return false
+		return nil
 	end
 
 local folder = workspace:FindFirstChild"PlayerRunes"
 if not folder then
-		return false
+		return nil
 	end
 
 local now = os.clock()
@@ -56383,9 +56615,9 @@ console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `
 		if not already_near then
 			local walk_target = Vector3.new(bp.X, math.max(bp.Y - 6, 4), bp.Z)
 			if not Movement.Move(walk_target, rune.Name) then
-				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — skipping 30s`)
-				rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
-				return false
+				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — retrying in {RUNE_REACH_COOLDOWN}s`)
+				rune_retry_at[rune] = now + RUNE_REACH_COOLDOWN
+				return nil
 			end
 			task.wait(0.3)
 		end
@@ -56410,13 +56642,392 @@ local shape = tostring(rune:GetAttribute"Shape"or "?")
 		local press_ok, press_res = pcall(Remotes.Button, "Runes", false, Player, rune)
 		if not press_ok then
 			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
+			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+			task.wait(1)
+			return nil
 		end
-		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-		task.wait(1)
-		return true
+
+if shape_btn2 then
+			local old_text = tostring(text2)
+			local poll_deadline = os.clock() + 3
+			local new_shape = shape
+			local new_ok = false
+			local new_text: unknown
+local new_col: unknown
+local new_dis: unknown
+
+task.wait(0.5)
+			while os.clock() < poll_deadline do
+				new_shape = tostring(rune:GetAttribute"Shape"or "?")
+				new_ok, new_text, new_col, new_dis = pcall(Remotes.Button, "Runes", true, Player, rune)
+				if new_shape ~= shape or (new_ok and tostring(new_text or "") ~= old_text) then
+					break
+				end
+				task.wait(0.3)
+			end
+
+console.Log(
+				`[Runes] After shape change {rune.Name}: Shape={new_shape} | text={tostring(new_text)} | col={tostring(new_col)} | dis={tostring(new_dis)}`
+			)
+
+if
+				StateConfig.runes_activate
+				and new_ok
+				and new_text
+				and new_col ~= "Red"
+				and not new_dis
+				and not is_shape_button(new_text)
+			then
+				console.Status(nil, `Activating Rune {rune.Name}`)
+				console.Log(
+					`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={new_shape}) | {tostring(new_text)}`
+				)
+				local act_ok, act_res = pcall(Remotes.Button, "Runes", false, Player, rune)
+				if not act_ok then
+					console.Log(`[Runes] Activate failed on {rune.Name}: {tostring(act_res)}`)
+					rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+					return nil
+				end
+				rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+				task.wait(0.5)
+				return rune_field
+			end
+
+rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+			task.wait(0.5)
+			return nil
+		end
+
+rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+		task.wait(0.5)
+		return rune_field
 	end
 
-return false
+return nil
+end
+
+local function steer_to_shoot(target_pos: Vector3, max_air_speed: number, stop_radius: number)
+	local root = State.Root
+	local rp = root.Position
+	local dx = target_pos.X - rp.X
+	local dz = target_pos.Z - rp.Z
+	local horiz = math.sqrt(dx * dx + dz * dz)
+
+if horiz <= 0.1 then
+		State.Humanoid:Move(Vector3.zero, false)
+		return
+	end
+
+local dir = Vector3.new(dx / horiz, 0, dz / horiz)
+	local vel = root.AssemblyLinearVelocity
+	local hvel = Vector3.new(vel.X, 0, vel.Z)
+	local hspeed = hvel.Magnitude
+	local forward_speed = hvel:Dot(dir)
+	local ws = math.max(State.Humanoid.WalkSpeed, 16)
+
+if horiz <= stop_radius then
+		if hspeed > 6 then
+			local brake_mag = math.clamp(hspeed / ws, 0.15, 0.85)
+			State.Humanoid:Move(-hvel.Unit * brake_mag, false)
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+		end
+		return
+	end
+
+local desired_speed = math.clamp(horiz * 2.0, 6, max_air_speed)
+	if forward_speed > desired_speed + 5 then
+		if forward_speed > desired_speed + 12 then
+			local brake_mag = math.clamp((forward_speed - desired_speed) / ws, 0.15, 0.6)
+			State.Humanoid:Move(-dir * brake_mag, false)
+		else
+			State.Humanoid:Move(Vector3.zero, false)
+		end
+	else
+		local throttle = math.clamp(desired_speed / ws, 0.15, 1)
+		local lateral = hvel - dir * forward_speed
+		local corrected = dir * throttle - (lateral / ws) * 0.6
+		if corrected.Magnitude > 1 then
+			State.Humanoid:Move(corrected.Unit, false)
+		else
+			State.Humanoid:Move(corrected, false)
+		end
+	end
+end
+
+local function collect_bamboo_loot()
+	local bucket = Items.Field["Bamboo Field"]
+	if not bucket then
+		return
+	end
+
+local console = assert(State.Console)
+	console.Status(true, "Collecting Bamboo Loot")
+	console.Log"[Anomaly] Collecting Bamboo ground loot"
+Field.Set("Bamboo Field", true)
+
+local options: Context__DARKLUA_TYPE_b0= {
+		NoFarm = true,
+		LootOnly = true,
+		SkipFlower = true,
+		SkipConvert = true,
+		IgnorePrioBuff = true,
+		IgnoreTokenLink = true,
+	}
+
+local start = os.clock()
+	local last_loot: number?
+
+while
+		not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
+		and os.clock() - start < 25
+		and RunService.Heartbeat:Wait()
+	do
+		if State.Humanoid.Health <= 0 then
+			break
+		end
+
+local has_loot = next(bucket.Sticker) ~= nil or next(bucket.ItemToken) ~= nil
+		if has_loot then
+			last_loot = os.clock()
+		elseif last_loot and os.clock() - last_loot > 3 then
+			break
+		elseif not last_loot and os.clock() - start > 6 then
+			break
+		end
+
+Farm(options)
+	end
+
+console.Log"[Anomaly] Finished Bamboo ground loot"
+end
+
+local function get_bramble_anomaly(): Instance?
+	local happenings = workspace:FindFirstChild"Happenings"
+return if happenings then happenings:FindFirstChild"BrambleAnomaly"else nil
+end
+
+local function get_bramble_pos(model: Model): Vector3
+	local top = model:FindFirstChild"Top"
+if top and top:IsA"BasePart"then
+		return top.Position
+	end
+	local root = model:FindFirstChild"Root"
+if root and root:IsA"BasePart"then
+		return root.Position
+	end
+	return model:GetPivot().Position
+end
+
+local function snap_num(n: number, step: number): number
+	return math.floor(n / step + 0.5) * step
+end
+
+local function collect_bramble_avoid(folder: Instance): ({ [any]: number }?, number, number, boolean)
+	local now = os.clock()
+	local rp = State.Root.Position
+	local field_pos = State.FieldPosition
+	local floor_y = if field_pos then math.floor(field_pos.Y + 0.5) else math.floor(rp.Y)
+	local avoid: { [any]: number }?
+local repel_x, repel_z = 0, 0
+	local need_escape = false
+
+for id, end_at in active_bramble_pulses do
+		if now >= end_at then
+			active_bramble_pulses[id] = nil
+			continue
+		end
+
+local model = folder:FindFirstChild(`Bramble{id}`)
+		if not model or not model:IsA"Model"then
+			continue
+		end
+
+if not avoid then
+			avoid = {}
+		end
+
+local pts: { Vector3 } = {}
+		local root_part = model:FindFirstChild"Root"
+local top_part = model:FindFirstChild"Top"
+if root_part and root_part:IsA"BasePart"then
+			table.insert(pts, root_part.Position)
+		end
+		if top_part and top_part:IsA"BasePart"then
+			table.insert(pts, top_part.Position)
+		end
+		if #pts == 0 then
+			table.insert(pts, model:GetPivot().Position)
+		end
+
+local vines: { BasePart } = {}
+		for _, ch in model:GetChildren() do
+			if ch.Name == "Vine" and ch:IsA"BasePart"then
+				table.insert(vines, ch)
+			end
+		end
+		if #vines > 0 then
+			table.insert(pts, vines[math.max(1, math.floor(#vines * 0.5))].Position)
+		end
+
+for _, p in pts do
+			(avoid :: any)[Vector3.new(snap_num(p.X, 2), floor_y, snap_num(p.Z, 2))] = 10
+			local dx = rp.X - p.X
+			local dz = rp.Z - p.Z
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if dist < 12 and dist > 0.05 then
+				local weight = (12 - dist) / 12
+				repel_x += (dx / dist) * weight
+				repel_z += (dz / dist) * weight
+				need_escape = true
+			end
+		end
+	end
+
+return avoid, repel_x, repel_z, need_escape
+end
+
+local function pick_target_bramble(folder: Instance): Vector3?
+	local rp = State.Root.Position
+	local now = os.clock()
+	local best_pos: Vector3?
+local best_ratio = -1
+local best_dist_sq = math.huge
+	local best_need = math.huge
+
+for _, child in folder:GetChildren() do
+		if not child:IsA"Model"or not string.find(child.Name, "Bramble", 1, true) then
+			continue
+		end
+		if child:GetAttribute"State"~= "Up" then
+			continue
+		end
+		local id = tonumber(child:GetAttribute"BrambleID")
+		if id then
+			local pulse_end = active_bramble_pulses[id]
+			if pulse_end and now < pulse_end then
+				continue
+			end
+		end
+
+local meter = tonumber(child:GetAttribute"Meter") or 0
+		local need = tonumber(child:GetAttribute"Need") or 0
+		local ratio = if need > 0 then meter / need else 0
+		local pos = get_bramble_pos(child)
+		local dx = pos.X - rp.X
+		local dz = pos.Z - rp.Z
+		local dist_sq = dx * dx + dz * dz
+
+local better = if not best_pos
+			then true
+			elseif ratio > 0 and best_ratio == 0 then true
+			elseif ratio > 0 and best_ratio > 0 and ratio > best_ratio + 0.05 then true
+			elseif ratio == 0 and best_ratio == 0 and need > 0 and need < best_need then true
+			elseif ratio == 0 and best_ratio == 0 and need == best_need and dist_sq < best_dist_sq then true
+			else false
+
+if better then
+			best_pos = pos
+			best_ratio = ratio
+			best_need = if need > 0 then need else math.huge
+			best_dist_sq = dist_sq
+		end
+	end
+
+return best_pos
+end
+
+local function farm_bramble_anomaly(folder: Instance): boolean
+	local console = assert(State.Console)
+	console.Status(true, "Farming Rose Anomaly")
+	console.Log"[Anomaly] BrambleAnomaly active — moving to Rose Field"
+
+Field.Set("Rose Field", true)
+	if Field.Find(State.Root.Position) ~= "Rose Field" then
+		local field_pos = State.FieldPosition
+		if not field_pos or not Movement.Move(field_pos, "Rose Field") then
+			return false
+		end
+	end
+
+local field_pos = State.FieldPosition
+	local field_size = State.FieldSize
+	local deadline = os.clock() + 300
+	local farm_options: Context__DARKLUA_TYPE_b0= {
+		OneSprinkler = true,
+		Range = 32,
+	}
+	local sprinkler_placed = false
+	local next_dig = 0
+
+while
+		folder.Parent
+		and not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_rose
+		and State.Humanoid.Health > 0
+		and os.clock() < deadline
+	do
+		next_dig = swing_tool_once(next_dig)
+		sprinkler_placed = try_place_sprinkler("Rose Field", sprinkler_placed)
+		local avoid, repel_x, repel_z, need_escape = collect_bramble_avoid(folder)
+
+if need_escape and field_pos and field_size then
+			local rp = State.Root.Position
+			local mag = math.sqrt(repel_x * repel_x + repel_z * repel_z)
+			if mag > 0.05 then
+				local dir_x = repel_x / mag
+				local dir_z = repel_z / mag
+				local hx = math.max(field_size.X * 0.5 - 4, 4)
+				local hz = math.max(field_size.Z * 0.5 - 4, 4)
+				local clamped_x = math.clamp(rp.X + dir_x * 8, field_pos.X - hx, field_pos.X + hx) - rp.X
+				local clamped_z = math.clamp(rp.Z + dir_z * 8, field_pos.Z - hz, field_pos.Z + hz) - rp.Z
+				local cmag = math.sqrt(clamped_x * clamped_x + clamped_z * clamped_z)
+				if cmag > 0.1 then
+					dir_x = clamped_x / cmag
+					dir_z = clamped_z / cmag
+				else
+					dir_x, dir_z = -dir_z, dir_x
+				end
+
+local esc_end = os.clock() + 0.25
+				while os.clock() < esc_end and folder.Parent and State.Humanoid.Health > 0 and StateConfig.autofarm do
+					State.Humanoid:Move(Vector3.new(dir_x, 0, dir_z), false)
+					RunService.PreRender:Wait()
+				end
+			end
+		end
+
+local target_pos = pick_target_bramble(folder)
+		if target_pos and field_pos and field_size then
+			local hx = math.max(field_size.X * 0.5 - 6, 4)
+			local hz = math.max(field_size.Z * 0.5 - 6, 4)
+			farm_options.Origin = Vector3.new(
+				math.clamp(target_pos.X, field_pos.X - hx, field_pos.X + hx),
+				field_pos.Y,
+				math.clamp(target_pos.Z, field_pos.Z - hz, field_pos.Z + hz)
+			)
+			farm_options.Range = 32
+		else
+			farm_options.Origin = field_pos
+			farm_options.Range = nil
+		end
+		farm_options.Avoid = avoid
+
+Farm(farm_options)
+		RunService.Heartbeat:Wait()
+	end
+
+table.clear(active_bramble_pulses)
+	pcall(function()
+		State.Humanoid:Move(Vector3.zero, false)
+	end)
+	console.Log"[Anomaly] BrambleAnomaly ended"
+return true
 end
 
 local function farm_bamboo_anomaly(minigame: Instance): boolean
@@ -56424,8 +57035,8 @@ local function farm_bamboo_anomaly(minigame: Instance): boolean
 	console.Status(true, "Farming Bamboo Anomaly")
 	console.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
 
-if Field.Find(State.Root.Position) ~= "Bamboo Field" then
-		Field.Set("Bamboo Field", true)
+Field.Set("Bamboo Field", true)
+	if Field.Find(State.Root.Position) ~= "Bamboo Field" then
 		local field_pos = State.FieldPosition
 		if not field_pos or not Movement.Move(field_pos, "Bamboo Field") then
 			return false
@@ -56434,38 +57045,41 @@ if Field.Find(State.Root.Position) ~= "Bamboo Field" then
 
 local deadline = os.clock() + 180
 	local visited_loot: { [Instance]: boolean } = {}
+	local farm_options: Context__DARKLUA_TYPE_b0= {
+		OneSprinkler = true,
+		Range = 30,
+	}
 	local next_jump = 0
 	local phase2_logged = false
 	local loot_wait_until: number?
+local current_step: Model?
+local landed_on_step_at: number?
+local step_jumped_at = 0
+	local sprinkler_placed = false
+	local next_dig = 0
 
 while
 		minigame.Parent
+		and not Context.Cancelled
 		and StateConfig.autofarm
 		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
 		and State.Humanoid.Health > 0
 		and os.clock() < deadline
 	do
-		State.StopDig = nil
 		local now = os.clock()
 		local shoots, has_growing = scan_bamboo_shoots(minigame)
 
 if has_growing then
+			next_dig = swing_tool_once(next_dig)
+			sprinkler_placed = try_place_sprinkler("Bamboo Field", sprinkler_placed)
 			loot_wait_until = nil
+			current_step = nil
+			landed_on_step_at = nil
+			step_jumped_at = 0
 			local shoot = pick_growing_shoot(shoots)
-			if shoot then
-				local root_pos = State.Root.Position
-				local dx = shoot.Top.X - root_pos.X
-				local dz = shoot.Top.Z - root_pos.Z
-				local dist = math.sqrt(dx * dx + dz * dz)
-
-if dist > 6 then
-					State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-				else
-					State.Humanoid:Move(Vector3.zero, false)
-				end
-			else
-				State.Humanoid:Move(Vector3.zero, false)
-			end
+			farm_options.Origin = if shoot then shoot.Top else State.FieldPosition
+			Farm(farm_options)
 		else
 
 if not phase2_logged then
@@ -56473,33 +57087,89 @@ if not phase2_logged then
 				console.Log(`[Anomaly] Bamboo Phase 2: climbing {#shoots} shoots for loot`)
 			end
 
-local target, has_loot = pick_next_climb_shoot(shoots, visited_loot)
-			if target and has_loot then
+local root_pos = State.Root.Position
+			local grounded = State.Humanoid.FloorMaterial ~= Enum.Material.Air
+
+local target: BambooShootInfo__DARKLUA_TYPE_eD?
+local has_loot = false
+			if current_step then
+				for _, s in shoots do
+					if s.Model == current_step and s.Solid then
+						target = s
+						has_loot = true
+						break
+					end
+				end
+			end
+
+if not target then
+				local picked, picked_loot = pick_next_climb_shoot(shoots, visited_loot)
+				if picked and picked_loot then
+					target = picked
+					has_loot = true
+					current_step = picked.Model
+					landed_on_step_at = nil
+					step_jumped_at = 0
+					local step_tag = if picked.IsToken then " [TokenShoot]" else ""
+					console.Log(`[Anomaly] Bamboo step -> {picked.Model.Name} (Col {picked.Column}){step_tag}`)
+				end
+			end
+
+if target and has_loot then
 				loot_wait_until = nil
-				local root_pos = State.Root.Position
 				local dx = target.Top.X - root_pos.X
 				local dz = target.Top.Z - root_pos.Z
 				local horiz = math.sqrt(dx * dx + dz * dz)
-				local dy = target.Top.Y - root_pos.Y
+				local arrive_radius = if target.IsToken then 3.5 else 4.5
+				local settle_delay = if target.IsToken then 0.7 else BAMBOO_STEP_DELAY
+				local on_target = horiz <= arrive_radius
+					and root_pos.Y >= target.Top.Y - 0.5
+					and root_pos.Y <= target.Top.Y + 6.5
 
-if horiz <= 3.5 and math.abs(dy) <= 4.5 then
-					State.Humanoid:Move(Vector3.zero, false)
-					if target.HasLoot then
-						task.wait(0.2)
-						visited_loot[target.Model] = true
-						console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column})`)
+if on_target and grounded then
+					local vel = State.Root.AssemblyLinearVelocity
+					local hvel = Vector3.new(vel.X, 0, vel.Z)
+					if hvel.Magnitude > 8 then
+						local ws = math.max(State.Humanoid.WalkSpeed, 16)
+						State.Humanoid:Move(-hvel.Unit * math.clamp(hvel.Magnitude / ws, 0.15, 0.6), false)
+					else
+						State.Humanoid:Move(Vector3.zero, false)
 					end
+					if not landed_on_step_at then
+						landed_on_step_at = now
+					elseif now - landed_on_step_at >= settle_delay then
+						if target.HasLoot then
+							visited_loot[target.Model] = true
+							local tag = if target.IsToken then " [TokenShoot]" else ""
+							console.Log(`[Anomaly] Bamboo collected loot on {target.Model.Name} (Col {target.Column}){tag}`)
+						end
+						current_step = nil
+						landed_on_step_at = nil
+						step_jumped_at = 0
+					end
+				elseif not grounded then
+
+local dy = target.Top.Y - root_pos.Y
+					local max_air_speed = if dy > 2 then 32 else 28
+					steer_to_shoot(target.Top, max_air_speed, 2.2)
 				else
-					if horiz > 0.5 then
-						State.Humanoid:Move(Vector3.new(dx / horiz, 0, dz / horiz), false)
-					end
-					if
-						now >= next_jump
-						and State.Humanoid.FloorMaterial ~= Enum.Material.Air
-						and (dy > 2 or horiz > 6)
-					then
+
+landed_on_step_at = nil
+					if step_jumped_at > 0 and now - step_jumped_at >= 0.45 then
+
+State.Humanoid:Move(Vector3.zero, false)
+						current_step = nil
+						step_jumped_at = 0
+					elseif target.Column == 1 and root_pos.Y < target.Top.Y - 0.5 and horiz > 10 then
+
+steer_to_shoot(target.Top, 30, 2.5)
+					elseif now >= next_jump and horiz > 0.5 then
+						steer_to_shoot(target.Top, 32, 2.2)
 						Walk.Jump()
+						step_jumped_at = now
 						next_jump = now + BAMBOO_JUMP_COOLDOWN
+					else
+						State.Humanoid:Move(Vector3.zero, false)
 					end
 				end
 			else
@@ -56507,19 +57177,45 @@ if horiz <= 3.5 and math.abs(dy) <= 4.5 then
 				if not loot_wait_until then
 					loot_wait_until = now + 4
 				elseif now >= loot_wait_until then
+					completed_bamboo = minigame
 					console.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
 break
 				end
 			end
 		end
 
-RunService.PreRender:Wait()
+if has_growing then
+			RunService.Heartbeat:Wait()
+		else
+			RunService.PreRender:Wait()
+		end
 	end
 
 pcall(function()
 		State.Humanoid:Move(Vector3.zero, false)
 	end)
 	console.Log"[Anomaly] BambooMinigame ended"
+
+local can_loot = not Context.Cancelled
+		and StateConfig.autofarm
+		and StateConfig.anomalies_farm
+		and StateConfig.anomalies_bamboo
+		and State.Humanoid.Health > 0
+
+if can_loot then
+		if not minigame.Parent then
+			pending_bamboo_loot = false
+			collect_bamboo_loot()
+		else
+
+pending_bamboo_loot = true
+			collect_bamboo_loot()
+			if not minigame.Parent then
+				pending_bamboo_loot = false
+			end
+		end
+	end
+
 return true
 end
 
@@ -56533,14 +57229,67 @@ Manager.Add("anomalies", function()
 	end
 
 if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
-		local bamboo = get_bamboo_minigame()
+		if completed_bamboo and not completed_bamboo.Parent then
+			completed_bamboo = nil
+			if pending_bamboo_loot then
+				pending_bamboo_loot = false
+				collect_bamboo_loot()
+				return true
+			end
+		end
+
+local bamboo = get_bamboo_minigame()
 		if bamboo then
 			return farm_bamboo_anomaly(bamboo)
 		end
 	end
 
+if StateConfig.anomalies_farm and StateConfig.anomalies_rose then
+		local bramble = get_bramble_anomaly()
+		if bramble then
+			return farm_bramble_anomaly(bramble)
+		end
+	end
+
 if StateConfig.runes_activate or StateConfig.runes_change_shape then
-		try_activate_runes()
+		local activated_field = try_activate_runes()
+		if activated_field and StateConfig.anomalies_farm then
+			local wait_bamboo = activated_field == "Bamboo Field" and StateConfig.anomalies_bamboo
+			local wait_rose = activated_field == "Rose Field" and StateConfig.anomalies_rose
+			if wait_bamboo or wait_rose then
+				local console = assert(State.Console)
+				console.Status(true, `Waiting for {activated_field} Anomaly`)
+				console.Log(`[Runes] Activated near {activated_field} — waiting up to {RUNE_SPAWN_WAIT}s for anomaly spawn`)
+
+Field.Set(activated_field, true)
+				if Field.Find(State.Root.Position) ~= activated_field and State.FieldPosition then
+					Movement.Move(State.FieldPosition, activated_field)
+				end
+
+local wait_end = os.clock() + RUNE_SPAWN_WAIT
+				while
+					os.clock() < wait_end
+					and not Context.Cancelled
+					and StateConfig.autofarm
+					and StateConfig.anomalies_farm
+					and State.Humanoid.Health > 0
+				do
+					if wait_bamboo then
+						local bamboo = get_bamboo_minigame()
+						if bamboo then
+							return farm_bamboo_anomaly(bamboo)
+						end
+					elseif wait_rose then
+						local bramble = get_bramble_anomaly()
+						if bramble then
+							return farm_bramble_anomaly(bramble)
+						end
+					end
+					task.wait(0.2)
+				end
+				console.Log(`[Runes] {activated_field} anomaly did not spawn within {RUNE_SPAWN_WAIT}s`)
+			end
+		end
 	end
 
 return true
@@ -58923,11 +59672,61 @@ local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 local Walk = __DARKLUA_BUNDLE_MODULES.G()
 local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
+local AbilityTokens = __DARKLUA_BUNDLE_MODULES.T()
+local PriorityTokens = __DARKLUA_BUNDLE_MODULES.a1()
+local BearMorphIcons = __DARKLUA_BUNDLE_MODULES.U()
 
 local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 local TUNNEL_START_X = 403
 
-local LOOT_RADIUS = 120
+local LOOT_RADIUS = 220
+
+local skip_ability_icons: { [string]: boolean? } = {
+	["rbxassetid://1472135114"] = true,
+	["http://www.roblox.com/asset/?id=1472135114"] = true,
+	["rbxassetid://1629547638"] = true,
+	["http://www.roblox.com/asset/?id=1629547638"] = true,
+}
+local priority_loot_icons: { [string]: boolean? } = {}
+
+local function add_icon(map: { [string]: boolean? }, icon: string)
+	if string.find(icon, "://", 1, true) then
+		map[icon] = true
+	else
+		map[`rbxassetid://{icon}`] = true
+		map[`http://www.roblox.com/asset/?id={icon}`] = true
+	end
+end
+
+for _, token in AbilityTokens do
+	add_icon(skip_ability_icons, token.Icon)
+end
+for _, token in PriorityTokens.Ability do
+	add_icon(skip_ability_icons, token.Icon)
+end
+for _, icon in BearMorphIcons do
+	add_icon(skip_ability_icons, icon)
+end
+for _, token in PriorityTokens.Loot do
+	add_icon(priority_loot_icons, token.Icon)
+end
+for _, token in PriorityTokens.Treats do
+	add_icon(priority_loot_icons, token.Icon)
+end
+for _, decal in Services.ReplicatedStorage.EggTypes:GetChildren() do
+	if decal:IsA"Decal"then
+		add_icon(priority_loot_icons, decal.Texture)
+	end
+end
+
+local function get_token_texture(item: BasePart): string?
+	local front = item:FindFirstChild"FrontDecal"
+if front and front:IsA"Decal"then
+		return front.Texture
+	end
+	local decal = item:FindFirstChildOfClass"Decal"
+return if decal then decal.Texture else nil
+end
 local FAIL_RETRY = 30
 local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
@@ -58975,7 +59774,7 @@ local function has_glider(): boolean
 end
 
 local function is_in_tunnel(pos: Vector3): boolean
-	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -75 and pos.Z <= -15
+	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -85 and pos.Z <= -10
 end
 
 local function close_glider_if_open()
@@ -59098,6 +59897,11 @@ if not is_in_tunnel(State.Root.Position) then
 			return false
 		end
 		if not is_in_tunnel(State.Root.Position) then
+			local rp = State.Root.Position
+			local console = assert(State.Console)
+			console.Log(
+				`[TunnelBear] Entry missed (pos={math.floor(rp.X)},{math.floor(rp.Y)},{math.floor(rp.Z)}, ws={math.floor(State.Humanoid.WalkSpeed)})`
+			)
 			return false
 		end
 	end
@@ -59116,6 +59920,7 @@ if not collectibles then
 local now = os.clock()
 	local root_pos = State.Root.Position
 	local best: BasePart?
+	local best_is_item = false
 	local best_dist = math.huge
 
 for _, item in collectibles:GetChildren() do
@@ -59133,17 +59938,29 @@ local skip_until = skip[item]
 			continue
 		end
 
+local tex = get_token_texture(item)
+		if tex and skip_ability_icons[tex] then
+			continue
+		end
+
 local cdx = ipos.X - center.X
 		local cdz = ipos.Z - center.Z
 		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
 			continue
 		end
 
-local dx = ipos.X - root_pos.X
+local is_item = tex ~= nil and priority_loot_icons[tex] == true
+		local dx = ipos.X - root_pos.X
 		local dz = ipos.Z - root_pos.Z
 		local dist_sq = dx * dx + dz * dz
-		if dist_sq < best_dist then
+
+if
+			not best
+			or (is_item and not best_is_item)
+			or (is_item == best_is_item and dist_sq < best_dist)
+		then
 			best = item
+			best_is_item = is_item
 			best_dist = dist_sq
 		end
 	end
@@ -59159,7 +59976,7 @@ local start = os.clock()
 	local last_loot = start
 	local skip: { [Instance]: number } = {}
 
-while active() and State.Humanoid.Health > 0 and os.clock() - start < 20 do
+while active() and State.Humanoid.Health > 0 and os.clock() - start < 30 do
 		local token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
@@ -59169,13 +59986,13 @@ while active() and State.Humanoid.Health > 0 and os.clock() - start < 20 do
 			local dist = math.sqrt(dx * dx + dz * dz)
 
 if dist <= 2.5 then
-				skip[token] = os.clock() + 0.8
+				skip[token] = os.clock() + 1.0
 			else
-				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				Walk.MoveScaled(State.Humanoid, State.Root, token.Position, 42, 1.5)
 			end
 		else
 			State.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - last_loot > 2.5 then
+			if os.clock() - last_loot > 3.0 then
 				break
 			end
 		end
