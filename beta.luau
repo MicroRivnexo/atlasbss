@@ -10947,6 +10947,9 @@ ab.Folder("Runes & Anomalies", {
 				Indent = true,
 				ShowIf = { Id = "runes_activate" },
 			}),
+			ab.Switch("Auto Change Rune Shape", "runes_change_shape", false, {
+				Tooltip = "Presses 'Change the Rune's shape' when available for enabled rune fields",
+			}),
 
 ab.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
 				Tooltip = "Select which anomalies to farm / log",
@@ -57997,61 +58000,81 @@ local d = false
 return c, true
 end
 
-local function aE()
-if not ae.runes_activate then
+local function aE(aF)
+local aG = string.lower(tostring(aF or ""))
+	return string.find(aG, "change", 1, true) ~= nil and string.find(aG, "shape", 1, true) ~= nil
+end
+
+local function aF()
+if not ae.runes_activate and not ae.runes_change_shape then
 		return false
 	end
 
-local aF = workspace:FindFirstChild"PlayerRunes"
-if not aF then
+local aG = workspace:FindFirstChild"PlayerRunes"
+if not aG then
 		return false
 	end
 
-local aG = os.clock()
-	local aH = ac.Console
+local aH = os.clock()
+	local aI = ac.Console
 
-for aI, aJ in aF:GetChildren() do
-		if not aJ:IsA"Model"then
+for aJ, b in aG:GetChildren() do
+		if not b:IsA"Model"then
 			continue
 		end
 
-local b = aq[aJ]
-		if b and aG < b then
+local c = aq[b]
+		if c and aH < c then
 			continue
 		end
 
-local c = aJ:FindFirstChild"Base"
-if not c or not c:IsA"BasePart"then
+local d = b:FindFirstChild"Base"
+if not d or not d:IsA"BasePart"then
 			continue
 		end
 
-local d = aw(c.Position)
-		if not ax(d) then
+local e = aw(d.Position)
+		if not ax(e) then
 			continue
 		end
 
-local e, f, g, h = pcall(aj.Button, "Runes", true, ah, aJ)
-		if not e or not f or g == "Red" or h then
+local f, g, h, i = pcall(aj.Button, "Runes", true, ah, b)
+		if not f or not g or h == "Red" or i then
 			continue
 		end
 
-aH.Status(nil, `Activating Rune {aJ.Name}`)
-		if not ak.Move(c.Position, aJ.Name) then
-			aq[aJ] = aG + an
+local j = aE(g)
+		if j and not ae.runes_change_shape then
+			continue
+		elseif not j and not ae.runes_activate then
+			continue
+		end
+
+aI.Status(nil, if j then `Changing Rune shape ({b.Name})` else `Activating Rune {b.Name}`)
+		if not ak.Move(d.Position, b.Name) then
+			aq[b] = aH + an
 			return false
 		end
 
 task.wait(0.3)
-		local i, j, k, l = pcall(aj.Button, "Runes", true, ah, aJ)
-		if not i or not j or k == "Red" or l then
-			aq[aJ] = os.clock() + an
+		local k, l, m, n = pcall(aj.Button, "Runes", true, ah, b)
+		if not k or not l or m == "Red" or n then
+			aq[b] = os.clock() + an
 			continue
 		end
 
-local m = tostring(aJ:GetAttribute"Shape"or "?")
-		aH.Log(`[Runes] Activating {aJ.Name} near {d or "?"} (Shape={m}) | {tostring(j)}`)
-		pcall(aj.Button, "Runes", false, ah, aJ)
-		aq[aJ] = os.clock() + an
+local o = aE(l)
+		if o and not ae.runes_change_shape then
+			continue
+		elseif not o and not ae.runes_activate then
+			continue
+		end
+
+local p = tostring(b:GetAttribute"Shape"or "?")
+		local q = if o then "Changing shape of" else "Activating"
+		aI.Log(`[Runes] {q} {b.Name} near {e or "?"} (Shape={p}) | {tostring(l)}`)
+		pcall(aj.Button, "Runes", false, ah, b)
+		aq[b] = os.clock() + an
 		task.wait(1)
 		return true
 	end
@@ -58059,47 +58082,47 @@ local m = tostring(aJ:GetAttribute"Shape"or "?")
 return false
 end
 
-local function aF(aG)
-local aH = ac.Console
-aH.Status(true, "Farming Bamboo Anomaly")
-	aH.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
+local function aG(aH)
+local aI = ac.Console
+aI.Status(true, "Farming Bamboo Anomaly")
+	aI.Log"[Anomaly] BambooMinigame active — moving to Bamboo Field"
 
 if am.Find(ac.Root.Position) ~= "Bamboo Field" then
 		am.Set("Bamboo Field", true)
-		local aI = ac.FieldPosition
-		if not aI or not ak.Move(aI, "Bamboo Field") then
+		local aJ = ac.FieldPosition
+		if not aJ or not ak.Move(aJ, "Bamboo Field") then
 			return false
 		end
 	end
 
-local aI = os.clock() + 180
-	local aJ= {}
-	local b = 0
-	local c = false
-	local d
+local aJ = os.clock() + 180
+	local b= {}
+	local c = 0
+	local d = false
+	local e
 
 while
-		aG.Parent
+		aH.Parent
 		and ae.autofarm
 		and ae.anomalies_farm
 		and ac.Humanoid.Health > 0
-		and os.clock() < aI
+		and os.clock() < aJ
 	do
 		ac.StopDig = nil
-		local e = os.clock()
-		local f, g = aB(aG)
+		local f = os.clock()
+		local g, h = aB(aH)
 
-if g then
-			d = nil
-			local h = aC(f)
-			if h then
-				local i = ac.Root.Position
-				local j = h.Top.X - i.X
-				local k = h.Top.Z - i.Z
-				local l = math.sqrt(j * j + k * k)
+if h then
+			e = nil
+			local i = aC(g)
+			if i then
+				local j = ac.Root.Position
+				local k = i.Top.X - j.X
+				local l = i.Top.Z - j.Z
+				local m = math.sqrt(k * k + l * l)
 
-if l > 6 then
-					ac.Humanoid:Move(Vector3.new(j / l, 0, k / l), false)
+if m > 6 then
+					ac.Humanoid:Move(Vector3.new(k / m, 0, l / m), false)
 				else
 					ac.Humanoid:Move(Vector3.zero, false)
 				end
@@ -58108,46 +58131,46 @@ if l > 6 then
 			end
 		else
 
-if not c then
-				c = true
-				aH.Log(`[Anomaly] Bamboo Phase 2: climbing {#f} shoots for loot`)
+if not d then
+				d = true
+				aI.Log(`[Anomaly] Bamboo Phase 2: climbing {#g} shoots for loot`)
 			end
 
-local h, i = aD(f, aJ)
-			if h and i then
-				d = nil
-				local j = ac.Root.Position
-				local k = h.Top.X - j.X
-				local l = h.Top.Z - j.Z
-				local m = math.sqrt(k * k + l * l)
-				local n = h.Top.Y - j.Y
+local i, j = aD(g, b)
+			if i and j then
+				e = nil
+				local k = ac.Root.Position
+				local l = i.Top.X - k.X
+				local m = i.Top.Z - k.Z
+				local n = math.sqrt(l * l + m * m)
+				local o = i.Top.Y - k.Y
 
-if m <= 3.5 and math.abs(n) <= 4.5 then
+if n <= 3.5 and math.abs(o) <= 4.5 then
 					ac.Humanoid:Move(Vector3.zero, false)
-					if h.HasLoot then
+					if i.HasLoot then
 						task.wait(0.2)
-						aJ[h.Model] = true
-						aH.Log(`[Anomaly] Bamboo collected loot on {h.Model.Name} (Col {h.Column})`)
+						b[i.Model] = true
+						aI.Log(`[Anomaly] Bamboo collected loot on {i.Model.Name} (Col {i.Column})`)
 					end
 				else
-					if m > 0.5 then
-						ac.Humanoid:Move(Vector3.new(k / m, 0, l / m), false)
+					if n > 0.5 then
+						ac.Humanoid:Move(Vector3.new(l / n, 0, m / n), false)
 					end
 					if
-						e >= b
+						f >= c
 						and ac.Humanoid.FloorMaterial ~= Enum.Material.Air
-						and (n > 2 or m > 6)
+						and (o > 2 or n > 6)
 					then
 						al.Jump()
-						b = e + ap
+						c = f + ap
 					end
 				end
 			else
 				ac.Humanoid:Move(Vector3.zero, false)
-				if not d then
-					d = e + 4
-				elseif e >= d then
-					aH.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
+				if not e then
+					e = f + 4
+				elseif f >= e then
+					aI.Log"[Anomaly] Bamboo Phase 2: no loot remaining on shoots"
 break
 				end
 			end
@@ -58159,46 +58182,51 @@ ag.PreRender:Wait()
 pcall(function()
 		ac.Humanoid:Move(Vector3.zero, false)
 	end)
-	aH.Log"[Anomaly] BambooMinigame ended"
+	aI.Log"[Anomaly] BambooMinigame ended"
 return true
 end
 
 ab.Add("anomalies", function()
-	if not ae.autofarm or (not ae.runes_activate and not ae.anomalies_farm) then
+	if
+		not ae.autofarm
+		or (not ae.runes_activate and not ae.runes_change_shape and not ae.anomalies_farm)
+	then
 		ab.EnabledTasks.anomalies = nil
 		return true
 	end
 
 if ae.anomalies_farm and ae.anomalies_bamboo then
-		local aG = az()
-		if aG then
-			return aF(aG)
+		local aH = az()
+		if aH then
+			return aG(aH)
 		end
 	end
 
-if ae.runes_activate then
-		aE()
+if ae.runes_activate or ae.runes_change_shape then
+		aF()
 	end
 
 return true
 end)
 
-local function aG()
+local function aH()
 	ay()
-	local aH = ae.autofarm and (ae.runes_activate or ae.anomalies_farm)
-	ab.Cancel("anomalies", aH, ac.Task1, "Cancelled", true)
+	local aI = ae.autofarm
+		and (ae.runes_activate or ae.runes_change_shape or ae.anomalies_farm)
+	ab.Cancel("anomalies", aI, ac.Task1, "Cancelled", true)
 end
 
-aG()
-ad.OnChange("runes_activate", aG)
-ad.OnChange("runes_bamboo", aG)
-ad.OnChange("runes_sunflower", aG)
-ad.OnChange("runes_rose", aG)
-ad.OnChange("anomalies_farm", aG)
-ad.OnChange("anomalies_bamboo", aG)
-ad.OnChange("anomalies_sunflower", aG)
-ad.OnChange("anomalies_rose", aG)
-ad.OnChange("autofarm", aG)
+aH()
+ad.OnChange("runes_activate", aH)
+ad.OnChange("runes_change_shape", aH)
+ad.OnChange("runes_bamboo", aH)
+ad.OnChange("runes_sunflower", aH)
+ad.OnChange("runes_rose", aH)
+ad.OnChange("anomalies_farm", aH)
+ad.OnChange("anomalies_bamboo", aH)
+ad.OnChange("anomalies_sunflower", aH)
+ad.OnChange("anomalies_rose", aH)
+ad.OnChange("autofarm", aH)
 return nil
 end a.cT=function()local ab=a.cache.cT if not ab then ab={c=aa()}a.cache.cT=ab end return ab.c end end do local function aa()a.b()
 

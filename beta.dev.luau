@@ -392,6 +392,7 @@ type StateConfig__DARKLUA_TYPE_f = {
 	runes_bamboo: boolean,
 	runes_sunflower: boolean,
 	runes_rose: boolean,
+	runes_change_shape: boolean,
 	anomalies_farm: boolean,
 	anomalies_bamboo: boolean,
 	anomalies_sunflower: boolean,
@@ -50262,6 +50263,9 @@ UI.Folder("Runes & Anomalies", {
 				Indent = true,
 				ShowIf = { Id = "runes_activate" },
 			}),
+			UI.Switch("Auto Change Rune Shape", "runes_change_shape", false, {
+				Tooltip = "Presses 'Change the Rune's shape' when available for enabled rune fields",
+			}),
 
 UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
 				Tooltip = "Select which anomalies to farm / log",
@@ -62795,8 +62799,13 @@ local best: BambooShootInfo__DARKLUA_TYPE_eK?
 return best, true
 end
 
+local function is_shape_button(text: unknown): boolean
+	local lower = string.lower(tostring(text or ""))
+	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
+end
+
 local function try_activate_runes(): boolean
-	if not StateConfig.runes_activate then
+	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
 		return false
 	end
 
@@ -62833,7 +62842,14 @@ local ok, text, color, disabled = pcall(Remotes.Button, "Runes", true, Player, r
 			continue
 		end
 
-console.Status(nil, `Activating Rune {rune.Name}`)
+local shape_btn = is_shape_button(text)
+		if shape_btn and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn and not StateConfig.runes_activate then
+			continue
+		end
+
+console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `Activating Rune {rune.Name}`)
 		if not Movement.Move(base.Position, rune.Name) then
 			rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
 			return false
@@ -62846,8 +62862,16 @@ task.wait(0.3)
 			continue
 		end
 
+local shape_btn2 = is_shape_button(text2)
+		if shape_btn2 and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn2 and not StateConfig.runes_activate then
+			continue
+		end
+
 local shape = tostring(rune:GetAttribute"Shape"or "?")
-		console.Log(`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
+		local action_label = if shape_btn2 then "Changing shape of" else "Activating"
+		console.Log(`[Runes] {action_label} {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
 		pcall(Remotes.Button, "Runes", false, Player, rune)
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 		task.wait(1)
@@ -62962,7 +62986,10 @@ return true
 end
 
 Manager.Add("anomalies", function()
-	if not StateConfig.autofarm or (not StateConfig.runes_activate and not StateConfig.anomalies_farm) then
+	if
+		not StateConfig.autofarm
+		or (not StateConfig.runes_activate and not StateConfig.runes_change_shape and not StateConfig.anomalies_farm)
+	then
 		Manager.EnabledTasks.anomalies = nil
 		return true
 	end
@@ -62974,7 +63001,7 @@ if StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
 		end
 	end
 
-if StateConfig.runes_activate then
+if StateConfig.runes_activate or StateConfig.runes_change_shape then
 		try_activate_runes()
 	end
 
@@ -62983,12 +63010,14 @@ end)
 
 local function refresh()
 	sync_event_loggers()
-	local enabled = StateConfig.autofarm and (StateConfig.runes_activate or StateConfig.anomalies_farm)
+	local enabled = StateConfig.autofarm
+		and (StateConfig.runes_activate or StateConfig.runes_change_shape or StateConfig.anomalies_farm)
 	Manager.Cancel("anomalies", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("runes_activate", refresh)
+Config.OnChange("runes_change_shape", refresh)
 Config.OnChange("runes_bamboo", refresh)
 Config.OnChange("runes_sunflower", refresh)
 Config.OnChange("runes_rose", refresh)
