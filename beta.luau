@@ -58050,30 +58050,44 @@ local j = aE(g)
 			continue
 		end
 
+local k = ac.Root.Position
+		local l = d.Position
+		local m = (k - l).Magnitude
+		local n = math.sqrt((k.X - l.X) ^ 2 + (k.Z - l.Z) ^ 2)
+		local o = m <= 15 or (n <= 12 and math.abs(k.Y - l.Y) <= 12)
+
 aI.Status(nil, if j then `Changing Rune shape ({b.Name})` else `Activating Rune {b.Name}`)
-		if not ak.Move(d.Position, b.Name) then
-			aq[b] = aH + an
-			return false
+		if not o then
+			local p = Vector3.new(l.X, math.max(l.Y - 6, 4), l.Z)
+			if not ak.Move(p, b.Name) then
+				aI.Log(`[Runes] Could not reach {b.Name} near {e or "?"} — skipping 30s`)
+				aq[b] = aH + an
+				return false
+			end
+			task.wait(0.3)
 		end
 
-task.wait(0.3)
-		local k, l, m, n = pcall(aj.Button, "Runes", true, ah, b)
-		if not k or not l or m == "Red" or n then
+local p, q, r, s = pcall(aj.Button, "Runes", true, ah, b)
+		if not p or not q or r == "Red" or s then
+			aI.Log(`[Runes] {b.Name} not ready after arriving (ok={tostring(p)}, col={tostring(r)}, dis={tostring(s)})`)
 			aq[b] = os.clock() + an
 			continue
 		end
 
-local o = aE(l)
-		if o and not ae.runes_change_shape then
+local t = aE(q)
+		if t and not ae.runes_change_shape then
 			continue
-		elseif not o and not ae.runes_activate then
+		elseif not t and not ae.runes_activate then
 			continue
 		end
 
-local p = tostring(b:GetAttribute"Shape"or "?")
-		local q = if o then "Changing shape of" else "Activating"
-		aI.Log(`[Runes] {q} {b.Name} near {e or "?"} (Shape={p}) | {tostring(l)}`)
-		pcall(aj.Button, "Runes", false, ah, b)
+local u = tostring(b:GetAttribute"Shape"or "?")
+		local v = if t then "Changing shape of" else "Activating"
+		aI.Log(`[Runes] {v} {b.Name} near {e or "?"} (Shape={u}) | {tostring(q)}`)
+		local w, x = pcall(aj.Button, "Runes", false, ah, b)
+		if not w then
+			aI.Log(`[Runes] Press failed on {b.Name}: {tostring(x)}`)
+		end
 		aq[b] = os.clock() + an
 		task.wait(1)
 		return true
