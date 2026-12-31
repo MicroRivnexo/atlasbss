@@ -23,15 +23,16 @@ const function autofarm(value: Types.ConfigValue?)
 
 	if value and not Tasks.Get("autodig") then
 		Tasks.Add("autodig", function()
-			while true do
-				if State.StopDig then
+			while StateConfig.autofarm do
+				if State.StopDig or not State.Character or not State.Humanoid or State.Humanoid.Health <= 0 then
 					task.wait(0.1)
 					continue
 				end
 
-				SecureCall(LocalCollect.Run, Mask)
-				const t = SecureCall(LocalCollect.GetCollectorCooldown, Mask)
-				task.wait(t)
+				pcall(SecureCall, LocalCollect.Run, Mask)
+				const ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
+				const wait_t = if ok and type(t) == "number" then math.max(t, 0.1) else 0.35
+				task.wait(wait_t)
 			end
 		end)
 	elseif not value then

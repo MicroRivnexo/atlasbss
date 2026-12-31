@@ -562,7 +562,11 @@ Manager.Add("antchallenge", function(context)
 		fire_rem_conn:Disconnect()
 	end
 
+	pcall(function()
+		State.Humanoid:Move(Vector3.zero, false)
+	end)
 	State.SprinklersField = nil
+	State.StopDig = nil
 	retry_at = os.clock() + 5
 	return true
 end)
