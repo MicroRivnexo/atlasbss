@@ -50202,7 +50202,7 @@ UI.Folder("Auto Rejoin", {
 
 UI.Folder("User Interface", {
 		UI.Switch("Slider Text Boxes", "slider_text_boxes", false),
-		UI.Switch("Mobile Toggle Button", "mobile_toggle", false),
+		UI.Switch("Mobile Toggle Button", "mobile_toggle", true),
 		UI.Switch("Start Minimized", "start_minimized", false, { Indent = true, ShowIf = { Id = "mobile_toggle" } }),
 
 UI.TextBox("Window Title", "window_title", ""),
@@ -57982,16 +57982,16 @@ local Pathfind = __DARKLUA_BUNDLE_MODULES.aH().Pathfind
 
 local TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 local TUNNEL_MIN_X = 320
-local TUNNEL_END_X = 558
-local TUNNEL_Z_MAIN = -37
-local TUNNEL_Z_ALT = -58
+local TUNNEL_END_X = 525
+
 local LOOT_RADIUS = 65
 local FAIL_RETRY = 30
 local KILL_COOLDOWN = 60
 local FIGHT_TIMEOUT = 150
-local SAFE_DISTANCE = 32
+local SAFE_DISTANCE = 60
 local GLIDE_OPEN_DELAY = 0.24
 local GLIDE_RUNWAY_MIN = 55
+local ENTRY_MAX_JUMPS = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -58049,7 +58049,13 @@ local deadline = os.clock() + 0.6
 	humanoid.Jump = false
 end
 
-local function rush_tunnel_straight(target_x: number, target_z: number, timeout: number, use_glider: boolean, stop_on_dead: Model?): boolean
+local function rush_tunnel_straight(
+	target_x: number,
+	timeout: number,
+	use_glider: boolean,
+	stop_on_dead: Model?,
+	max_jumps: number?
+): boolean
 	local humanoid = State.Humanoid
 	local root = State.Root
 	local started = os.clock()
@@ -58057,7 +58063,8 @@ local function rush_tunnel_straight(target_x: number, target_z: number, timeout:
 	local dir_sign = if target_x >= root.Position.X then 1 else -1
 
 local jump_started: number?
-local last_x = root.Position.X
+local jumps_used = 0
+	local last_x = root.Position.X
 	local stuck_time = 0
 
 while active() and humanoid.Health > 0 and os.clock() < deadline do
@@ -58071,24 +58078,24 @@ local pos = root.Position
 			break
 		end
 
-local dx = target_x - pos.X
-
-local dz = (target_z - pos.Z) * 3
-		local move_dir = Vector3.new(dx, 0, dz).Unit
-		humanoid:Move(move_dir, false)
+humanoid:Move(Vector3.new(dir_sign, 0, 0), false)
 
 local gliding = root:FindFirstChild"SteeringVelocity"~= nil
+		local can_jump = not max_jumps or jumps_used < max_jumps
 		if use_glider then
 			local on_ground = humanoid.FloorMaterial ~= Enum.Material.Air
 			if gliding then
 				humanoid.Jump = false
 				jump_started = nil
 			elseif on_ground then
-				Walk.Jump()
-				jump_started = os.clock()
+				if can_jump then
+					Walk.Jump()
+					jumps_used += 1
+					jump_started = os.clock()
+				end
 			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
 				humanoid.Jump = not humanoid.Jump
-			elseif not jump_started then
+			elseif not jump_started and can_jump then
 				jump_started = os.clock()
 			end
 		end
@@ -58131,36 +58138,6 @@ if target and target:IsA"ObjectValue"then
 return nil
 end
 
-local function walk_to(pos: Vector3, timeout: number): boolean
-	local last_pos = State.Root.Position
-	local stuck_timer = 0
-	local deadline = os.clock() + timeout
-
-while
-		(Vector3.new(pos.X, 0, pos.Z) - Vector3.new(State.Root.Position.X, 0, State.Root.Position.Z)).Magnitude > 6
-		and active()
-		and State.Humanoid.Health > 0
-		and os.clock() < deadline
-	do
-		close_glider_if_open()
-		State.Humanoid:MoveTo(pos)
-		local dt = RunService.Heartbeat:Wait()
-		local cur_pos = State.Root.Position
-		if (cur_pos - last_pos).Magnitude < 0.15 then
-			stuck_timer += dt
-			if stuck_timer > 0.35 then
-				State.Humanoid.Jump = true
-				stuck_timer = 0
-			end
-		else
-			stuck_timer = 0
-		end
-		last_pos = cur_pos
-	end
-
-return active()
-end
-
 local function walk_to_spawn(): boolean
 	ensure_ramp()
 	close_glider_if_open()
@@ -58182,7 +58159,7 @@ if not is_in_tunnel(State.Root.Position) then
 
 local console = assert(State.Console)
 	console.Status(true, "Tunnel Bear — gliding straight down tunnel")
-	return rush_tunnel_straight(TUNNEL_END_X, TUNNEL_Z_MAIN, 7, has_glider())
+	return rush_tunnel_straight(TUNNEL_END_X, 6, has_glider(), nil, ENTRY_MAX_JUMPS)
 end
 
 local function find_nearest_loot(center: Vector3, skip: { [Instance]: number }): BasePart?
@@ -58308,8 +58285,7 @@ console.Status(true, "Tunnel Bear engaged — full-speed kite")
 
 local last_boss_pos = boss_root.Position
 
-local direction = -1
-local lane_z = TUNNEL_Z_ALT
+local direction = 1
 	local deadline = os.clock() + FIGHT_TIMEOUT
 	local use_glider = has_glider()
 
@@ -58323,22 +58299,18 @@ local root_pos = State.Root.Position
 		).Magnitude
 
 if dist <= SAFE_DISTANCE then
-			if direction == 1 and root_pos.X >= TUNNEL_END_X - 12 then
+			if direction == 1 and root_pos.X >= TUNNEL_END_X - 10 then
 				direction = -1
-lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
-				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
-			elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 12 then
+elseif direction == -1 and root_pos.X <= TUNNEL_MIN_X + 10 then
 				direction = 1
-				lane_z = if lane_z == TUNNEL_Z_MAIN then TUNNEL_Z_ALT else TUNNEL_Z_MAIN
-				walk_to(Vector3.new(root_pos.X, root_pos.Y, lane_z), 1.5)
+			end
+
+local target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
+			local runway = (target_x - root_pos.X) * direction
+			if use_glider and runway >= GLIDE_RUNWAY_MIN then
+				rush_tunnel_straight(target_x, 5, true, boss, 2)
 			else
-				local target_x = if direction == 1 then TUNNEL_END_X else TUNNEL_MIN_X
-				local runway = (target_x - root_pos.X) * direction
-				if use_glider and runway >= GLIDE_RUNWAY_MIN then
-					rush_tunnel_straight(target_x, lane_z, 5, true, boss)
-				else
-					rush_tunnel_straight(target_x, lane_z, 4, false, boss)
-				end
+				rush_tunnel_straight(target_x, 4, false, boss)
 			end
 		else
 			close_glider_if_open()
@@ -59322,14 +59294,17 @@ local Context = State.Context
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
 
-local RunService = __DARKLUA_BUNDLE_MODULES.a()
-.RunService
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local RunService = Services.RunService
+local Player = Services.LocalPlayer
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
-local Movement = __DARKLUA_BUNDLE_MODULES.aI()local Field = __DARKLUA_BUNDLE_MODULES.j()
+local Movement = __DARKLUA_BUNDLE_MODULES.aI()
+local Field = __DARKLUA_BUNDLE_MODULES.j()
 local Toys = __DARKLUA_BUNDLE_MODULES.cv()
-local Farm = __DARKLUA_BUNDLE_MODULES.b7().Farm
+local Materials = __DARKLUA_BUNDLE_MODULES.a3()
+.Run
 
-local RETRY_COOLDOWN = 60
+local RETRY_COOLDOWN = 30
 local BUY_RETRY_COOLDOWN = 300
 
 local retry_at = 0
@@ -59356,8 +59331,7 @@ local data = Remotes.Cache()
 		return false
 	end
 
-local toy, platform = find_toy"Ant Pass Dispenser"
-if not toy or not platform then
+local toy, platform = find_toy"Ant Pass Dispenser"	if not toy or not platform then
 		return false
 	end
 
@@ -59365,12 +59339,55 @@ buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
 	return Toys.DoToy("Ant Pass Dispenser", { Instance = toy, Position = platform.Position })
 end
 
-local function in_ant_challenge(): boolean
-	return Field.Find(State.Root.Position) == "Ant Field" or Remotes.GetBuffInfo"Ant Challenge"~= nil
+local function in_ant_field(): boolean
+	return Field.Find(State.Root.Position) == "Ant Field"
 end
 
-Manager.Add("antchallenge", function()
-	if not StateConfig.ant then
+local function is_safe_point(p: Vector3, avoid: { { Pos: Vector3, R: number } }): boolean
+	for _, z in avoid do
+		local dx = p.X - z.Pos.X
+		local dz = p.Z - z.Pos.Z
+		if dx * dx + dz * dz < z.R * z.R then
+			return false
+		end
+	end
+	return true
+end
+
+local function collect_ant_avoid(mower_lane: string?): { { Pos: Vector3, R: number } }
+	local avoid: { { Pos: Vector3, R: number } } = {}
+	local monsters = workspace:FindFirstChild"Monsters"
+if monsters then
+		for _, mob in monsters:GetChildren() do
+			if mob:IsA"Model"and string.find(mob.Name, "Ant", 1, true) then
+				local hrp = mob:FindFirstChild"HumanoidRootPart"
+if hrp and hrp:IsA"BasePart"then
+					local r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
+					table.insert(avoid, { Pos = hrp.Position, R = r })
+				end
+			end
+		end
+	end
+
+for x = 20, 160, 20 do
+		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 20 })
+	end
+
+if mower_lane == "front" then
+		for x = 20, 160, 20 do
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 20 })
+		end
+	elseif mower_lane == "middle" then
+		for x = 20, 160, 20 do
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 20 })
+		end
+	end
+
+return avoid
+end
+
+Manager.Add("antchallenge", function(context)
+	if not StateConfig.autofarm or not StateConfig.ant then
 		Manager.EnabledTasks.antchallenge = nil
 		return true
 	end
@@ -59384,8 +59401,8 @@ if not toy or not platform then
 		return true
 	end
 
-local busy = toy:FindFirstChild"Busy"
-if busy and busy:IsA"BoolValue"and busy.Value then
+local busy = toy:FindFirstChild"Busy":: BoolValue?
+	if busy and busy:IsA"BoolValue"and busy.Value then
 		return true
 	end
 
@@ -59412,14 +59429,15 @@ task.wait(1.5)
 		return true
 	end
 
-Remotes.Button("Toys", false, toy)
+Remotes.Button("Toys", false, Player, toy)
 
 local start_wait = os.clock() + 4
-	while not in_ant_challenge() and not Context.Cancelled and os.clock() < start_wait do
+	while not in_ant_field() and not Context.Cancelled and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
 		RunService.Heartbeat:Wait()
 	end
 
-if not in_ant_challenge() then
+if not in_ant_field() then
+		console.Status(true, "Failed to activate Ant Challenge")
 		retry_at = os.clock() + RETRY_COOLDOWN
 		return true
 	end
@@ -59427,15 +59445,86 @@ if not in_ant_challenge() then
 Field.Set("Ant Field", true)
 	console.Status(true, "Farming Ant Challenge")
 
-local deadline = os.clock() + 300
-	while
-		in_ant_challenge()
+local field_pos = State.FieldPosition or State.Root.Position
+	local field_size = State.FieldSize or Vector3.new(120, 4, 40)
+	local half_x = math.max(field_size.X * 0.5 - 4, 10)
+	local half_z = math.max(field_size.Z * 0.5 - 4, 6)
+
+local mower_lane: string?
+local obstacles = toy:FindFirstChild"Obstacles"
+local obs_conn = if obstacles
+		then obstacles.ChildRemoved:Connect(function()
+			mower_lane = nil
+		end)
+		else nil
+
+local walls = toy:FindFirstChild"Walls"
+local wall_left = if walls then walls:FindFirstChild"WallLeft"else nil
+	local wall_right = if walls then walls:FindFirstChild"WallRight"else nil
+	local l_door1 = if wall_left then wall_left:FindFirstChild"Door1":: BasePart? else nil
+	local r_door1 = if wall_right then wall_right:FindFirstChild"Door1":: BasePart? else nil
+	local l_door2 = if wall_left then wall_left:FindFirstChild"Door2":: BasePart? else nil
+	local r_door2 = if wall_right then wall_right:FindFirstChild"Door2":: BasePart? else nil
+
+local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Ant Challenge"] else nil
+	local starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Ant Challenge"] else nil
+	local next_move = 0
+	local last_mat = 0
+	local deadline = os.clock() + 300
+
+while
+		(in_ant_field() or (busy ~= nil and busy.Value))
 		and State.Humanoid.Health > 0
+		and StateConfig.autofarm
+		and StateConfig.ant
 		and not Context.Cancelled
 		and os.clock() < deadline
-		and RunService.Heartbeat:Wait()
 	do
-		Farm()
+		local now = os.clock()
+		if (stingers or starsaw) and now - last_mat >= 0.4 then
+			last_mat = now
+			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
+		end
+
+if (l_door1 and l_door1.BrickColor.Name == "Really red") or (r_door1 and r_door1.BrickColor.Name == "Really red") then
+			mower_lane = "front"
+		elseif (l_door2 and l_door2.BrickColor.Name == "Really red") or (r_door2 and r_door2.BrickColor.Name == "Really red") then
+			mower_lane = "middle"
+		end
+
+if now >= next_move then
+			local avoid = collect_ant_avoid(mower_lane)
+			local chosen: Vector3?
+for _ = 1, 20 do
+				local tx = field_pos.X + math.random(-half_x, half_x)
+				local tz = field_pos.Z + math.random(-half_z, half_z)
+				local cand = Vector3.new(tx, field_pos.Y, tz)
+				if is_safe_point(cand, avoid) then
+					chosen = cand
+					break
+				end
+			end
+
+if chosen then
+				local rp = State.Root.Position
+				local d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
+				if d > 5 then
+					local travel = d / math.max(State.Humanoid.WalkSpeed, 16)
+					next_move = now + math.min(travel, 0.8)
+					State.Humanoid:MoveTo(chosen)
+				else
+					next_move = now + 0.15
+				end
+			else
+				next_move = now + 0.2
+			end
+		end
+
+RunService.Heartbeat:Wait()
+	end
+
+if obs_conn then
+		obs_conn:Disconnect()
 	end
 
 retry_at = os.clock() + 5
@@ -59444,11 +59533,13 @@ end)
 
 local function refresh()
 	retry_at = 0
-	Manager.Cancel("antchallenge", StateConfig.ant, State.Task1, "Cancelled", true)
+	local enabled = StateConfig.autofarm and StateConfig.ant
+	Manager.Cancel("antchallenge", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("ant", refresh)
+Config.OnChange("autofarm", refresh)
 return nil
 end __DARKLUA_BUNDLE_MODULES.cB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cB=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -59795,7 +59886,7 @@ if has_any_selected(StateConfig.stacker_stickers) then
 		local files = SecureCall(stack_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
 		if files then
 			for _, file in files do
-				local type_name = SecureCall(file.GetTypeName, file)
+				local type_name = SecureCall(file.GetTypeName, ReplicatedStorage.StickerStack, file)
 				if
 					type(type_name) == "string"
 					and not is_protected(type_name)
@@ -59848,12 +59939,25 @@ next_discard = os.clock() + DISCARD_COOLDOWN
 local console = assert(State.Console)
 	local discarded = false
 	for _, sticker in book do
-		local name = SecureCall(sticker.GetTypeName, sticker)
+		local name = SecureCall(sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
 		if type(name) == "string" and not is_protected(name) and StateConfig.discard_stickers[name] then
 			console.Log("Discarding sticker:", name)
 			Remotes.Event.StickerDiscard(sticker)
 			discarded = true
-			task.wait(0.2)
+			task.wait(0.25)
+		end
+	end
+
+local inbox = if stickers then stickers.Inbox else nil
+	if inbox then
+		for _, sticker in inbox do
+			local name = SecureCall(sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
+			if type(name) == "string" and not is_protected(name) and StateConfig.discard_stickers[name] then
+				console.Log("Discarding inbox sticker:", name)
+				Remotes.Event.StickerDiscard(sticker)
+				discarded = true
+				task.wait(0.25)
+			end
 		end
 	end
 
