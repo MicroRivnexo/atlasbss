@@ -54565,84 +54565,104 @@ local ap = 300
 
 local aq = 0
 local ar = 0
+local as = 0
 
-local function as(at)	local au = workspace.Toys:FindFirstChild(at)
-	local av = if au then au:FindFirstChild"Platform"else nil
-	if au and av and av:IsA"BasePart"then
-		return au, av
+local function at(au)
+	local av = os.clock()
+	if av - as >= 30 then
+		as = av
+		local aw = ac.Console
+		if aw then
+			aw.Log(au)
+		end
+	end
+end
+
+local function au(av)	local aw = av and av.Eggs
+	if not aw then
+		return 0
+	end
+	return tonumber(aw.AntPass) or tonumber(aw["Ant Pass"]) or 0
+end
+
+local function av(aw)
+local ax = workspace.Toys:FindFirstChild(aw)
+	local ay = if ax then ax:FindFirstChild"Platform"else nil
+	if ax and ay and ay:IsA"BasePart"then
+		return ax, ay
 	end
 	return nil, nil
 end
 
-local function at()
+local function aw()
 if not af.ant_buy_pass or ac.Bees < 20 or os.clock() < ar then
 		return false
 	end
 
-local au = aj.Cache()
-	local av = au.Eggs.Ticket or 0
-	local aw = au.Eggs.AntPass or 0
-	if av < 10 or aw >= 10 then
+local ax = aj.Cache()
+	local ay = ax.Eggs.Ticket or 0
+	local az = au(ax)
+	if ay < 10 or az >= 10 then
 		return false
 	end
 
-local ax, ay = as"Ant Pass Dispenser"
-if not ax or not ay then
+local aA, aB = av"Ant Pass Dispenser"
+if not aA or not aB then
 		return false
 	end
 
 ar = os.clock() + ap
-	return am.DoToy("Ant Pass Dispenser", { Instance = ax, Position = ay.Position })
+	return am.DoToy("Ant Pass Dispenser", { Instance = aA, Position = aB.Position })
 end
 
-local function au()
+local function ax()
 return al.Find(ac.Root.Position) == "Ant Field"
 end
 
-local function av(aw, ax)
-for ay, az in ax do
-		local aA = aw.X - az.Pos.X
-		local aB = aw.Z - az.Pos.Z
-		if aA * aA + aB * aB < az.R * az.R then
+local function ay(az, aA)
+for aB, aC in aA do
+		local aD = az.X - aC.Pos.X
+		local aE = az.Z - aC.Pos.Z
+		if aD * aD + aE * aE < aC.R * aC.R then
 			return false
 		end
 	end
 	return true
 end
 
-local function aw(ax)
-local ay= {}
-	local az = workspace:FindFirstChild"Monsters"
-if az then
-		for aA, aB in az:GetChildren() do
-			if aB:IsA"Model"and string.find(aB.Name, "Ant", 1, true) then
-				local aC = aB:FindFirstChild"HumanoidRootPart"
-if aC and aC:IsA"BasePart"then
-					local aD = if string.find(aB.Name, "Giant Ant", 1, true) then 25 else 15
-					table.insert(ay, { Pos = aC.Position, R = aD })
+local function az(aA)
+local aB= {}
+	local aC = workspace:FindFirstChild"Monsters"
+if aC then
+		for aD, aE in aC:GetChildren() do
+			if aE:IsA"Model"and string.find(aE.Name, "Ant", 1, true) then
+				local aF = aE:FindFirstChild"HumanoidRootPart"
+if aF and aF:IsA"BasePart"then
+					local aG = if string.find(aE.Name, "Giant Ant", 1, true) then 25 else 15
+					table.insert(aB, { Pos = aF.Position, R = aG })
 				end
 			end
 		end
 	end
 
-for aA = 20, 160, 20 do
-		table.insert(ay, { Pos = Vector3.new(aA, 39, 612), R = 20 })
+for aD = 20, 160, 20 do
+		table.insert(aB, { Pos = Vector3.new(aD, 39, 612), R = 20 })
 	end
 
-if ax == "front" then
-		for aA = 20, 160, 20 do
-			table.insert(ay, { Pos = Vector3.new(aA, 39, 574), R = 20 })
+if aA == "front" then
+		for aD = 20, 160, 20 do
+			table.insert(aB, { Pos = Vector3.new(aD, 39, 574), R = 20 })
 		end
-	elseif ax == "middle" then
-		for aA = 20, 160, 20 do
-			table.insert(ay, { Pos = Vector3.new(aA, 39, 593), R = 20 })
+	elseif aA == "middle" then
+		for aD = 20, 160, 20 do
+			table.insert(aB, { Pos = Vector3.new(aD, 39, 593), R = 20 })
 		end
 	end
 
-return ay
+return aB
 end
 
-ab.Add("antchallenge", function(ax)
+ab.Add("antchallenge", function(aA)
 	if not af.autofarm or not af.ant then
 		ab.EnabledTasks.antchallenge = nil
 		return true
@@ -54652,150 +54672,155 @@ if os.clock() < aq then
 		return true
 	end
 
-local ay, az = as"Ant Challenge"
-if not ay or not az then
-		return true
+local aB, aC = av"Ant Challenge"
+if not aB or not aC then
+		at"Ant Challenge skipped: toy not found"
+return true
 	end
 
-local aA = (ay:FindFirstChild"Busy")
-if aA and aA:IsA"BoolValue"and aA.Value then
-		return true
+local aD = (aB:FindFirstChild"Busy")
+if aD and aD:IsA"BoolValue"and aD.Value then
+		at"Ant Challenge skipped: busy"
+return true
 	end
 
-local aB = aj.Cache()
-	if (aB.Eggs.AntPass or 0) < 1 then
-		if not at() then
+local aE = aj.Cache()
+	local aF = au(aE)
+	if aF < 1 then
+		if not aw() then
+			at(`Ant Challenge skipped: no Ant Pass (count={aF}, Auto Buy={af.ant_buy_pass})`)
 			return true
 		end
-		if (aj.Cache().Eggs.AntPass or 0) < 1 then
-			return true
+		if au(aj.Cache()) < 1 then
+			at"Ant Challenge skipped: failed to buy Ant Pass"
+return true
 		end
 	end
 
-local aC = ac.Console
-aC.Status(nil, "Starting Ant Challenge")
+local aG = ac.Console
+aG.Status(nil, "Starting Ant Challenge")
 
-if not ak.Move(az.Position, "Ant Challenge") then
+if not ak.Move(aC.Position, "Ant Challenge") then
 		aq = os.clock() + ao
 		return false
 	end
 
 task.wait(1.5)
-	if aA and aA:IsA"BoolValue"and aA.Value then
+	if aD and aD:IsA"BoolValue"and aD.Value then
 		return true
 	end
 
-aj.Button("Toys", false, ai, ay)
+aj.Button("Toys", false, ai, aB)
 
-local aD = os.clock() + 4
-	while not au() and not ad.Cancelled and af.autofarm and af.ant and os.clock() < aD do
+local aH = os.clock() + 4
+	while not ax() and not ad.Cancelled and af.autofarm and af.ant and os.clock() < aH do
 		ah.Heartbeat:Wait()
 	end
 
-if not au() then
-		aC.Status(true, "Failed to activate Ant Challenge")
+if not ax() then
+		aG.Status(true, "Failed to activate Ant Challenge")
 		aq = os.clock() + ao
 		return true
 	end
 
 al.Set("Ant Field", true)
-	aC.Status(true, "Farming Ant Challenge")
+	aG.Status(true, "Farming Ant Challenge")
 
-local aE = ac.FieldPosition or ac.Root.Position
-	local aF = ac.FieldSize or Vector3.new(120, 4, 40)
-	local aG = math.max(aF.X * 0.5 - 4, 10)
-	local aH = math.max(aF.Z * 0.5 - 4, 6)
+local aI = ac.FieldPosition or ac.Root.Position
+	local aJ = ac.FieldSize or Vector3.new(120, 4, 40)
+	local b = math.max(aJ.X * 0.5 - 4, 10)
+	local c = math.max(aJ.Z * 0.5 - 4, 6)
 
-local aI
-local aJ = ay:FindFirstChild"Obstacles"
-local b = if aJ
-		then aJ.ChildRemoved:Connect(function()
-			aI = nil
+local d
+local e = aB:FindFirstChild"Obstacles"
+local f = if e
+		then e.ChildRemoved:Connect(function()
+			d = nil
 		end)
 		else nil
 
-local c = ay:FindFirstChild"Walls"
-local d = if c then c:FindFirstChild"WallLeft"else nil
-	local e = if c then c:FindFirstChild"WallRight"else nil
-	local f = if d then (d:FindFirstChild"Door1")else nil
-	local g = if e then (e:FindFirstChild"Door1")else nil
-	local h = if d then (d:FindFirstChild"Door2")else nil
-	local i = if e then (e:FindFirstChild"Door2")else nil
+local g = aB:FindFirstChild"Walls"
+local h = if g then g:FindFirstChild"WallLeft"else nil
+	local i = if g then g:FindFirstChild"WallRight"else nil
+	local j = if h then (h:FindFirstChild"Door1")else nil
+	local k = if i then (i:FindFirstChild"Door1")else nil
+	local l = if h then (h:FindFirstChild"Door2")else nil
+	local m = if i then (i:FindFirstChild"Door2")else nil
 
-local j = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
-	local k = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
-	local l = 0
-	local m = 0
-	local n = os.clock() + 300
+local n = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
+	local o = if af.starsaw then af.starsaw_wl["Ant Challenge"] else nil
+	local p = 0
+	local q = 0
+	local r = os.clock() + 300
 
 while
-		(au() or (aA ~= nil and aA.Value))
+		(ax() or (aD ~= nil and aD.Value))
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
 		and not ad.Cancelled
-		and os.clock() < n
+		and os.clock() < r
 	do
-		local o = os.clock()
-		if (j or k) and o - m >= 0.4 then
-			m = o
-			an(ax, { Skip = true, Stingers = j, StarSaw = k })
+		local s = os.clock()
+		if (n or o) and s - q >= 0.4 then
+			q = s
+			an(aA, { Skip = true, Stingers = n, StarSaw = o })
 		end
 
-if (f and f.BrickColor.Name == "Really red") or (g and g.BrickColor.Name == "Really red") then
-			aI = "front"
-		elseif (h and h.BrickColor.Name == "Really red") or (i and i.BrickColor.Name == "Really red") then
-			aI = "middle"
+if (j and j.BrickColor.Name == "Really red") or (k and k.BrickColor.Name == "Really red") then
+			d = "front"
+		elseif (l and l.BrickColor.Name == "Really red") or (m and m.BrickColor.Name == "Really red") then
+			d = "middle"
 		end
 
-if o >= l then
-			local p = aw(aI)
-			local q
-for r = 1, 20 do
-				local s = aE.X + math.random(-aG, aG)
-				local t = aE.Z + math.random(-aH, aH)
-				local u = Vector3.new(s, aE.Y, t)
-				if av(u, p) then
-					q = u
+if s >= p then
+			local t = az(d)
+			local u
+for v = 1, 20 do
+				local w = aI.X + math.random(-b, b)
+				local x = aI.Z + math.random(-c, c)
+				local y = Vector3.new(w, aI.Y, x)
+				if ay(y, t) then
+					u = y
 					break
 				end
 			end
 
-if q then
-				local r = ac.Root.Position
-				local s = math.sqrt((q.X - r.X) * (q.X - r.X) + (q.Z - r.Z) * (q.Z - r.Z))
-				if s > 5 then
-					local t = s / math.max(ac.Humanoid.WalkSpeed, 16)
-					l = o + math.min(t, 0.8)
-					ac.Humanoid:MoveTo(q)
+if u then
+				local v = ac.Root.Position
+				local w = math.sqrt((u.X - v.X) * (u.X - v.X) + (u.Z - v.Z) * (u.Z - v.Z))
+				if w > 5 then
+					local x = w / math.max(ac.Humanoid.WalkSpeed, 16)
+					p = s + math.min(x, 0.8)
+					ac.Humanoid:MoveTo(u)
 				else
-					l = o + 0.15
+					p = s + 0.15
 				end
 			else
-				l = o + 0.2
+				p = s + 0.2
 			end
 		end
 
 ah.Heartbeat:Wait()
 	end
 
-if b then
-		b:Disconnect()
+if f then
+		f:Disconnect()
 	end
 
 aq = os.clock() + 5
 	return not ad.Cancelled
 end)
 
-local function ax()
+local function aA()
 	aq = 0
-	local ay = af.autofarm and af.ant
-	ab.Cancel("antchallenge", ay, ac.Task1, "Cancelled", true)
+	local aB = af.autofarm and af.ant
+	ab.Cancel("antchallenge", aB, ac.Task1, "Cancelled", true)
 end
 
-ax()
-ae.OnChange("ant", ax)
-ae.OnChange("autofarm", ax)
+aA()
+ae.OnChange("ant", aA)
+ae.OnChange("autofarm", aA)
 return nil
 end a.cy=function()local ab=a.cache.cy if not ab then ab={c=aa()}a.cache.cy=ab end return ab.c end end do local function aa()
 local ab = a.g()
@@ -55082,39 +55107,44 @@ local ag = a.d()
 local ah = a.bP()
 
 local ai = 60
-local aj = 120
+local aj = 10
 
 local ak = 0
 local al = 0
 
-local function am(an)
-return string.find(an, "Star Sign", 1, true) ~= nil or string.find(an, "Cub Skin", 1, true) ~= nil
+local function am()
+	ak = 0
+	al = 0
 end
 
 local function an(ao)
-for ap, aq in ao do
-		if aq then
+return string.find(ao, "Star Sign", 1, true) ~= nil or string.find(ao, "Cub Skin", 1, true) ~= nil
+end
+
+local function ao(ap)
+for aq, ar in ap do
+		if ar then
 			return true
 		end
 	end
 	return false
 end
 
-local function ao()
+local function ap()
 return (require(ae.StickerStack) )
 end
 
-local function ap()
-local aq = workspace.Toys:FindFirstChild"Sticker Stack"
-local ar = if aq then aq:FindFirstChild"Platform"else nil
-	if not aq or not ar or not ar:IsA"BasePart"then
+local function aq()
+local ar = workspace.Toys:FindFirstChild"Sticker Stack"
+local as = if ar then ar:FindFirstChild"Platform"else nil
+	if not ar or not as or not as:IsA"BasePart"then
 		return false
 	end
 
-return ah.Move(ar.Position, "Sticker Stack")
+return ah.Move(as.Position, "Sticker Stack")
 end
 
-local function aq()
+local function ar()
 if not ac.stacker or ab.Bees < 15 or os.clock() < ak then
 		return false
 	end
@@ -55124,36 +55154,36 @@ if ag.GetBuffInfo"Sticker Stacker"then
 	end
 
 ak = os.clock() + ai
-	local ar = (ag.Cache() )
-local as = ab.Console
+	local as = (ag.Cache() )
+local at = ab.Console
 
-if an(ac.stacker_stickers) then
-		local at = ao()
-		local au = af(at.GetDonatableStickerFiles, ae.StickerStack, ar)
-		if au then
-			for av, aw in au do
-				local ax = af(aw.GetTypeName, ae.StickerStack, aw)
+if ao(ac.stacker_stickers) then
+		local au = ap()
+		local av = af(au.GetDonatableStickerFiles, ae.StickerStack, as)
+		if av then
+			for aw, ax in av do
+				local ay = af(ax.GetTypeName, ae.StickerStack, ax)
 				if
-					type(ax) == "string"
-					and not am(ax)
-					and ac.stacker_stickers[ax]
+					type(ay) == "string"
+					and not an(ay)
+					and ac.stacker_stickers[ay]
 				then
-					if not ap() then
+					if not aq() then
 						return false
 					end
-					as.Status(nil, `Activating Sticker Stacker ({ax})`)
-					ag.Event.StickerStackActivate(aw)
+					at.Status(nil, `Activating Sticker Stacker ({ay})`)
+					ag.Event.StickerStackActivate(ax)
 					return true
 				end
 			end
 		end
 	end
 
-if ac.stacker_tickets and (ar.Eggs.Ticket or 0) >= 25 then
-		if not ap() then
+if ac.stacker_tickets and (as.Eggs.Ticket or 0) >= 25 then
+		if not aq() then
 			return false
 		end
-		as.Status(nil, "Activating Sticker Stacker (Tickets)")
+		at.Status(nil, "Activating Sticker Stacker (Tickets)")
 		ag.Event.StickerStackActivate"Tickets"
 return true
 	end
@@ -55161,58 +55191,59 @@ return true
 return false
 end
 
-local function ar()
+local function as()
 if not ac.stacker_discard or os.clock() < al then
 		return false
 	end
 
-if not an(ac.discard_stickers) then
-		local as = ab.Notify
-		if as then
-			as("Auto Delete Stickers", "No stickers selected")
+if not ao(ac.discard_stickers) then
+		local at = ab.Notify
+		if at then
+			at("Auto Delete Stickers", "No stickers selected")
 		end
 		ad.Set("stacker_discard", false)
 		return false
 	end
 
 al = os.clock() + aj
-	local as = ((ag.Cache() )).Stickers
-	local at = if as then as.Book else nil
-	if not at then
+	local at = ((ag.Cache() )).Stickers
+	local au = if at then at.Book else nil
+	if not au then
 		return false
 	end
 
-local au = ab.Console
-local av = false
-	for aw, ax in at do
-		local ay = af(ax.GetTypeName, ae.StickerStack, ax)
-		if type(ay) == "string" and not am(ay) and ac.discard_stickers[ay] then
-			au.Log("Discarding sticker:", ay)
-			ag.Event.StickerDiscard(ax)
-			av = true
+local av = ab.Console
+local aw = false
+	for ax, ay in au do
+		local az = af(ay.GetTypeName, ae.StickerStack, ay)
+		if type(az) == "string" and not an(az) and ac.discard_stickers[az] then
+			av.Log("Discarding sticker:", az)
+			ag.Event.StickerDiscard(ay)
+			aw = true
 			task.wait(0.25)
 		end
 	end
 
-local aw = if as then as.Inbox else nil
-	if aw then
-		for ax, ay in aw do
-			local az = af(ay.GetTypeName, ae.StickerStack, ay)
-			if type(az) == "string" and not am(az) and ac.discard_stickers[az] then
-				au.Log("Discarding inbox sticker:", az)
-				ag.Event.StickerDiscard(ay)
-				av = true
+local ax = if at then at.Inbox else nil
+	if ax then
+		for ay, az in ax do
+			local aA = af(az.GetTypeName, ae.StickerStack, az)
+			if type(aA) == "string" and not an(aA) and ac.discard_stickers[aA] then
+				av.Log("Discarding inbox sticker:", aA)
+				ag.Event.StickerDiscard(az)
+				aw = true
 				task.wait(0.25)
 			end
 		end
 	end
 
-return av
+return aw
 end
 
 return {
-	Stack = aq,
-	Discard = ar,
+	Stack = ar,
+	Discard = as,
+	ResetTimers = am,
 }
 end a.cB=function()local ab=a.cache.cB if not ab then ab={c=aa()}a.cache.cB=ab end return ab.c end end do local function aa()
 local ab = a.g()
@@ -55234,6 +55265,7 @@ af.Stack()
 end, nil, { "Passive" })
 
 local function ag()
+	af.ResetTimers()
 	local ah = ae.stacker or ae.stacker_discard
 	ab.Cancel("stickers", ah, ac.Task1, "Cancelled", true)
 end
@@ -55241,6 +55273,8 @@ end
 ag()
 ad.OnChange("stacker", ag)
 ad.OnChange("stacker_discard", ag)
+ad.OnChange("discard_stickers", ag)
+ad.OnChange("stacker_stickers", ag)
 return nil
 end a.cC=function()local ab=a.cache.cC if not ab then ab={c=aa()}a.cache.cC=ab end return ab.c end end do local function aa()
 local ab = a.f()

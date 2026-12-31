@@ -59309,6 +59309,26 @@ local BUY_RETRY_COOLDOWN = 300
 
 local retry_at = 0
 local buy_retry_at = 0
+local last_skip_log = 0
+
+local function log_skip(msg: string)
+	local now = os.clock()
+	if now - last_skip_log >= 30 then
+		last_skip_log = now
+		local console = State.Console
+		if console then
+			console.Log(msg)
+		end
+	end
+end
+
+local function get_ant_passes(data: any): number
+	local eggs = data and data.Eggs
+	if not eggs then
+		return 0
+	end
+	return tonumber(eggs.AntPass) or tonumber(eggs["Ant Pass"]) or 0
+end
 
 local function find_toy(name: string): (Instance?, BasePart?)
 	local toy = workspace.Toys:FindFirstChild(name)
@@ -59326,7 +59346,7 @@ local function try_buy_pass(): boolean
 
 local data = Remotes.Cache()
 	local tickets = data.Eggs.Ticket or 0
-	local passes = data.Eggs.AntPass or 0
+	local passes = get_ant_passes(data)
 	if tickets < 10 or passes >= 10 then
 		return false
 	end
@@ -59398,21 +59418,26 @@ if os.clock() < retry_at then
 
 local toy, platform = find_toy"Ant Challenge"
 if not toy or not platform then
-		return true
+		log_skip"Ant Challenge skipped: toy not found"
+return true
 	end
 
 local busy = toy:FindFirstChild"Busy":: BoolValue?
 	if busy and busy:IsA"BoolValue"and busy.Value then
-		return true
+		log_skip"Ant Challenge skipped: busy"
+return true
 	end
 
 local data = Remotes.Cache()
-	if (data.Eggs.AntPass or 0) < 1 then
+	local passes = get_ant_passes(data)
+	if passes < 1 then
 		if not try_buy_pass() then
+			log_skip(`Ant Challenge skipped: no Ant Pass (count={passes}, Auto Buy={StateConfig.ant_buy_pass})`)
 			return true
 		end
-		if (Remotes.Cache().Eggs.AntPass or 0) < 1 then
-			return true
+		if get_ant_passes(Remotes.Cache()) < 1 then
+			log_skip"Ant Challenge skipped: failed to buy Ant Pass"
+return true
 		end
 	end
 
@@ -59836,10 +59861,15 @@ local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Movement = __DARKLUA_BUNDLE_MODULES.aI()
 
 local STACK_COOLDOWN = 60
-local DISCARD_COOLDOWN = 120
+local DISCARD_COOLDOWN = 10
 
 local next_stack = 0
 local next_discard = 0
+
+local function ResetTimers()
+	next_stack = 0
+	next_discard = 0
+end
 
 local function is_protected(name: string): boolean
 	return string.find(name, "Star Sign", 1, true) ~= nil or string.find(name, "Cub Skin", 1, true) ~= nil
@@ -59967,6 +59997,7 @@ end
 return {
 	Stack = Stack,
 	Discard = Discard,
+	ResetTimers = ResetTimers,
 }
 end __DARKLUA_BUNDLE_MODULES.cE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cE=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -59988,6 +60019,7 @@ Stickers.Stack()
 end, nil, { "Passive" })
 
 local function refresh()
+	Stickers.ResetTimers()
 	local enabled = StateConfig.stacker or StateConfig.stacker_discard
 	Manager.Cancel("stickers", enabled, State.Task1, "Cancelled", true)
 end
@@ -59995,6 +60027,8 @@ end
 refresh()
 Config.OnChange("stacker", refresh)
 Config.OnChange("stacker_discard", refresh)
+Config.OnChange("discard_stickers", refresh)
+Config.OnChange("stacker_stickers", refresh)
 return nil
 end __DARKLUA_BUNDLE_MODULES.cF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cF=v end return v.c end end do local function __modImpl()
 local State = __DARKLUA_BUNDLE_MODULES.f()
