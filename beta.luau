@@ -54737,16 +54737,16 @@ for aF in aB do
 	end
 
 for aF = 20, 160, 20 do
-		table.insert(aC, { Pos = Vector3.new(aF, 39, 612), R = 20 })
+		table.insert(aC, { Pos = Vector3.new(aF, 39, 612), R = 13 })
 	end
 
 if aA == "front" then
 		for aF = 20, 160, 20 do
-			table.insert(aC, { Pos = Vector3.new(aF, 39, 574), R = 20 })
+			table.insert(aC, { Pos = Vector3.new(aF, 39, 574), R = 13 })
 		end
 	elseif aA == "middle" then
 		for aF = 20, 160, 20 do
-			table.insert(aC, { Pos = Vector3.new(aF, 39, 593), R = 20 })
+			table.insert(aC, { Pos = Vector3.new(aF, 39, 593), R = 13 })
 		end
 	end
 

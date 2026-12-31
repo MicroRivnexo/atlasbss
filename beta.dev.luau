@@ -59481,16 +59481,16 @@ for fire_part in ant_fires do
 	end
 
 for x = 20, 160, 20 do
-		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 20 })
+		table.insert(avoid, { Pos = Vector3.new(x, 39, 612), R = 13 })
 	end
 
 if mower_lane == "front" then
 		for x = 20, 160, 20 do
-			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 20 })
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 574), R = 13 })
 		end
 	elseif mower_lane == "middle" then
 		for x = 20, 160, 20 do
-			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 20 })
+			table.insert(avoid, { Pos = Vector3.new(x, 39, 593), R = 13 })
 		end
 	end
 
