@@ -127,7 +127,7 @@ const function collect_ant_avoid(mower_lane: string?, ant_fires: { [Instance]: b
 				has_ants = true
 				const hrp = mob:FindFirstChild("HumanoidRootPart")
 				if hrp and hrp:IsA("BasePart") then
-					const r = if string.find(mob.Name, "Giant Ant", 1, true) then 25 else 15
+					const r = if string.find(mob.Name, "Giant Ant", 1, true) then 20 else 9
 					table.insert(avoid, { Pos = hrp.Position, R = r })
 				end
 			end
@@ -232,8 +232,16 @@ const function find_safe_token(
 		const dx = p.X - rp.X
 		const dz = p.Z - rp.Z
 		const dsq = dx * dx + dz * dz
-		if dsq > min_sq and dsq < best_dist_sq then
-			best_dist_sq = dsq
+		if dsq <= min_sq then
+			continue
+		end
+
+		-- Slightly prefer tokens closer to the center of Ant Field instead of far corners
+		const cdx = p.X - field_pos.X
+		const cdz = p.Z - field_pos.Z
+		const score = dsq + (cdx * cdx + cdz * cdz) * 0.35
+		if score < best_dist_sq then
+			best_dist_sq = score
 			best = p
 		end
 	end
@@ -434,8 +442,23 @@ Manager.Add("antchallenge", function(context)
 			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
 
 			if not chosen then
-				-- Prefer points with a completely clear path (never walk straight through an ant)
-				for _ = 1, 25 do
+				-- First prefer safe points near the center of Ant Field (keeps bees attacking & avoids corner trapping)
+				const inner_x = half_x * 0.6
+				const inner_z = half_z * 0.6
+				for _ = 1, 20 do
+					const tx = field_pos.X + math.random(-inner_x, inner_x)
+					const tz = field_pos.Z + math.random(-inner_z, inner_z)
+					const cand = Vector3.new(tx, field_pos.Y, tz)
+					if is_path_safe(rp, cand, avoid) then
+						chosen = cand
+						break
+					end
+				end
+			end
+
+			if not chosen then
+				-- Expand to full Ant Field if center is currently blocked
+				for _ = 1, 20 do
 					const tx = field_pos.X + math.random(-half_x, half_x)
 					const tz = field_pos.Z + math.random(-half_z, half_z)
 					const cand = Vector3.new(tx, field_pos.Y, tz)
