@@ -361,6 +361,7 @@ export type StateConfig = {
 	runes_bamboo: boolean,
 	runes_sunflower: boolean,
 	runes_rose: boolean,
+	runes_change_shape: boolean,
 	anomalies_farm: boolean,
 	anomalies_bamboo: boolean,
 	anomalies_sunflower: boolean,

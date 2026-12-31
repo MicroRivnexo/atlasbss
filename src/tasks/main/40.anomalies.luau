@@ -331,8 +331,13 @@ const function pick_next_climb_shoot(
 	return best, true
 end
 
+const function is_shape_button(text: unknown): boolean
+	const lower = string.lower(tostring(text or ""))
+	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
+end
+
 const function try_activate_runes(): boolean
-	if not StateConfig.runes_activate then
+	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
 		return false
 	end
 
@@ -369,7 +374,14 @@ const function try_activate_runes(): boolean
 			continue
 		end
 
-		console.Status(nil, `Activating Rune {rune.Name}`)
+		const shape_btn = is_shape_button(text)
+		if shape_btn and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn and not StateConfig.runes_activate then
+			continue
+		end
+
+		console.Status(nil, if shape_btn then `Changing Rune shape ({rune.Name})` else `Activating Rune {rune.Name}`)
 		if not Movement.Move(base.Position, rune.Name) then
 			rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
 			return false
@@ -382,8 +394,16 @@ const function try_activate_runes(): boolean
 			continue
 		end
 
+		const shape_btn2 = is_shape_button(text2)
+		if shape_btn2 and not StateConfig.runes_change_shape then
+			continue
+		elseif not shape_btn2 and not StateConfig.runes_activate then
+			continue
+		end
+
 		const shape = tostring(rune:GetAttribute("Shape") or "?")
-		console.Log(`[Runes] Activating {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
+		const action_label = if shape_btn2 then "Changing shape of" else "Activating"
+		console.Log(`[Runes] {action_label} {rune.Name} near {rune_field or "?"} (Shape={shape}) | {tostring(text2)}`)
 		pcall(Remotes.Button, "Runes", false, Player, rune)
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 		task.wait(1)
@@ -498,7 +518,10 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 end
 
 Manager.Add("anomalies", function()
-	if not StateConfig.autofarm or (not StateConfig.runes_activate and not StateConfig.anomalies_farm) then
+	if
+		not StateConfig.autofarm
+		or (not StateConfig.runes_activate and not StateConfig.runes_change_shape and not StateConfig.anomalies_farm)
+	then
 		Manager.EnabledTasks.anomalies = nil
 		return true
 	end
@@ -510,7 +533,7 @@ Manager.Add("anomalies", function()
 		end
 	end
 
-	if StateConfig.runes_activate then
+	if StateConfig.runes_activate or StateConfig.runes_change_shape then
 		try_activate_runes()
 	end
 
@@ -519,12 +542,14 @@ end)
 
 const function refresh()
 	sync_event_loggers()
-	const enabled = StateConfig.autofarm and (StateConfig.runes_activate or StateConfig.anomalies_farm)
+	const enabled = StateConfig.autofarm
+		and (StateConfig.runes_activate or StateConfig.runes_change_shape or StateConfig.anomalies_farm)
 	Manager.Cancel("anomalies", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("runes_activate", refresh)
+Config.OnChange("runes_change_shape", refresh)
 Config.OnChange("runes_bamboo", refresh)
 Config.OnChange("runes_sunflower", refresh)
 Config.OnChange("runes_rose", refresh)

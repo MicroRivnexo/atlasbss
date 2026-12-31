@@ -121,6 +121,9 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 				Indent = true,
 				ShowIf = { Id = "runes_activate" },
 			}),
+			UI.Switch("Auto Change Rune Shape", "runes_change_shape", false, {
+				Tooltip = "Presses 'Change the Rune's shape' when available for enabled rune fields",
+			}),
 
 			UI.Switch("Auto Farm Anomalies", "anomalies_farm", false, {
 				Tooltip = "Select which anomalies to farm / log",
