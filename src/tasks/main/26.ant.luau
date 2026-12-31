@@ -66,8 +66,31 @@ const function try_buy_pass(): boolean
 		return false
 	end
 
+	const console = State.Console
+	if console then
+		console.Status(true, "Buying Ant Pass (10 Tickets)")
+	end
+
+	if not Movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
+		buy_retry_at = os.clock() + 30
+		return false
+	end
+
+	task.wait(0.4)
+	Remotes.Button("Toys", false, Player, toy)
+
+	const buy_wait = os.clock() + 2.5
+	while get_ant_passes(Remotes.Cache()) < 1 and StateConfig.autofarm and StateConfig.ant and os.clock() < buy_wait do
+		RunService.Heartbeat:Wait()
+	end
+
+	if get_ant_passes(Remotes.Cache()) >= 1 then
+		buy_retry_at = 0
+		return true
+	end
+
 	buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
-	return Toys.DoToy("Ant Pass Dispenser", { Instance = toy, Position = platform.Position })
+	return false
 end
 
 const function in_ant_field(): boolean
@@ -230,6 +253,11 @@ Manager.Add("antchallenge", function(context)
 
 	const stingers = if StateConfig.stingers then StateConfig.stingers_wl["Ant Challenge"] else nil
 	const starsaw = if StateConfig.starsaw then StateConfig.starsaw_wl["Ant Challenge"] else nil
+	const LocalCollect = Remotes.LocalCollect
+	const ClickMask = Services.ReplicatedStorage.ClickManager
+	const has_sprinkler = (Remotes.Cache().EquippedSprinkler or "") ~= ""
+	local sprinkler_placed = false
+	local next_dig = 0
 	local next_move = 0
 	local last_mat = 0
 	const deadline = os.clock() + 300
@@ -241,9 +269,25 @@ Manager.Add("antchallenge", function(context)
 		and StateConfig.ant
 		and os.clock() < deadline
 	do
-		-- Clear stale cancel flag so spawning ants never kick us out of an active round
+		-- Clear stale cancel flag and ensure auto-dig is never paused inside Ant Challenge
 		Context.Cancelled = nil
+		State.StopDig = nil
 		const now = os.clock()
+
+		-- Place sprinkler once upon entering Ant Field
+		if not sprinkler_placed and has_sprinkler and in_ant_field() and State.Humanoid.FloorMaterial ~= Enum.Material.Air then
+			sprinkler_placed = true
+			State.SprinklersField = "Ant Field"
+			Remotes.Event.PlayerActivesCommand({ Name = "Sprinkler Builder" })
+		end
+
+		-- Actively swing tool (auto dig) inside Ant Challenge
+		if now >= next_dig then
+			Remotes.SecureCall(LocalCollect.Run, ClickMask)
+			const cd = Remotes.SecureCall(LocalCollect.GetCollectorCooldown, ClickMask)
+			next_dig = now + math.max(if type(cd) == "number" then cd else 0.35, 0.1)
+		end
+
 		if (stingers or starsaw) and now - last_mat >= 0.4 then
 			last_mat = now
 			Materials(context, { Skip = true, Stingers = stingers, StarSaw = starsaw })
@@ -290,6 +334,7 @@ Manager.Add("antchallenge", function(context)
 		obs_conn:Disconnect()
 	end
 
+	State.SprinklersField = nil
 	retry_at = os.clock() + 5
 	return not Context.Cancelled
 end)
