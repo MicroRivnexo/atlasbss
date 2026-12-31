@@ -54782,45 +54782,51 @@ local function aC(
 	aE,
 	aF,
 	aG,
-	aH
+	aH,
+	aI
 )
-local aI = workspace:FindFirstChild"Collectibles"
-if not aI then
+local aJ = workspace:FindFirstChild"Collectibles"
+if not aJ then
 		return nil
 	end
 
-local aJ = ac.Root.Position
-	local b = aH or 9
+local b = ac.Root.Position
 	local c
 local d = math.huge
 
-for e, f in aI:GetChildren() do
+for e, f in aJ:GetChildren() do
 		if not f:IsA"BasePart"or f.Transparency >= 0.7 then
 			continue
 		end
 
-local g = f.Position
-		if math.abs(g.X - aD.X) > aE or math.abs(g.Z - aD.Z) > aF then
+local g = aH[f]
+		if g and aI < g then
 			continue
 		end
 
-if not aB(aJ, g, aG) then
+local h = f.Position
+		if math.abs(h.X - aD.X) > aE or math.abs(h.Z - aD.Z) > aF then
 			continue
 		end
 
-local h = g.X - aJ.X
-		local i = g.Z - aJ.Z
-		local j = h * h + i * i
-		if j <= b then
+if not aB(b, h, aG) then
 			continue
 		end
 
-local k = g.X - aD.X
-		local l = g.Z - aD.Z
-		local m = j + (k * k + l * l) * 0.35
-		if m < d then
-			d = m
-			c = g
+local i = h.X - b.X
+		local j = h.Z - b.Z
+		local k = i * i + j * j
+		if k <= 4 then
+			aH[f] = aI + 1.5
+			continue
+		end
+
+local l = h.X - aD.X
+		local m = h.Z - aD.Z
+		local n = k + (l * l + m * m) * 0.25
+		if n < d then
+			d = n
+			c = f
 		end
 	end
 
@@ -54961,19 +54967,21 @@ local t = if af.stingers then af.stingers_wl["Ant Challenge"] else nil
 	local A = 0
 	local B = 0
 	local C
-local D = os.clock() + 300
+local D
+local E= {}
+	local F = os.clock() + 300
 
 while
 		(ax() or (aG ~= nil and aG.Value))
 		and ac.Humanoid.Health > 0
 		and af.autofarm
 		and af.ant
-		and os.clock() < D
+		and os.clock() < F
 	do
 
 ad.Cancelled = nil
 		ac.StopDig = nil
-		local E = os.clock()
+		local G = os.clock()
 
 if not y and x and ax() and ac.Humanoid.FloorMaterial ~= Enum.Material.Air then
 			y = true
@@ -54981,121 +54989,137 @@ if not y and x and ax() and ac.Humanoid.FloorMaterial ~= Enum.Material.Air then
 			aj.Event.PlayerActivesCommand{ Name = "Sprinkler Builder" }
 end
 
-if E >= z then
+if G >= z then
 			aj.SecureCall(v.Run, w)
-			local F = aj.SecureCall(v.GetCollectorCooldown, w)
-			z = E + math.max(if type(F) == "number" then F else 0.35, 0.1)
+			local H = aj.SecureCall(v.GetCollectorCooldown, w)
+			z = G + math.max(if type(H) == "number" then H else 0.35, 0.1)
 		end
 
-if (t or u) and E - B >= 0.4 then
-			B = E
+if (t or u) and G - B >= 0.4 then
+			B = G
 			an(aD, { Skip = true, Stingers = t, StarSaw = u })
 		end
 
-local F = f
+local H = f
 		if (p and p.BrickColor.Name == "Really red") or (q and q.BrickColor.Name == "Really red") then
 			f = "front"
 		elseif (r and r.BrickColor.Name == "Really red") or (s and s.BrickColor.Name == "Really red") then
 			f = "middle"
 		end
-		if f ~= F and f ~= nil then
+		if f ~= H and f ~= nil then
 			A = 0
 		end
 
-local G, H = az(f, i)
-		local I = ac.Root.Position
+local I, J = az(f, i)
+		local K = ac.Root.Position
 
-local J = E >= A
-			or (H and not ay(I, G))
-			or (C ~= nil and not aB(I, C, G))
+if C then
+			if not C.Parent or C.Transparency >= 0.7 then
+				C = nil
+				D = nil
+			else
+				local L = C.Position
+				local M = L.X - K.X
+				local N = L.Z - K.Z
+				if M * M + N * N <= 12.25 then
+					E[C] = G + 1.5
+					C = nil
+					D = nil
+				else
+					D = L
+				end
+			end
+		elseif D then
+			local L = D.X - K.X
+			local M = D.Z - K.Z
+			if L * L + M * M <= 16 then
+				D = nil
+			end
+		end
 
-if J then
+local L = J and not ay(K, I)
+		local M = D ~= nil and not aB(K, D, I)
+		local N = D == nil or L or M or (C == nil and G >= A)
 
-local K = if H then 9 else 4
-			local L = if H then 0.35 else 0.4
-			local M = aC(b, d, e, G, K)
+if N then
+			local O = aC(b, d, e, I, E, G)
+			local P= if O then O.Position else nil
 
-if not M then
+if not P then
 
-local N = d * 0.6
-				local O = e * 0.6
-				for P = 1, 20 do
-					local Q = b.X + math.random(-N, N)
-					local R = b.Z + math.random(-O, O)
-					local S = Vector3.new(Q, b.Y, R)
-					if aB(I, S, G) then
-						M = S
+local Q = d * 0.6
+				local R = e * 0.6
+				for S = 1, 20 do
+					local T = b.X + math.random(-Q, Q)
+					local U = b.Z + math.random(-R, R)
+					local V = Vector3.new(T, b.Y, U)
+					if aB(K, V, I) then
+						P = V
 						break
 					end
 				end
 			end
 
-if not M then
+if not P then
 
-for N = 1, 20 do
-					local O = b.X + math.random(-d, d)
-					local P = b.Z + math.random(-e, e)
-					local Q = Vector3.new(O, b.Y, P)
-					if aB(I, Q, G) then
-						M = Q
+for Q = 1, 20 do
+					local R = b.X + math.random(-d, d)
+					local S = b.Z + math.random(-e, e)
+					local T = Vector3.new(R, b.Y, S)
+					if aB(K, T, I) then
+						P = T
 						break
 					end
 				end
 			end
 
-if not M then
+if not P then
 
-for N = 1, 20 do
-					local O = b.X + math.random(-d, d)
-					local P = b.Z + math.random(-e, e)
-					local Q = Vector3.new(O, b.Y, P)
-					if ay(Q, G) then
-						M = Q
+for Q = 1, 20 do
+					local R = b.X + math.random(-d, d)
+					local S = b.Z + math.random(-e, e)
+					local T = Vector3.new(R, b.Y, S)
+					if ay(T, I) then
+						P = T
 						break
 					end
 				end
 			end
 
-if not M then
+if not P then
 
-local N
-local O = math.huge
-				for P, Q in G do
-					local R = Q.Pos.X - I.X
-					local S = Q.Pos.Z - I.Z
-					local T = R * R + S * S
-					if T < O then
-						O = T
-						N = Q.Pos
+local Q
+local R = math.huge
+				for S, T in I do
+					local U = T.Pos.X - K.X
+					local V = T.Pos.Z - K.Z
+					local W = U * U + V * V
+					if W < R then
+						R = W
+						Q = T.Pos
 					end
 				end
-				if N then
-					local P = I.X - N.X
-					local Q = I.Z - N.Z
-					local R = math.sqrt(P * P + Q * Q)
-					if R > 0.1 then
-						M = Vector3.new(
-							math.clamp(I.X + (P / R) * 16, b.X - d, b.X + d),
+				if Q then
+					local S = K.X - Q.X
+					local T = K.Z - Q.Z
+					local U = math.sqrt(S * S + T * T)
+					if U > 0.1 then
+						P = Vector3.new(
+							math.clamp(K.X + (S / U) * 16, b.X - d, b.X + d),
 							b.Y,
-							math.clamp(I.Z + (Q / R) * 16, b.Z - e, b.Z + e)
+							math.clamp(K.Z + (T / U) * 16, b.Z - e, b.Z + e)
 						)
 					end
 				end
 			end
 
-C = M
-			if M then
-				local N = math.sqrt((M.X - I.X) * (M.X - I.X) + (M.Z - I.Z) * (M.Z - I.Z))
-				if N > 4 then
-					local O = N / math.max(ac.Humanoid.WalkSpeed, 16)
-					A = E + math.min(O, L)
-					ac.Humanoid:MoveTo(M)
-				else
-					A = E + 0.1
-				end
-			else
-				A = E + 0.1
-			end
+C = O
+			D = P
+			A = G + (if O then 0.2 else 0.7)
+		end
+
+if D then
+			ac.Humanoid:MoveTo(D)
 		end
 
 ah.Heartbeat:Wait()

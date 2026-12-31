@@ -59526,20 +59526,25 @@ local function find_safe_token(
 	half_x: number,
 	half_z: number,
 	avoid: { { Pos: Vector3, R: number } },
-	min_dist_sq: number?
-): Vector3?
+	skip_tokens: { [Instance]: number },
+	now: number
+): BasePart?
 	local collectibles = workspace:FindFirstChild"Collectibles"
 if not collectibles then
 		return nil
 	end
 
 local rp = State.Root.Position
-	local min_sq = min_dist_sq or 9
-	local best: Vector3?
-local best_dist_sq = math.huge
+	local best: BasePart?
+local best_score = math.huge
 
 for _, item in collectibles:GetChildren() do
 		if not item:IsA"BasePart"or item.Transparency >= 0.7 then
+			continue
+		end
+
+local skip_until = skip_tokens[item]
+		if skip_until and now < skip_until then
 			continue
 		end
 
@@ -59555,16 +59560,17 @@ if not is_path_safe(rp, p, avoid) then
 local dx = p.X - rp.X
 		local dz = p.Z - rp.Z
 		local dsq = dx * dx + dz * dz
-		if dsq <= min_sq then
+		if dsq <= 4 then
+			skip_tokens[item] = now + 1.5
 			continue
 		end
 
 local cdx = p.X - field_pos.X
 		local cdz = p.Z - field_pos.Z
-		local score = dsq + (cdx * cdx + cdz * cdz) * 0.35
-		if score < best_dist_sq then
-			best_dist_sq = score
-			best = p
+		local score = dsq + (cdx * cdx + cdz * cdz) * 0.25
+		if score < best_score then
+			best_score = score
+			best = item
 		end
 	end
 
@@ -59704,8 +59710,10 @@ local stingers = if StateConfig.stingers then StateConfig.stingers_wl["Ant Chall
 	local next_dig = 0
 	local next_move = 0
 	local last_mat = 0
-	local current_goal: Vector3?
-local deadline = os.clock() + 300
+	local current_token: BasePart?
+local current_goal: Vector3?
+local skip_tokens: { [Instance]: number } = {}
+	local deadline = os.clock() + 300
 
 while
 		(in_ant_field() or (busy ~= nil and busy.Value))
@@ -59749,15 +59757,37 @@ local prev_lane = mower_lane
 local avoid, has_ants = collect_ant_avoid(mower_lane, ant_fires)
 		local rp = State.Root.Position
 
-local must_reroute = now >= next_move
-			or (has_ants and not is_safe_point(rp, avoid))
-			or (current_goal ~= nil and not is_path_safe(rp, current_goal, avoid))
+if current_token then
+			if not current_token.Parent or current_token.Transparency >= 0.7 then
+				current_token = nil
+				current_goal = nil
+			else
+				local tp = current_token.Position
+				local tdx = tp.X - rp.X
+				local tdz = tp.Z - rp.Z
+				if tdx * tdx + tdz * tdz <= 12.25 then
+					skip_tokens[current_token] = now + 1.5
+					current_token = nil
+					current_goal = nil
+				else
+					current_goal = tp
+				end
+			end
+		elseif current_goal then
+			local gdx = current_goal.X - rp.X
+			local gdz = current_goal.Z - rp.Z
+			if gdx * gdx + gdz * gdz <= 16 then
+				current_goal = nil
+			end
+		end
 
-if must_reroute then
+local danger_here = has_ants and not is_safe_point(rp, avoid)
+		local path_blocked = current_goal ~= nil and not is_path_safe(rp, current_goal, avoid)
+		local need_pick = current_goal == nil or danger_here or path_blocked or (current_token == nil and now >= next_move)
 
-local min_tok_sq = if has_ants then 9 else 4
-			local max_step = if has_ants then 0.35 else 0.4
-			local chosen = find_safe_token(field_pos, half_x, half_z, avoid, min_tok_sq)
+if need_pick then
+			local picked_token = find_safe_token(field_pos, half_x, half_z, avoid, skip_tokens, now)
+			local chosen: Vector3? = if picked_token then picked_token.Position else nil
 
 if not chosen then
 
@@ -59827,19 +59857,13 @@ local near_dsq = math.huge
 				end
 			end
 
-current_goal = chosen
-			if chosen then
-				local d = math.sqrt((chosen.X - rp.X) * (chosen.X - rp.X) + (chosen.Z - rp.Z) * (chosen.Z - rp.Z))
-				if d > 4 then
-					local travel = d / math.max(State.Humanoid.WalkSpeed, 16)
-					next_move = now + math.min(travel, max_step)
-					State.Humanoid:MoveTo(chosen)
-				else
-					next_move = now + 0.1
-				end
-			else
-				next_move = now + 0.1
-			end
+current_token = picked_token
+			current_goal = chosen
+			next_move = now + (if picked_token then 0.2 else 0.7)
+		end
+
+if current_goal then
+			State.Humanoid:MoveTo(current_goal)
 		end
 
 RunService.Heartbeat:Wait()
