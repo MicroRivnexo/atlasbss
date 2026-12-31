@@ -61875,6 +61875,18 @@ local PRESENT_ORDER: { PresentTarget__DARKLUA_TYPE_eJ } = {
 
 local SKIP_COOLDOWN = 300
 local skip_until: { [string]: number } = {}
+local last_skip_log = 0
+
+local function log_skip(msg: string)
+	local now = os.clock()
+	if now - last_skip_log >= 20 then
+		last_skip_log = now
+		local console = State.Console
+		if console then
+			console.Log(msg)
+		end
+	end
+end
 
 local function has_delivered_flag(flags: any, npc_name: string): boolean
 	if type(flags) ~= "table" then
@@ -61957,13 +61969,16 @@ if not needs_present_delivery() then
 	end
 
 local data = Remotes.Cache() :: any
-	local presents = tonumber(data.Eggs and data.Eggs.Present) or 0
+	local eggs = data and data.Eggs
+	local presents = tonumber(eggs and (eggs.Present or eggs.Present)) or 0
 	if presents < 1 then
+		log_skip(`[Present] Skipped: no Presents in inventory (count={presents})`)
 		return true
 	end
 
 local npc_name, npc, platform = find_target_npc(data)
 	if not npc_name or not npc or not platform then
+		log_skip(`[Present] Skipped: no eligible NPC found (presents={presents}, bees={State.Bees}, panda={StateConfig.quest_presents_panda})`)
 		return true
 	end
 
@@ -62010,6 +62025,7 @@ end)
 
 local function refresh()
 	table.clear(skip_until)
+	last_skip_log = 0
 	Quests.Reset()
 	local enabled = StateConfig.autofarm and StateConfig.quest_enabled and StateConfig.quest_presents
 	Manager.Cancel("quest_presents", enabled, State.Task1, "Cancelled", true)

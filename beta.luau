@@ -57083,71 +57083,83 @@ local an= {
 
 local ao = 300
 local ap= {}
+local aq = 0
 
-local function aq(ar, as)
-if type(ar) ~= "table" then
+local function ar(as)
+	local at = os.clock()
+	if at - aq >= 20 then
+		aq = at
+		local au = ac.Console
+		if au then
+			au.Log(as)
+		end
+	end
+end
+
+local function as(at, au)
+if type(at) ~= "table" then
 		return false
 	end
-	for at, au in ar do
-		if type(au) == "string" and (au == as .. "Xmas2025" or au == as .. "Xmas2026") then
+	for av, aw in at do
+		if type(aw) == "string" and (aw == au .. "Xmas2025" or aw == au .. "Xmas2026") then
 			return true
 		end
 	end
 	return false
 end
 
-local function ar(as, at)
-local au = as and as.Accessories
-	if type(au) ~= "table" then
+local function at(au, av)
+local aw = au and au.Accessories
+	if type(aw) ~= "table" then
 		return false
 	end
-	return table.find(au, at) ~= nil
+	return table.find(aw, av) ~= nil
 end
 
-local function as()
+local function au()
 ak.Refresh()
-	for at, au in ak.State.Priority do
-		if au.Type == "Present" then
+	for av, aw in ak.State.Priority do
+		if aw.Type == "Present" then
 			return true
 		end
 	end
 	return false
 end
 
-local function at(au)
-local av = workspace:FindFirstChild"NPCs"
-if not av then
+local function av(aw)
+local ax = workspace:FindFirstChild"NPCs"
+if not ax then
 		return nil, nil, nil
 	end
 
-local aw = os.clock()
-	for ax, ay in an do
-		local az = ay.Name
-		if az == "Panda Bear" and not ae.quest_presents_panda then
+local ay = os.clock()
+	for az, aA in an do
+		local aB = aA.Name
+		if aB == "Panda Bear" and not ae.quest_presents_panda then
 			continue
 		end
 
-if ac.Bees < ay.Bees then
+if ac.Bees < aA.Bees then
 			continue
 		end
 
-if ay.RequiresMask and not ar(au, ay.RequiresMask) then
+if aA.RequiresMask and not at(aw, aA.RequiresMask) then
 			continue
 		end
 
-local aA = ap[az]
-		if aA and aw < aA then
+local aC = ap[aB]
+		if aC and ay < aC then
 			continue
 		end
 
-if aq(au.Flags, az) then
+if as(aw.Flags, aB) then
 			continue
 		end
 
-local aB = av:FindFirstChild(az)
-		local aC = if aB then aB:FindFirstChild"Platform"else nil
-		if aB and aC and aC:IsA"BasePart"then
-			return az, aB, aC
+local aD = ax:FindFirstChild(aB)
+		local aE = if aD then aD:FindFirstChild"Platform"else nil
+		if aD and aE and aE:IsA"BasePart"then
+			return aB, aD, aE
 		end
 	end
 
@@ -57160,74 +57172,78 @@ ab.Add("quest_presents", function()
 		return true
 	end
 
-if not as() then
+if not au() then
 		return true
 	end
 
-local au = (ai.Cache() )
-local av = tonumber(au.Eggs and au.Eggs.Present) or 0
-	if av < 1 then
+local aw = (ai.Cache() )
+local ax = aw and aw.Eggs
+	local ay = tonumber(ax and (ax.Present or ax.Present)) or 0
+	if ay < 1 then
+		ar(`[Present] Skipped: no Presents in inventory (count={ay})`)
 		return true
 	end
 
-local aw, ax, ay = at(au)
-	if not aw or not ax or not ay then
+local az, aA, aB = av(aw)
+	if not az or not aA or not aB then
+		ar(`[Present] Skipped: no eligible NPC found (presents={ay}, bees={ac.Bees}, panda={ae.quest_presents_panda})`)
 		return true
 	end
 
-local az = ac.Console
-az.Status(true, `Delivering Present to {aw}`)
-	az.Log(`[Present] Moving to {aw} (Presents={av})`)
+local aC = ac.Console
+aC.Status(true, `Delivering Present to {az}`)
+	aC.Log(`[Present] Moving to {az} (Presents={ay})`)
 
-local aA = if aw == "Gummy Bear" then "Gummy Mask" else aw
-	if not aj.Move(ay.Position, aA) then
-		ap[aw] = os.clock() + 30
-		az.Log(`[Present] Could not reach {aw} — skipping 30s`)
+local aD = if az == "Gummy Bear" then "Gummy Mask" else az
+	if not aj.Move(aB.Position, aD) then
+		ap[az] = os.clock() + 30
+		aC.Log(`[Present] Could not reach {az} — skipping 30s`)
 		return false
 	end
 
 task.wait(0.3)
-	ai.Button("NPCs", false, ah, ax)
+	ai.Button("NPCs", false, ah, aA)
 
-local aB = os.clock() + 3.0
-	while not am.Visible and ae.autofarm and ae.quest_presents and os.clock() < aB do
+local aE = os.clock() + 3.0
+	while not am.Visible and ae.autofarm and ae.quest_presents and os.clock() < aE do
 		ag.Heartbeat:Wait()
 	end
 
 if not am.Visible then
-		ap[aw] = os.clock() + ao
-		az.Log(`[Present] Dialog did not open for {aw} — skipping 5m`)
+		ap[az] = os.clock() + ao
+		aC.Log(`[Present] Dialog did not open for {az} — skipping 5m`)
 		return true
 	end
 
 al.DoDialog(true)
 	task.wait(1.0)
 
-local aC = tonumber((ai.Cache().Eggs ).Present) or 0
-	if aC < av then
-		az.Log(`[Present] Delivered Present to {aw}! ({av} -> {aC})`)
+local aF = tonumber((ai.Cache().Eggs ).Present) or 0
+	if aF < ay then
+		aC.Log(`[Present] Delivered Present to {az}! ({ay} -> {aF})`)
 		ak.Reset()
 		task.wait(3.0)
 	else
-		ap[aw] = os.clock() + ao
-		az.Log(`[Present] {aw} did not accept Present ({av} -> {aC}) — skipping 5m`)
+		ap[az] = os.clock() + ao
+		aC.Log(`[Present] {az} did not accept Present ({ay} -> {aF}) — skipping 5m`)
 	end
 
 return true
 end)
 
-local function au()
+local function aw()
 	table.clear(ap)
+	aq = 0
 	ak.Reset()
-	local av = ae.autofarm and ae.quest_enabled and ae.quest_presents
-	ab.Cancel("quest_presents", av, ac.Task1, "Cancelled", true)
+	local ax = ae.autofarm and ae.quest_enabled and ae.quest_presents
+	ab.Cancel("quest_presents", ax, ac.Task1, "Cancelled", true)
 end
 
-au()
-ad.OnChange("autofarm", au)
-ad.OnChange("quest_enabled", au)
-ad.OnChange("quest_presents", au)
-ad.OnChange("quest_presents_panda", au)
+aw()
+ad.OnChange("autofarm", aw)
+ad.OnChange("quest_enabled", aw)
+ad.OnChange("quest_presents", aw)
+ad.OnChange("quest_presents_panda", aw)
 return nil
 end a.cL=function()local ab=a.cache.cL if not ab then ab={c=aa()}a.cache.cL=ab end return ab.c end end do local function aa()
 local ab = a.g()
