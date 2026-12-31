@@ -138,48 +138,69 @@ Manager.Add("quest_presents", function()
 		return true
 	end
 
-	const npc_name, npc, platform = find_target_npc(data)
-	if not npc_name or not npc or not platform then
-		log_skip(`[Present] Skipped: no eligible NPC found (presents={presents}, bees={State.Bees}, panda={StateConfig.quest_presents_panda})`)
-		return true
-	end
-
 	const console = assert(State.Console)
-	console.Status(true, `Delivering Present to {npc_name}`)
-	console.Log(`[Present] Moving to {npc_name} (Presents={presents})`)
+	for _ = 1, #PRESENT_ORDER do
+		if not StateConfig.autofarm or not StateConfig.quest_enabled or not StateConfig.quest_presents then
+			break
+		end
 
-	const dest_label = if npc_name == "Gummy Bear" then "Gummy Mask" else npc_name
-	if not Movement.Move(platform.Position, dest_label) then
-		skip_until[npc_name] = os.clock() + 30
-		console.Log(`[Present] Could not reach {npc_name} — skipping 30s`)
-		return false
-	end
+		const cur_data = Remotes.Cache() :: any
+		const cur_eggs = cur_data and cur_data.Eggs
+		const cur_presents = tonumber(cur_eggs and (cur_eggs.Present or cur_eggs["Present"])) or 0
+		if cur_presents < 1 then
+			break
+		end
 
-	task.wait(0.3)
-	Remotes.Button("NPCs", false, Player, npc)
+		const npc_name, npc, platform = find_target_npc(cur_data)
+		if not npc_name or not npc or not platform then
+			log_skip(`[Present] Skipped: no eligible NPC found (presents={cur_presents}, bees={State.Bees}, panda={StateConfig.quest_presents_panda})`)
+			break
+		end
 
-	const open_deadline = os.clock() + 3.0
-	while not Dialog.Visible and StateConfig.autofarm and StateConfig.quest_presents and os.clock() < open_deadline do
-		RunService.Heartbeat:Wait()
-	end
+		console.Status(true, `Delivering Present to {npc_name}`)
+		console.Log(`[Present] Moving to {npc_name} (Presents={cur_presents})`)
 
-	if not Dialog.Visible then
-		skip_until[npc_name] = os.clock() + SKIP_COOLDOWN
-		console.Log(`[Present] Dialog did not open for {npc_name} — skipping 5m`)
-		return true
-	end
+		const dest_label = if npc_name == "Gummy Bear" then "Gummy Mask" else npc_name
+		if not Movement.Move(platform.Position, dest_label) then
+			skip_until[npc_name] = os.clock() + 30
+			console.Log(`[Present] Could not reach {npc_name} — skipping 30s`)
+			continue
+		end
 
-	MenuTask.DoDialog(true)
-	task.wait(1.0)
+		task.wait(0.3)
+		Remotes.Button("NPCs", false, Player, npc)
 
-	const after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Present) or 0
-	if after < presents then
-		console.Log(`[Present] Delivered Present to {npc_name}! ({presents} -> {after})`)
-		Quests.Reset()
-		task.wait(3.0)
-	else
-		skip_until[npc_name] = os.clock() + SKIP_COOLDOWN
-		console.Log(`[Present] {npc_name} did not accept Present ({presents} -> {after}) — skipping 5m`)
+		const open_deadline = os.clock() + 3.0
+		while not Dialog.Visible and StateConfig.autofarm and StateConfig.quest_presents and os.clock() < open_deadline do
+			RunService.Heartbeat:Wait()
+		end
+
+		if not Dialog.Visible then
+			skip_until[npc_name] = os.clock() + SKIP_COOLDOWN
+			console.Log(`[Present] Dialog did not open for {npc_name} — skipping 5m`)
+			continue
+		end
+
+		const dialog_text = string.lower(Dialog.TextBox.Text or "")
+		if string.find(dialog_text, "translator", 1, true) then
+			skip_until[npc_name] = os.clock() + 1800
+			console.Log(`[Present] {npc_name} needs a Translator — skipping 30m`)
+			continue
+		end
+
+		MenuTask.DoDialog(true)
+		task.wait(1.0)
+
+		const after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Present) or 0
+		if after < cur_presents then
+			console.Log(`[Present] Delivered Present to {npc_name}! ({cur_presents} -> {after})`)
+			Quests.Reset()
+			task.wait(3.0)
+			break
+		else
+			skip_until[npc_name] = os.clock() + SKIP_COOLDOWN
+			console.Log(`[Present] {npc_name} did not accept Present ({cur_presents} -> {after}) — skipping 5m`)
+		end
 	end
 
 	return true
