@@ -9,6 +9,7 @@ const Context = State.Context
 const Field = require("@s/movement/field")
 const FieldNames = Field.FieldNames
 const FindField = Field.Find
+const GetBuffInfo = require("@s/remotes").GetBuffInfo
 
 const StateHooks = require("@s/listeners/state")
 const Hooks = StateHooks.List
@@ -120,7 +121,9 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.petals = true
-			CancelTask2("petals")
+			if data.ZoneName == State.FieldName then
+				CancelTask2("petals")
+			end
 		end
 
 		if is_hidden("Petals") then
@@ -142,7 +145,9 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.lobs = true
-			CancelTask2("lobs")
+			if FindField(data.Goal) == State.FieldName then
+				CancelTask2("lobs")
+			end
 		end
 
 		if is_hidden("Lobs") then
@@ -169,8 +174,17 @@ const function on_event(name: string, t: unknown): ...unknown
 				End = clock() + (data.Dur or 4),
 			}
 
-			EnabledTasks.bubbles = true
-			CancelTask2("bubbles")
+			if
+				(StateConfig.bubbles or StateConfig.pop_star)
+			then
+				EnabledTasks.bubbles = true
+				if
+					FindField(data.Pos) == State.FieldName
+					and (StateConfig.bubbles or (StateConfig.pop_star and (GetBuffInfo("Pop Star Aura") or GetBuffInfo("Tidal Surge"))))
+				then
+					CancelTask2("bubbles")
+				end
+			end
 		end
 
 		if is_hidden("Bubbles") then
@@ -271,7 +285,9 @@ const function on_event(name: string, t: unknown): ...unknown
 					EnabledTasks.precise = true
 					EnabledTasks.preciseavoid = true
 					EnabledTasks.precisemaintain = true
-					CancelTask2("preciseavoid")
+					if field == State.FieldName then
+						CancelTask2("preciseavoid")
+					end
 				end
 			end
 
@@ -307,11 +323,22 @@ const function on_event(name: string, t: unknown): ...unknown
 					End = end_time,
 				}
 
-				EnabledTasks.flames = true
-				if StateConfig.scorching then
-					CancelTask2("xflame")
+				if StateConfig.flames or StateConfig.scorching then
+					EnabledTasks.flames = true
+					if FindField(id) == State.FieldName then
+						if StateConfig.scorching then
+							CancelTask2("xflame")
+						end
+						const flame_buff = if StateConfig.flames then GetBuffInfo("Flame Heat") else nil
+						const scorching = if StateConfig.scorching then select(2, GetBuffInfo("Scorching Star Aura")) else nil
+						if
+							(flame_buff and workspace:GetServerTimeNow() - flame_buff > 4)
+							or (scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score))
+						then
+							CancelTask2("flames")
+						end
+					end
 				end
-				CancelTask2("flames")
 			else
 				flame.Active = true
 				flame.Dark = data.D
