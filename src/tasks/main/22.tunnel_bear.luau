@@ -18,7 +18,6 @@ const Pathfind = require("@s/movement/pathfinding").Pathfind
 const TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 const TUNNEL_START_X = 403
 const TUNNEL_MIN_X = 320
-const TUNNEL_END_X = 550
 const TUNNEL_Z_MAIN = -37
 const LOOT_RADIUS = 65
 const FAIL_RETRY = 30
@@ -26,7 +25,9 @@ const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
 const KITE_START_DIST = 48
 const KITE_STOP_DIST = 62
-const GLIDE_OPEN_DELAY = 0.24
+const APEX_MIN_ELAPSED = 0.12
+const APEX_MAX_ELAPSED = 0.45
+const APEX_VY = 2
 
 local retry_at = 0
 local tunnel_ramp: Part?
@@ -125,17 +126,17 @@ const function rush_tunnel_straight(
 			if gliding then
 				humanoid.Jump = false
 				jump_started = nil
-			elseif on_ground then
-				if can_jump then
-					Walk.Jump()
-					jumps_used += 1
-					jump_started = os.clock()
-				end
-			elseif jump_started and os.clock() - jump_started >= GLIDE_OPEN_DELAY then
-				humanoid.Jump = not humanoid.Jump
-			elseif not jump_started and can_jump then
+			elseif on_ground and can_jump then
+				Walk.Jump()
 				jumps_used += 1
 				jump_started = os.clock()
+			elseif jump_started then
+				-- Open glider right at the jump apex (Vy <= 2) for maximum glide distance
+				const elapsed = os.clock() - jump_started
+				const vy = root.AssemblyLinearVelocity.Y
+				if (elapsed >= APEX_MIN_ELAPSED and vy <= APEX_VY) or elapsed >= APEX_MAX_ELAPSED then
+					humanoid.Jump = not humanoid.Jump
+				end
 			end
 		end
 
@@ -379,12 +380,11 @@ Manager.Add("tunnel_bear", function()
 			kiting = false
 		end
 
-		-- Pure walking straight away along X (never jump, never glide, never turn into the bear)
+		-- Pure walking straight away along X all the way down the tunnel
+		-- (never jump, never glide, never stop early at the "Exit This Tunnel" pad)
 		const away_sign = if dx >= 0 then 1 else -1
-		const at_wall = (away_sign == 1 and root_pos.X >= TUNNEL_END_X - 5)
-			or (away_sign == -1 and root_pos.X <= TUNNEL_MIN_X + 5)
 
-		if kiting and not at_wall then
+		if kiting then
 			State.Humanoid:Move(Vector3.new(away_sign, 0, 0), false)
 		else
 			State.Humanoid:Move(Vector3.zero, false)
