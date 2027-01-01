@@ -117,6 +117,7 @@ return {
 
 	Materials = require("@s/ui_modals/materials"),
 	MemoryMatch = require("@s/ui_modals/memory_match"),
+	RBCUpgrades = require("@s/ui_modals/rbc_upgrades"),
 	Stickers = require("@s/ui_modals/stickers"),
 
 	Blooms = CreateSettings(require("@s/ui_modals/schema/blooms")),

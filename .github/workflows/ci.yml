@@ -97,26 +97,31 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: builds
+          path: published
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifact }}
           path: dist
 
       - name: Publish beta build to builds branch
+        working-directory: published
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
+          set -eu
+          current=$(git ls-remote origin refs/heads/beta | cut -f1)
+          if [ "$current" != "$SHA" ]; then
+            echo "A newer beta is available, skipping publication."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          mkdir -p /tmp/builds
-          cp dist/script.luau /tmp/builds/beta.luau
-          cp dist/dev.luau /tmp/builds/beta.dev.luau
-          cd /tmp/builds
-
-          git init -b builds
+          cp ../dist/script.luau beta.luau
+          cp ../dist/dev.luau beta.dev.luau
           git add beta.luau beta.dev.luau
-          git commit -m "build: beta ${SHA:0:7}"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
-          git push --force origin builds
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Обновлена бета-версия Atlas"
+          git push origin HEAD:builds

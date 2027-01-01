@@ -69,8 +69,12 @@ Manager.Add("leaves", function(context)
 	end
 
 	context.SkipFlower = true
-	while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
+	const wait_end = os.clock() + 3
+	while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] and os.clock() < wait_end do
 		RunService.Heartbeat:Wait()
+	end
+	if not context.Cancelled and not context.Cancelled2 and id and Bucket[id] then
+		Bucket[id] = nil
 	end
 
 	return true

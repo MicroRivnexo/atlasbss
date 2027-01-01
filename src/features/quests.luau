@@ -217,8 +217,8 @@ const function compare(a: QuestData, b: QuestData): boolean
 	return (a.Amount or math.huge) < (b.Amount or math.huge)
 end
 
-const function Refresh()
-	if os.clock() - last_refresh < REFRESH_INTERVAL then
+const function Refresh(force: boolean?)
+	if not force and os.clock() - last_refresh < REFRESH_INTERVAL then
 		return
 	end
 
@@ -261,13 +261,13 @@ const function Refresh()
 						continue
 					end
 
-					local description = task_info.Description
+				local description = task_info.Description or task_info.Desc
 					if type(description) == "function" then
 						description = SecureCall(description, ReplicatedStorage.Gui.QuestMenu.QuestMenuData, data)
 					end
-					if type(description) ~= "string" then
-						continue
-					end
+				if type(description) ~= "string" then
+					description = task_info.Type
+				end
 
 					local display_name = quest_data.DisplayName
 					if display_name then
@@ -302,7 +302,10 @@ const function Refresh()
 						const is_zone = task_info.Zone and FieldNames[task_info.Zone] ~= nil
 						const color = task_info.Color
 
-						if not is_zone and not color then
+					if task_info.Zone and not is_zone then
+						continue
+					end
+					if not is_zone and (not color or color == "Any") and (task_info.Tag or task_info.Tags or not FieldNames[StateConfig.field]) then
 							continue
 						end
 
@@ -320,9 +323,12 @@ const function Refresh()
 						if is_zone then
 							quest.Type2 = "Field"
 							quest.Field = task_info.Zone
-						elseif color then
+					elseif color and color ~= "Any" then
 							quest.Type2 = "Color"
 							quest.Color = color
+					else
+						quest.Type2 = "Field"
+						quest.Field = StateConfig.field
 						end
 
 						table.insert(list, quest)

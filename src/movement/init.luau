@@ -234,18 +234,30 @@ const function FarmParticle<K, V>(
 
 	local last, walking = root.Position, nil
 	local stuck = 0
+	local best_dist_sq = math.huge
+	local last_progress = start
+	local cloud_started: number? = nil
 
 	while true do
-		if Context.Cancelled or Context.Cancelled2 or bucket and id and not bucket[id] then
+		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
+			or humanoid.Health <= 0 or bucket and id and not bucket[id] then
 			return false
 		end
 
+		const now_clk = os.clock()
 		const player_pos = root.Position
 		const pos = if moving then target.Position else target
 
 		const dx = pos.X - player_pos.X
 		const dz = pos.Z - player_pos.Z
 		const distance = dx * dx + dz * dz
+
+		if distance < best_dist_sq - 1 then
+			best_dist_sq = distance
+			last_progress = now_clk
+		elseif not cloud_started and now_clk - last_progress > 4 then
+			return false
+		end
 
 		if distance < range_sq then
 			if cloud then
@@ -254,14 +266,31 @@ const function FarmParticle<K, V>(
 					const started = Remotes.GetBuffInfo(v)
 					if started and now - started < 1 then
 						cloud = nil
+						cloud_started = nil
 						break
 					end
 				end
 
-				if not (walking and distance > 9) then
-					walking = nil
-					RunService.Heartbeat:Wait()
-					continue
+				if cloud then
+					if not cloud_started then
+						cloud_started = now_clk
+					elseif now_clk - cloud_started > 4 then
+						return false
+					end
+
+					if not (walking and distance > 9) then
+						walking = nil
+						RunService.Heartbeat:Wait()
+						continue
+					end
+				else
+					if collect and id then
+						Items.PreciseCollected[id] = true
+					elseif remove and bucket and id then
+						bucket[id] = nil
+					end
+
+					return true
 				end
 			else
 				if collect and id then
@@ -272,6 +301,8 @@ const function FarmParticle<K, V>(
 
 				return true
 			end
+		else
+			cloud_started = nil
 		end
 
 		walking = true
@@ -280,7 +311,7 @@ const function FarmParticle<K, V>(
 
 		if os.clock() - start > 0.2 and (root.Position - last).Magnitude < 0.1 then
 			stuck += dt
-			if stuck > 0.1 then
+			if stuck >= 0.65 then
 				return false
 			end
 		else

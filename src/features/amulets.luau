@@ -6,18 +6,53 @@ const Player = require("@s/services").LocalPlayer
 const SecureCall = require("@s/remotes/secure_call")
 const Amulets = require("@s/utils/constants/amulets")
 
-const function click_button(button: Instance?, mask: Instance)
+const function is_visible_in_tree(obj: Instance, stop_at: Instance?): boolean
+	local cur: Instance? = obj
+	while cur do
+		if cur:IsA("GuiObject") and (cur :: any).Visible == false then
+			return false
+		end
+		if stop_at and cur == stop_at then
+			break
+		end
+		cur = cur.Parent
+	end
+	return true
+end
+
+const function click_button(button: Instance?, mask: Instance, root: Instance?, single_handler: boolean?): (boolean, string?)
 	if not button or not button:IsA("GuiButton") then
-		return
+		return false, "button missing"
+	end
+	if not is_visible_in_tree(button, root) then
+		return false, "button hidden"
+	end
+	if not mask or not mask:IsA("LuaSourceContainer") then
+		return false, "incompatible UI mask (manual confirmation required)"
 	end
 
 	const conns = getconnections(button.MouseButton1Click)
+	local invoked = false
 	for _, conn in conns do
 		const fn = conn.Function
 		if fn then
-			SecureCall(fn, mask)
+			const co = coroutine.create(function()
+				return SecureCall(fn, mask)
+			end)
+			const ok, err = coroutine.resume(co)
+			if not ok then
+				return false, tostring(err)
+			end
+			invoked = true
+			if coroutine.status(co) == "suspended" then
+				return true, "yielded"
+			end
+			if single_handler then
+				break
+			end
 		end
 	end
+	return invoked, if invoked then nil else "no click handler"
 end
 
 const function is_enabled(id: string): boolean
@@ -28,7 +63,7 @@ const function is_enabled(id: string): boolean
 	elseif id == "ant" then
 		return StateConfig.amulet_ant
 	elseif id == "cog" then
-		return StateConfig.amulet_cog
+		return StateConfig.amulet_cog and not StateConfig.rbc_enabled
 	end
 	return false
 end
@@ -299,10 +334,53 @@ const function evaluate_amulet(def: Amulets.AmuletDef, frame: Instance): (boolea
 	return if match_any then any_matched else all_matched, true
 end
 
+const POPUP_RETRY_COOLDOWN = 10
+const AMULET_EQUIP_PROMPTS: { [string]: boolean? } = {
+	["equip the new amulet?"] = true,
+}
+
+const popup_retry_at: { [string]: number } = {}
+const popup_failures: { [string]: number } = {}
+const handled_popups: { [Instance]: boolean? } = setmetatable({}, { __mode = "k" }) :: any
+const confirmed_popups: { [Instance]: boolean? } = setmetatable({}, { __mode = "k" }) :: any
+
+const function collect_gui_text(root: Instance): string
+	const parts: { string } = {}
+	for _, desc in root:GetDescendants() do
+		if desc:IsA("TextLabel") and desc.Text ~= "" and is_visible_in_tree(desc, root) then
+			table.insert(parts, desc.Text)
+		end
+	end
+	return string.lower(table.concat(parts, " "))
+end
+
+const function is_amulet_confirm_box(qbox: Instance): boolean
+	const raw = collect_gui_text(qbox)
+	const text = string.gsub(raw, "^%s*(.-)%s*$", "%1")
+	if text == "" then
+		return false
+	end
+	return AMULET_EQUIP_PROMPTS[text] == true
+end
+
+const function record_popup_failure(key: string, console: any, reason: string)
+	const count = (popup_failures[key] or 0) + 1
+	popup_failures[key] = count
+	if count >= 2 then
+		popup_retry_at[key] = os.clock() + POPUP_RETRY_COOLDOWN
+		popup_failures[key] = 0
+		console.Warn(`Amulet popup paused {POPUP_RETRY_COOLDOWN}s ({key}): {reason}`)
+	end
+end
+
 const function HandlePopup(): boolean
 	const screen = Player.PlayerGui:FindFirstChild("ScreenGui")
 	const popup = if screen then screen:FindFirstChild("RewardsPopUp") else nil
 	if not popup or not popup:IsA("GuiObject") or not popup.Visible then
+		return false
+	end
+
+	if handled_popups[popup] then
 		return false
 	end
 
@@ -312,49 +390,143 @@ const function HandlePopup(): boolean
 		return false
 	end
 
-	const def = match_def(title_obj.Text)
+	const initial_title = title_obj.Text
+	const def = match_def(initial_title)
 	if not def then
 		return false
 	end
 
+	const retry_until = popup_retry_at[def.Id]
+	if retry_until and os.clock() < retry_until then
+		return false
+	end
+
 	const console = assert(State.Console)
+	const start_profile = State.ActiveConfig
+	const ctx = State.Context
+	const qbox = if screen then screen:FindFirstChild("QuestionBox") else nil
+	const qbox_was_open = qbox ~= nil and qbox:IsA("GuiObject") and qbox.Visible
+	if qbox_was_open then
+		-- Do not put new same-type rewards on cooldown because of a pre-opened unrelated dialog
+		return false
+	end
+
 	const accept, filtered = evaluate_amulet(def, frame)
 
 	if not accept then
 		console.Log(if filtered then `Rejecting {def.Title} (did not match filter)` else `Keeping old {def.Title}`)
 		const no_btn = popup:FindFirstChild("NoButton")
+		if not is_visible_in_tree(no_btn, popup) then
+			handled_popups[popup] = true
+			return false
+		end
+		const ok, err = click_button(no_btn, popup, popup, true)
+		if not ok then
+			handled_popups[popup] = true
+			console.Warn(`Amulet popup manual selection required ({def.Id}): {tostring(err)}`)
+			return false
+		end
 		const deadline = os.clock() + 2
 		while popup.Visible and os.clock() < deadline do
-			click_button(no_btn, popup)
+			if screen:FindFirstChild("RewardsPopUp") ~= popup or title_obj.Text ~= initial_title then
+				handled_popups[popup] = true
+				console.Warn(`Amulet popup changed mid-reject ({def.Id}) — leaving manual selection`)
+				return false
+			end
 			task.wait(0.15)
+		end
+		if popup.Visible then
+			record_popup_failure(def.Id, console, "reject button did not close popup")
+		else
+			popup_failures[def.Id] = nil
+			handled_popups[popup] = nil
+			confirmed_popups[popup] = nil
 		end
 		return true
 	end
 
 	console.Log(if filtered then `Accepting {def.Title} (matched filter)` else `Equipping new {def.Title}`)
 	const yes_btn = popup:FindFirstChild("YesButton")
-	const qbox = if screen then screen:FindFirstChild("QuestionBox") else nil
-	const deadline = os.clock() + 2
+	const ok, err = click_button(yes_btn, popup, popup, true)
+	if not ok then
+		handled_popups[popup] = true
+		console.Warn(`Amulet popup manual selection required ({def.Id}): {tostring(err)}`)
+		return false
+	end
 
+	const deadline = os.clock() + 2
+	-- Allow the confirmation dialog/popup state to settle one tick before inspecting and confirming
+	task.wait(0.15)
 	while
 		popup.Visible
 		and (not qbox or not (qbox:IsA("GuiObject") and qbox.Visible))
 		and os.clock() < deadline
 	do
-		click_button(yes_btn, popup)
+		if screen:FindFirstChild("RewardsPopUp") ~= popup or title_obj.Text ~= initial_title then
+			handled_popups[popup] = true
+			console.Warn(`Amulet popup changed before confirmation ({def.Id}) — leaving manual selection`)
+			return false
+		end
 		task.wait(0.15)
 	end
 
-	if qbox and qbox:IsA("GuiObject") and qbox.Visible then
-		const box = qbox:FindFirstChild("Box")
-		const confirm = if box then box:FindFirstChild("YesButton") else nil
-		const q_deadline = os.clock() + 2
-		while qbox.Visible and os.clock() < q_deadline do
-			click_button(confirm, qbox)
-			task.wait(0.15)
-		end
+	if
+		ctx.Cancelled
+		or State.ActiveConfig ~= start_profile
+		or Player.PlayerGui:FindFirstChild("ScreenGui") ~= screen
+		or screen:FindFirstChild("RewardsPopUp") ~= popup
+		or title_obj.Text ~= initial_title
+	then
+		handled_popups[popup] = true
+		console.Warn(`Amulet popup changed while waiting for confirmation ({def.Id}) — refusing to confirm`)
+		return false
 	end
 
+	if qbox and qbox:IsA("GuiObject") and qbox.Visible then
+		if confirmed_popups[popup] then
+			return false
+		end
+		if
+			screen:FindFirstChild("QuestionBox") ~= qbox
+			or not is_visible_in_tree(qbox, screen)
+			or not is_amulet_confirm_box(qbox)
+		then
+			handled_popups[popup] = true
+			console.Warn(`Amulet popup manual selection required ({def.Id}): unrecognized, replaced, or hidden QuestionBox`)
+			return false
+		end
+		const box = qbox:FindFirstChild("Box")
+		const confirm = if box then box:FindFirstChild("YesButton") else nil
+		if not confirm or not is_visible_in_tree(confirm, qbox) then
+			handled_popups[popup] = true
+			console.Warn(`Amulet popup manual selection required ({def.Id}): confirmation button hidden or missing`)
+			return false
+		end
+		confirmed_popups[popup] = true
+		handled_popups[popup] = true
+		const confirm_ok, confirm_err = click_button(confirm, qbox, qbox, true)
+		if not confirm_ok then
+			console.Warn(`Amulet confirmation manual selection required ({def.Id}): {tostring(confirm_err)}`)
+			return false
+		end
+		const q_deadline = os.clock() + 2
+		while qbox.Visible and screen:FindFirstChild("QuestionBox") == qbox and os.clock() < q_deadline do
+			task.wait(0.15)
+		end
+		if qbox.Visible and screen:FindFirstChild("QuestionBox") == qbox then
+			record_popup_failure(def.Id, console, "confirmation dialog did not close")
+			return true
+		end
+	elseif popup.Visible then
+		record_popup_failure(def.Id, console, "accept button did not close popup")
+		return true
+	end
+
+	if not popup.Visible then
+		handled_popups[popup] = nil
+		confirmed_popups[popup] = nil
+	end
+	popup_failures[def.Id] = nil
 	return true
 end
 

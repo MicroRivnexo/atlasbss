@@ -11,8 +11,15 @@ Manager.Add("materials", function(context)
 		return true
 	end
 
+	const ctx = context :: any
+	const allow_gumdrops = context.Gumdrops and (not ctx.GumdropsCheck or ctx.GumdropsCheck())
+	if ctx.GumdropsOnly and not allow_gumdrops then
+		return true
+	end
+
 	return Materials(context, {
-		Gumdrops = context.Gumdrops,
+		Gumdrops = allow_gumdrops,
+		Skip = ctx.GumdropsOnly,
 	})
 end, true, { "SkipMats" })
 

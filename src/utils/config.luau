@@ -168,6 +168,9 @@ const function ImportJSON(json_string: string, loaded_name: string?): (boolean, 
 
 	if loaded_name then
 		State.ActiveConfig = loaded_name
+		if Config.NotifyProfileChange then
+			Config.NotifyProfileChange()
+		end
 	end
 
 	const changed: {
@@ -175,28 +178,56 @@ const function ImportJSON(json_string: string, loaded_name: string?): (boolean, 
 			Id: string,
 			Value: Config.ConfigValue,
 			Old: Config.ConfigValue?,
+			Version: number?,
 		}
 	} = {}
 
+	-- Migrate legacy 1.2 key without overwriting explicit new key or touching disk files
+	if content["planters_nectar_harvest_at_percentage"] == nil and type(content["planters_nectar_harvest_atpercentage"]) == "boolean" then
+		content["planters_nectar_harvest_at_percentage"] = content["planters_nectar_harvest_atpercentage"]
+	end
+
 	for id, default in Defaults do
-		if not loaded_name and Config.IsPrivate(id) then
-			continue
+		if not loaded_name then
+			const public_safe = if Config.IsPublicSafe then Config.IsPublicSafe(id) else not Config.IsPrivate(id)
+			if not public_safe or content[id] == nil then
+				continue
+			end
 		end
 
 		const old = StateConfig[id]
 		const import: unknown = content[id]
-		local new = default
+		local new = if loaded_name then default else old
 
 		if type(import) == "table" and type(default) == "table" then
-			const selected: { [string]: boolean? } = {}
+			if id == "rbc_upgrade_max_stacks" then
+				const caps: { [string]: number? } = {}
 
-			for key, value in import do
-				if type(key) == "string" and value == true then
-					selected[key] = true
+				for key, value in import do
+					if
+						type(key) == "string"
+						and type(value) == "number"
+						and value == value
+						and value >= 1
+						and value < math.huge
+						and value % 1 == 0
+					then
+						caps[key] = value
+					end
 				end
-			end
 
-			new = selected
+				new = caps
+			else
+				const selected: { [string]: boolean? } = {}
+
+				for key, value in import do
+					if type(key) == "string" and value == true then
+						selected[key] = true
+					end
+				end
+
+				new = selected
+			end
 		elseif type(import) == "number" and type(default) == "number" and import == import then
 			const slider = Sliders[id]
 			if slider then
@@ -217,17 +248,19 @@ const function ImportJSON(json_string: string, loaded_name: string?): (boolean, 
 			new = import
 		end
 
-		if Config.Set(id, new, true) then
+		const applied, version = Config.Set(id, new, true)
+		if applied then
 			table.insert(changed, {
 				Id = id,
 				Value = new,
 				Old = old,
+				Version = version or (if Config.GetVersion then Config.GetVersion(id) else nil),
 			})
 		end
 	end
 
 	for _, change in changed do
-		task.spawn(Config.RunLoadedAction, change.Id, change.Value, change.Old)
+		task.spawn(Config.RunLoadedAction, change.Id, change.Value, change.Old, change.Version)
 	end
 
 	if not loaded_name then

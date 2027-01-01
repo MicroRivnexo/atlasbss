@@ -113,12 +113,30 @@ const function farm_puff(instance: Instance, data: Types.Puffshroom)
 		Range = 25,
 	}
 
-	while instance.Parent and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while
+		instance.Parent
+		and StateConfig.autofarm
+		and Puffshrooms.IsAllowed(data)
+		and not Context.Cancelled
+		and RunService.Heartbeat:Wait()
+	do
 		Farm(options)
 	end
 
-	if Context.Cancelled then
+	if Context.Cancelled or not StateConfig.autofarm then
 		return
+	end
+
+	-- Target still exists (e.g. timer dropped below puffs_min_time or filter changed); skip without looting
+	if instance.Parent then
+		if Items.PuffshroomCurrent == instance then
+			Items.PuffshroomCurrent = nil
+		end
+		return
+	end
+
+	if Items.PuffshroomCurrent == instance then
+		Items.PuffshroomCurrent = nil
 	end
 
 	Items.PuffshroomLooting = true
@@ -139,7 +157,7 @@ Manager.Add("puffshrooms", function()
 	local current = Items.PuffshroomCurrent
 	local data = if current then Bucket[current] else nil
 
-	if not data then
+	if not data or not Puffshrooms.IsAllowed(data) then
 		current, data = get_best_puff()
 		Items.PuffshroomCurrent = current
 	end

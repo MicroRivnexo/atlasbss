@@ -160,6 +160,7 @@ end
 
 -- At a low frame rate 0.1 seconds is one or two frames, too few to call the character stuck.
 const STUCK_FRAMES = 6
+const STUCK_SECONDS = 0.65
 
 const function WalkTo(
 	humanoid: Humanoid,
@@ -177,26 +178,24 @@ const function WalkTo(
 	local elapsed, stuck, stuck_frames = 0, 0, 0
 	local last = root.Position
 	local pos = last
+	local moved_step = false
 
 	const init_dist = math.sqrt(HorizontalDistanceSquared(last, target))
+	const init_dy = if spatial then y - last.Y else 0
+	const init_dist_3d = math.sqrt(init_dist * init_dist + init_dy * init_dy)
+	local best_dist_sq = init_dist_3d * init_dist_3d
+	local prev_dist_sq = best_dist_sq
+	local last_progress = elapsed
+	const visited_cells: { [string]: boolean? } = {}
+	local cycle_revisits = 0
+	local last_cell_key: string? = nil
+	local cell_entered_at = elapsed
 	const max_elapsed = if bounded
-		then math.clamp(init_dist / math.max(humanoid.WalkSpeed, 12) + 3.5, 6, 14)
+		then math.clamp(init_dist_3d / math.max(humanoid.WalkSpeed, 12) + 3.5, 6, 14)
 		else math.huge
 
-	-- Determine whether we should slow down on arrival (sharp turn, ledge/climb, narrow radius, or final stop)
-	local slow_on_arrive = not farm_path
-	local straight_pass = false
-	if not farm_path and next_target then
-		const to_cur = Vector3.new(x - last.X, 0, z - last.Z)
-		const to_nxt = Vector3.new(next_target.X - x, 0, next_target.Z - z)
-		const height_step = math.abs(next_target.Y - target.Y)
-		if to_cur.Magnitude > 0.5 and to_nxt.Magnitude > 0.5 and height_step <= 2 then
-			straight_pass = to_cur.Unit:Dot(to_nxt.Unit) > 0.72
-		end
-	end
-	if straight_pass and radius >= 4 then
-		slow_on_arrive = false
-	end
+	const final_stop = not farm_path and not next_target
+	const use_scaled = not farm_path and final_stop and radius <= 3 and humanoid.WalkSpeed > 55
 
 	while not Stopped(humanoid) and not (farm_path and Context.Cancelled2) do
 		const dx, dz = x - pos.X, z - pos.Z
@@ -204,7 +203,7 @@ const function WalkTo(
 		const horizontal = dx * dx + dz * dz
 
 		if horizontal + dy * dy < limit then
-			if slow_on_arrive then
+			if final_stop then
 				humanoid:Move(Vector3.zero, false)
 			end
 			return true
@@ -216,17 +215,50 @@ const function WalkTo(
 			end
 		end
 
-		if (bounded and elapsed >= max_elapsed) or (stuck > 0.1 and stuck_frames >= STUCK_FRAMES) or horizontal == 0 then
+		const dist_3d_sq = horizontal + dy * dy
+		const cy = if spatial then math.floor(pos.Y / 2) else 0
+		const cell_key = `{math.floor(pos.X / 2)},{cy},{math.floor(pos.Z / 2)}`
+		const approaching = dist_3d_sq < prev_dist_sq - 0.01
+		if dist_3d_sq < best_dist_sq - 1 then
+			best_dist_sq = dist_3d_sq
+			last_progress = elapsed
+			cell_entered_at = elapsed
+			cycle_revisits = 0
+			table.clear(visited_cells)
+		elseif not approaching then
+			if cell_key ~= last_cell_key then
+				cell_entered_at = elapsed
+				if visited_cells[cell_key] then
+					cycle_revisits += 1
+				else
+					visited_cells[cell_key] = true
+				end
+			elseif elapsed - cell_entered_at >= 4 then
+				break
+			end
+			if cycle_revisits >= 3 or elapsed - last_progress >= 12 then
+				break
+			end
+		elseif elapsed - last_progress >= 12 then
+			break
+		end
+		last_cell_key = cell_key
+		prev_dist_sq = dist_3d_sq
+
+		if
+			(bounded and elapsed >= max_elapsed)
+			or (stuck >= STUCK_SECONDS and stuck_frames >= STUCK_FRAMES)
+			or (not spatial and horizontal == 0)
+			or dist_3d_sq == 0
+		then
 			break
 		end
 
-		if not farm_path and humanoid.WalkSpeed > 36 then
-			const cap = if radius <= 3
-				then (if horizontal < 18 * 18 then 30 else 55)
-				elseif slow_on_arrive
-					then (if horizontal < 18 * 18 then 36 else 60)
-					else 60
-			MoveScaled(humanoid, root, target, cap, if slow_on_arrive then math.min(radius * 0.5, 1.5) else 0)
+		if horizontal == 0 then
+			humanoid:Move(Vector3.zero, false)
+		elseif use_scaled then
+			const cap = if horizontal < 18 * 18 then 30 else 55
+			MoveScaled(humanoid, root, target, cap, math.min(radius * 0.5, 1.5))
 		else
 			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
 		end
@@ -235,13 +267,11 @@ const function WalkTo(
 		elapsed += dt
 
 		pos = root.Position
-		if elapsed > 0.2 and (pos - last).Magnitude < 0.1 then
+		moved_step = (pos - last).Magnitude >= 0.1
+		if elapsed > 0.2 and not moved_step then
 			stuck += dt
 			stuck_frames += 1
 
-			if not bounded and stuck > 0.1 and stuck_frames >= STUCK_FRAMES then
-				break
-			end
 		else
 			last = pos
 			stuck, stuck_frames = 0, 0

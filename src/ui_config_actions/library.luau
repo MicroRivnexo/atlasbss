@@ -87,4 +87,8 @@ return function(library: Types.UI)
 	OnChange("quest_bear_priority_open", function()
 		Modals.BearPriority(library)
 	end)
+
+	OnChange("rbc_upgrades_open", function()
+		Modals.RBCUpgrades(library)
+	end)
 end

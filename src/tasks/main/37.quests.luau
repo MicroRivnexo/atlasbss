@@ -171,6 +171,10 @@ PuffshroomsToggle()
 
 const function refresh()
 	last_logged_key = nil
+	if not StateConfig.quest_enabled and snowflake_quest_active then
+		snowflake_quest_active = false
+		TaskPrioTokens.Snowflake = nil
+	end
 	Quests.Reset()
 	Manager.Cancel("quests", StateConfig.quest_enabled, State.Task1, "Cancelled", true)
 end

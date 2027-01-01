@@ -29,6 +29,16 @@ const PartyCogTurret = Items.PartyCogTurret
 const PartyMech = Items.PartyMech
 const PartyMegaMech = Items.PartyMegaMech
 
+local next_recheck = 0
+const function needs_recheck(entity: any): boolean
+	if not State.Task1 or State.Task1.Name ~= "party_cake" then return true end
+	if not StateConfig.avoid_mobs or os.clock() < next_recheck then return false end
+	const pos = entity.Pos or (entity.Part and entity.Part.Position)
+	if not pos or not State.Root or (pos - State.Root.Position).Magnitude > 26 then return false end
+	next_recheck = os.clock() + 0.45
+	return true
+end
+
 const function on_move(id: number, ...: unknown)
 	local entity = Remotes.FlyingEntitiesByID[id] :: Types.Entity?
 	if entity then
@@ -40,7 +50,7 @@ const function on_move(id: number, ...: unknown)
 
 		if (type_name == "Cogmower" or type_name == "Cogturret") and State.Status == "farm" then
 			const task1 = State.Task1
-			if task1 and task1.Name == "rbc" then
+			if task1 and (task1.Name == "rbc" or task1.Name == "party_cake") and needs_recheck(entity) then
 				Context.Cancelled2 = true
 			end
 		end
@@ -65,7 +75,7 @@ const function on_move_to_part(
 
 		if (type_name == "Cogmower" or type_name == "Cogturret") and State.Status == "farm" then
 			const task1 = State.Task1
-			if task1 and task1.Name == "rbc" then
+			if task1 and (task1.Name == "rbc" or task1.Name == "party_cake") and needs_recheck(entity) then
 				Context.Cancelled2 = true
 			end
 		end
@@ -133,8 +143,8 @@ const function get_existing()
 			const bucket = (
 				string.find(name, "Cogmower") and (gold and GoldCog or (party and PartyCog) or Cog)
 				or string.find(name, "Cogturret") and (party and PartyCogTurret or CogTurret)
-				or string.find(name, "Mechsquito") and (party and PartyMech or Mech)
 				or string.find(name, "Mega Mechsquito") and (party and PartyMegaMech or MegaMech)
+				or string.find(name, "Mechsquito") and (party and PartyMech or Mech)
 			)
 
 			if bucket then

@@ -24,7 +24,9 @@ return UI.Tab("Webhook", "rbxassetid://10723426722", {
 	}, { Right = true, Enabled_D = true }),
 
 	UI.Folder("Graph Settings", {
-		UI.Switch("Enabled", "webhook_graph", false),
+		UI.Switch("Enabled", "webhook_graph", false, {
+			Tooltip = "Independent from the main Enable Webhook switch.",
+		}),
 		UI.TextBox("Webhook URL", "webhook_graph_url", ""),
 		UI.Button("Send Test (Graph)", "webhook_graph_test"),
 	}),

@@ -120,7 +120,13 @@ const function collect_mob_loot(center: Vector3)
 
 	const deadline = os.clock() + 3.0
 	const skip: { [Instance]: number } = {}
-	while StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < deadline do
+	while
+		not State.Context.Cancelled
+		and StateConfig.autofarm
+		and any_enabled()
+		and State.Humanoid.Health > 0
+		and os.clock() < deadline
+	do
 		const now = os.clock()
 		const root_pos = State.Root.Position
 		local best: BasePart?
@@ -297,7 +303,7 @@ Manager.Add("quest_mobs", function()
 	local did_any = false
 
 	-- Chain ALL ready needed mobs in one sweep without returning to the farm field in between
-	while StateConfig.autofarm and State.Humanoid.Health > 0 do
+	while any_enabled() and not State.Context.Cancelled and StateConfig.autofarm and State.Humanoid.Health > 0 do
 		const entry, reason = pick_needed_entry()
 		if not entry then
 			break
@@ -310,21 +316,34 @@ Manager.Add("quest_mobs", function()
 		Field.Set(entry.Field, true)
 		const field_pos = State.FieldPosition
 		if not field_pos or not Movement.Move(field_pos, entry.Field) then
-			spawner_retry_at[entry.Spawner] = os.clock() + 30
+			if not State.Context.Cancelled and StateConfig.autofarm and any_enabled() and State.Humanoid.Health > 0 then
+				spawner_retry_at[entry.Spawner] = os.clock() + 30
+			end
 			continue
 		end
 
 		-- Kill all spawned matching mobs in this field (e.g. Ladybug Bush 2 & 3 on Strawberry)
 		local kills_here = 0
-		while StateConfig.autofarm and State.Humanoid.Health > 0 do
+		while any_enabled() and not State.Context.Cancelled and StateConfig.autofarm and State.Humanoid.Health > 0 do
 			local mob: Model?
 			local mob_root: BasePart?
 			const spawn_deadline = os.clock() + (if kills_here == 0 then 3.0 else 0.7)
-			while not mob and StateConfig.autofarm and State.Humanoid.Health > 0 and os.clock() < spawn_deadline do
+			while
+				not mob
+				and any_enabled()
+				and not State.Context.Cancelled
+				and StateConfig.autofarm
+				and State.Humanoid.Health > 0
+				and os.clock() < spawn_deadline
+			do
 				mob, mob_root = find_monster(entry.Match)
 				if not mob then
 					RunService.Heartbeat:Wait()
 				end
+			end
+
+			if State.Context.Cancelled or not StateConfig.autofarm or not any_enabled() or State.Humanoid.Health <= 0 then
+				break
 			end
 
 			if not mob or not mob_root then
@@ -339,6 +358,8 @@ Manager.Add("quest_mobs", function()
 			while
 				mob.Parent
 				and mob_root.Parent
+				and any_enabled()
+				and not State.Context.Cancelled
 				and StateConfig.autofarm
 				and State.Humanoid.Health > 0
 				and os.clock() < fight_deadline
@@ -354,12 +375,18 @@ Manager.Add("quest_mobs", function()
 				State.Humanoid:Move(Vector3.zero, false)
 			end)
 
+			if State.Context.Cancelled or not StateConfig.autofarm or not any_enabled() or State.Humanoid.Health <= 0 then
+				break
+			end
+
 			if not mob.Parent and State.Humanoid.Health > 0 then
 				kills_here += 1
 				collect_mob_loot(last_pos)
-				console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
-				spawner_retry_at[entry.Spawner] = os.clock() + 15
-				Quests.Reset()
+				if not State.Context.Cancelled and StateConfig.autofarm and any_enabled() and State.Humanoid.Health > 0 then
+					console.Log(`[Mobs] Defeated {entry.Mob} ({entry.Spawner}) in {entry.Field}`)
+					spawner_retry_at[entry.Spawner] = os.clock() + 15
+					Quests.Reset()
+				end
 			else
 				spawner_retry_at[entry.Spawner] = os.clock() + 25
 				break

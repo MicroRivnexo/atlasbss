@@ -59,7 +59,11 @@ const function pick_field(): string?
 			not best_field
 			or points > best_points
 			or (points == best_points and field == current_field and best_field ~= current_field)
-			or (points == best_points and field == best_field and data.End < best_end)
+			or (
+				points == best_points
+				and (field == current_field) == (best_field == current_field)
+				and (data.End < best_end or (data.End == best_end and field < best_field))
+			)
 		then
 			best_field = field
 			best_points = points
@@ -112,7 +116,22 @@ Manager.Add("combococonutfield", function()
 end)
 
 const function refresh()
-	const enabled = StateConfig.combo and StateConfig.combo_field and next(Bucket) ~= nil
+	const now = os.clock()
+	local has_live = false
+	for pos, data in Bucket do
+		if data.End > now then
+			has_live = true
+		else
+			Bucket[pos] = nil
+		end
+	end
+
+	const enabled = StateConfig.combo and StateConfig.combo_field and has_live
+	if StateConfig.combo and has_live then
+		Manager.EnabledTasks.combo = true
+	elseif not StateConfig.combo then
+		Manager.EnabledTasks.combo = nil
+	end
 	Manager.Cancel("combococonutfield", enabled, State.Task1, "Cancelled", true)
 end
 

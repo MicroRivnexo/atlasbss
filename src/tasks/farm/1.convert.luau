@@ -1,6 +1,7 @@
 const Types = require("@s/types")
 const Manager = require("@s/core/manager")
-const StateConfig = require("@s/core/config").State
+const Config = require("@s/core/config")
+const StateConfig = Config.State
 
 const Remotes = require("@s/remotes")
 const Cache = Remotes.Cache
@@ -21,9 +22,37 @@ const RunService = Services.RunService
 const Player = Services.LocalPlayer
 
 local lastfull: number?
+local convert_retry_at = 0
+local convert_retry_profile: string?
+local convert_retry_hive: any = nil
+
+const function clear_convert_retry()
+	convert_retry_at = 0
+	convert_retry_profile = nil
+	convert_retry_hive = nil
+end
+
+Config.OnChange("convert_wait", function()
+	lastfull = nil
+end)
+Config.OnChange("autofarm", clear_convert_retry)
+Config.OnChange("convert_honey", clear_convert_retry)
+Config.OnChange("convert_balloon", clear_convert_retry)
+
+const function get_balloon_pollen(balloon: any): number?
+	if type(balloon) == "table" and type(balloon.Pollen) == "number" then
+		return balloon.Pollen
+	end
+	return nil
+end
+
 const function get_bag_percentage(): number
 	const pollen = Player.CoreStats.Pollen.Value
 	const capacity = Player.CoreStats.Capacity.Value
+	if capacity <= 0 then
+		lastfull = nil
+		return 0
+	end
 	const percentage = pollen / capacity * 100
 
 	if StateConfig.convert_wait then
@@ -34,16 +63,23 @@ const function get_bag_percentage(): number
 		elseif percentage < full_at then
 			lastfull = nil
 		end
+	else
+		lastfull = nil
 	end
 
 	return percentage
 end
 
 const function reset()
+	const old_char = State.Character
 	State.Humanoid.Health = 0
-	Player.CharacterAdded:Wait()
-	Context.Cancelled = nil
-	task.wait(1)
+	const deadline = os.clock() + 10
+	while State.Character == old_char and os.clock() < deadline do
+		RunService.Heartbeat:Wait()
+	end
+	if State.Humanoid.Health > 0 then
+		task.wait(0.5)
+	end
 end
 
 const function whirligig(times: Types.CacheNumberMap): boolean
@@ -147,6 +183,9 @@ const function prepare_balloon(instant: boolean?, character: Model, times: Types
 
 	if instant and StateConfig.convert_reset then
 		reset()
+		if State.Humanoid.Health <= 0 or Context.Cancelled then
+			return "restart"
+		end
 	elseif instant and StateConfig.convert_instant and StateConfig.convert_allowed_instants.Whirligig then
 		whirligig(times or Cache().PlayerActiveTimes)
 	end
@@ -234,7 +273,6 @@ const function should_convert(instant: boolean?, converting: boolean?): ("honey"
 		and bag_percentage >= StateConfig.convert_honey_at
 		and (
 			not StateConfig.convert_field
-			or lastfull == 0
 			or State.FieldName and FindField(root.Position) == State.FieldName
 			or (root.Position - Shops.MasterRoomShop).Magnitude < 20
 		)
@@ -250,6 +288,9 @@ const function should_convert(instant: boolean?, converting: boolean?): ("honey"
 
 			if StateConfig.convert_reset then
 				reset()
+				if State.Humanoid.Health <= 0 or Context.Cancelled then
+					return "restart"
+				end
 			end
 
 			return "honey"
@@ -262,17 +303,27 @@ end
 local hive: typeof(workspace.Honeycombs.Hive1)?
 
 Manager.Add("convert", function(context, rbc: boolean?)
-	if not hive then
-		hive = Player.Honeycomb.Value
+	hive = Player.Honeycomb.Value or hive
+
+	if
+		not rbc
+		and convert_retry_at > 0
+		and (convert_retry_profile ~= State.ActiveConfig or (hive ~= nil and convert_retry_hive ~= hive))
+	then
+		clear_convert_retry()
+	end
+
+	if not rbc and os.clock() < convert_retry_at then
+		return true
 	end
 
 	if not hive or (not rbc and not StateConfig.convert_honey and not StateConfig.convert_balloon) then
 		return true
 	end
 
-	const phase = hive.Phase
-	const platform = hive.Platform.Value
-	const item = should_convert(true, phase.Value ~= "Idle")
+	const init_phase = hive.Phase
+	const init_platform = hive.Platform.Value
+	const item = should_convert(true, init_phase.Value ~= "Idle")
 
 	if not item and not rbc then
 		return true
@@ -284,11 +335,126 @@ Manager.Add("convert", function(context, rbc: boolean?)
 	end
 
 	const console = assert(State.Console)
+	if not init_platform then
+		console.Warn("Convert paused: hive platform missing")
+		convert_retry_at = os.clock() + 30
+		convert_retry_profile = State.ActiveConfig
+		convert_retry_hive = hive
+		return true
+	end
+
 	console.Status(true, "Converting", if rbc then "honey for rbc" else item)
 
+	local arrived = false
+	local min_bag_pollen = Player.CoreStats.Pollen.Value
+	local last_progress = os.clock()
+	local previous_balloon: number? = nil
+	local net_low_balloon: number? = nil
+	local falling = false
+	local refill_bounces = 0
+
 	while should_convert(nil, true) and RunService.Heartbeat:Wait() do
+		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
+			return false
+		end
+		if not rbc and not StateConfig.convert_honey and not StateConfig.convert_balloon then
+			return true
+		end
+
+		hive = Player.Honeycomb.Value
+		if not hive then
+			console.Warn("Convert paused: hive lost")
+			convert_retry_at = os.clock() + 30
+			convert_retry_profile = State.ActiveConfig
+			convert_retry_hive = nil
+			return true
+		end
+
 		if not Move(Player.SpawnPos.Value.Position, "Hive") then
 			return false
+		end
+
+		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
+			return false
+		end
+		if not rbc and not StateConfig.convert_honey and not StateConfig.convert_balloon then
+			return true
+		end
+
+		-- Re-read hive, phase, platform, and convert condition AFTER Move (may have changed en route)
+		hive = Player.Honeycomb.Value
+		if not hive then
+			console.Warn("Convert paused: hive lost")
+			convert_retry_at = os.clock() + 30
+			convert_retry_profile = State.ActiveConfig
+			convert_retry_hive = nil
+			return true
+		end
+
+		const cur_phase = hive.Phase
+		const cur_platform = hive.Platform.Value
+		if not should_convert(nil, true) then
+			break
+		end
+
+		const cur_pollen = Player.CoreStats.Pollen.Value
+		const cur_balloon = if StateConfig.convert_balloon then Cache().HiveBalloon else nil
+		const cur_balloon_pollen = get_balloon_pollen(cur_balloon)
+
+		if not arrived then
+			arrived = true
+			min_bag_pollen = cur_pollen
+			previous_balloon = cur_balloon_pollen
+			net_low_balloon = cur_balloon_pollen
+			falling = false
+			refill_bounces = 0
+			last_progress = os.clock()
+		else
+			local made_progress = false
+			if cur_pollen < min_bag_pollen then
+				min_bag_pollen = cur_pollen
+				refill_bounces = 0
+				made_progress = true
+			end
+			if cur_balloon_pollen ~= nil then
+				if net_low_balloon == nil then
+					-- First observed balloon after arriving with none; anchor without resetting on nil flicker.
+					net_low_balloon = cur_balloon_pollen
+					previous_balloon = cur_balloon_pollen
+					falling = false
+				elseif cur_balloon_pollen < net_low_balloon then
+					-- Strict net reduction resets refill allowance regardless of cycle pattern.
+					net_low_balloon = cur_balloon_pollen
+					refill_bounces = 0
+					falling = true
+					previous_balloon = cur_balloon_pollen
+					made_progress = true
+				else
+					const rose = previous_balloon ~= nil and cur_balloon_pollen > previous_balloon
+					const dropping = previous_balloon ~= nil and cur_balloon_pollen < previous_balloon
+					if rose then
+						refill_bounces += 1
+						falling = false
+					elseif dropping then
+						-- Allow sustained downward drainage after a single refill, not repeated bounces with zero net progress.
+						if falling and refill_bounces <= 1 then
+							made_progress = true
+						end
+						falling = true
+					end
+					previous_balloon = cur_balloon_pollen
+				end
+			end
+
+			if made_progress then
+				last_progress = os.clock()
+			elseif os.clock() - last_progress >= 15 then
+				console.Warn("Convert paused 30s: no progress at hive")
+				convert_retry_at = os.clock() + 30
+				convert_retry_profile = State.ActiveConfig
+				convert_retry_hive = hive
+				return true
+			end
 		end
 
 		--[[ if webhook.hourstart and webhook.laststatus ~= 2 and (atlas.webhook.graph or atlas.webhook.dashboard) then
@@ -311,14 +477,18 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			end
 		end
 
-		if platform and phase.Value == "Idle" then
-			Remotes.Button("Hives", nil, Player, platform)
+		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
+			return false
+		end
+
+		if cur_platform and cur_phase.Value == "Idle" then
+			Remotes.Button("Hives", nil, Player, cur_platform)
 
 			WaitWhile(function()
-				return phase.Value == "Idle"
+				return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
 			end, 2)
 
-			if phase.Value == "Idle" then
+			if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
 				console.Error("Failed to press convert button")
 			end
 		end
@@ -328,15 +498,15 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		end
 
 		WaitWhile(function()
-			return not Context.Cancelled
+			return not Context.Cancelled and not Context.Cancelled2
 		end, 1)
 	end
 
 	WaitWhile(function()
-		return not Context.Cancelled
+		return not Context.Cancelled and not Context.Cancelled2
 	end, 5)
 
-	return not Context.Cancelled
+	return not Context.Cancelled and not Context.Cancelled2
 end, true, { "ComboField", "NoField", "SkipConvert" })
 
 Manager.EnabledTasks.convert = true

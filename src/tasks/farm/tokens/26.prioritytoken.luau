@@ -40,7 +40,7 @@ Manager.Add("prioritytoken", function(context)
 
 			if
 				nearestd and distance >= nearestd
-				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
+				or not CheckRange(pos, context.Origin, context.Range)
 				or context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
 				continue
@@ -76,7 +76,7 @@ Manager.Add("prioritytoken", function(context)
 
 			if
 				nearestd and distance >= nearestd
-				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
+				or not CheckRange(pos, context.Origin, context.Range)
 				or context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
 				continue

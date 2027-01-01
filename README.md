@@ -10,11 +10,22 @@
     <a href="https://discord.gg/KevBAZ3SE9"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Join the Discord" /></a>
   </p>
 
-```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"))()
-```
+  <p>
+    <a href="https://raw.githubusercontent.com/MicroRivnexo/atlasbss/builds/beta.luau"><strong>Download Atlas Beta</strong></a>
+    · <a href="https://github.com/MicroRivnexo/atlasbss/releases">Release notes and previous builds</a>
+    · <a href="https://github.com/Chris12089/atlasbss">Original project</a>
+  </p>
 
 </div>
+
+## Robo Bear’s Party Cake
+
+1. Enable **Autofarm** and **RBC → RBC Recommendations**.
+2. Open **Party Cake (Beesmas 2026)**. Set your Robo Pass and Cog limits. Gumdrops require a separate switch and limit. A limit of zero blocks spending that resource.
+3. Optional purchases are off by default. In **Upgrade Settings**, use **Buy Extra Upgrades (Party Cake)** and **Only Listed Upgrades** to restrict extras to your list. Quest upgrades Autocomplete and DDoS still use the same Cog budget.
+4. Press **Start Party Cake Session** and confirm the displayed limits. To raise a limit, stop the session and start a new one.
+
+Hand in the sticker and turn in the completed quest yourself. This beta still needs in-game testing.
 
 ## Screenshots
 

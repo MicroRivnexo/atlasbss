@@ -96,7 +96,14 @@ Manager.Add("windy", function()
 	console.Status(nil, `Killing Lvl {lvl} Windy Bee in {field}`)
 	Field.Set(field, true)
 
-	while instance.Parent and root.Parent and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while
+		instance.Parent
+		and root.Parent
+		and StateConfig.autofarm
+		and StateConfig.windy
+		and not Context.Cancelled
+		and RunService.Heartbeat:Wait()
+	do
 		const current_field = Field.Find(root.Position)
 		if current_field and current_field ~= State.FieldName then
 			Field.Set(current_field, true)

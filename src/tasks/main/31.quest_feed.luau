@@ -79,8 +79,99 @@ const BUY_RETRY_COOLDOWN = 60
 
 local last_action = 0
 local buy_retry_at = 0
+local feed_revision = 0
 
 const rj_skip_until: { [string]: number } = {}
+const pending_rj_verify: {
+	[string]: {
+		Eggs: number,
+		CellType: unknown,
+	}?,
+} = {}
+
+const function find_active_quest(target_quest: any): any?
+	if Quests.Refresh then
+		Quests.Refresh(true)
+	end
+	for _, q in Quests.State.Priority do
+		if
+			q == target_quest
+			or (q.Type == target_quest.Type and q.Title == target_quest.Title and q.Description == target_quest.Description)
+		then
+			return q
+		end
+	end
+	return nil
+end
+
+const function is_quest_still_active(target_quest: any): boolean
+	return find_active_quest(target_quest) ~= nil
+end
+
+const function get_feed_needed(quest: any): number
+	const cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
+	const prog = quest.Progress
+	const cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
+	const goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or quest.Amount or 0
+	return goal - cur
+end
+
+const function get_rj_blocking_reason(settings: any): string?
+	if type(settings) ~= "table" then
+		return "player settings unavailable (refusing to modify RollTo* settings)"
+	end
+
+	const blocking: { string } = {}
+	for _, key in { "RollToLegendary", "RollToMythic", "RollToMutation", "RollToGifted" } do
+		if settings[key] == true then
+			table.insert(blocking, key)
+		end
+	end
+	for _, key in { "RollToBeeType", "RollToRarity", "RollToMutationType" } do
+		const v = settings[key]
+		if type(v) == "string" and string.find(v, "%S") ~= nil then
+			table.insert(blocking, key)
+		elseif type(v) == "table" and next(v) ~= nil then
+			table.insert(blocking, key)
+		end
+	end
+
+	if #blocking > 0 then
+		return `disable {table.concat(blocking, ", ")} first`
+	end
+	return nil
+end
+
+const function is_rj_cell_pending(cell_key: string, eggs_count: number, cell_type: unknown): boolean
+	const pending = pending_rj_verify[cell_key]
+	if not pending then
+		return false
+	end
+	-- Do NOT clear on profile change or receiving more Royal Jelly; require cell transformation or decreased RJ count
+	if (cell_type ~= nil and cell_type ~= pending.CellType) or eggs_count < pending.Eggs then
+		pending_rj_verify[cell_key] = nil
+		return false
+	end
+	return true
+end
+
+const function has_any_pending_rj(honeycomb: any, eggs_count: number): boolean
+	local any_pending = false
+	for key, pending in table.clone(pending_rj_verify) do
+		if not pending then
+			continue
+		end
+		const col_k, row_k = string.match(key, "^([^,]+),([^,]+)$")
+		const cell = if col_k and row_k and type(honeycomb) == "table" and type(honeycomb[col_k]) == "table"
+			then honeycomb[col_k][row_k]
+			else nil
+		const cell_type = if type(cell) == "table" then cell.Type else nil
+		if is_rj_cell_pending(key, eggs_count, cell_type) then
+			any_pending = true
+		end
+	end
+	return any_pending
+end
 
 const function normalize_item(raw: string): string
 	local cleaned = string.gsub(raw, "^%s*[Aa]ny%s+", "")
@@ -108,6 +199,21 @@ const function is_gifted(cell: any): boolean
 		end
 	end
 	return false
+end
+
+const function is_rj_cell_allowed(cell: any, blacklist: { [string]: boolean? }): boolean
+	if type(cell) ~= "table" or type(cell.Type) ~= "string" then
+		return false
+	end
+	const bee_type = cell.Type
+	return ALLOWED_RJ_BEES[bee_type] == true
+		and not is_gifted(cell)
+		and not blacklist[bee_type .. "Bee"]
+		and not blacklist[bee_type]
+end
+
+const function get_autofarm_version(): number
+	return if Config.GetVersion then Config.GetVersion("autofarm") else 0
 end
 
 const function move_to_hive(): boolean
@@ -219,13 +325,7 @@ const function find_rj_cell(): (number?, number?, string?, string?)
 			if skip_at and now < skip_at then
 				continue
 			end
-			const bee_type = cell.Type
-			if
-				ALLOWED_RJ_BEES[bee_type]
-				and not is_gifted(cell)
-				and not blacklist[bee_type .. "Bee"]
-				and not blacklist[bee_type]
-			then
+			if is_rj_cell_allowed(cell, blacklist) then
 				const col, row = parse_col_row(col_key, row_key)
 				if col and row then
 					return col, row, col_key, row_key
@@ -237,20 +337,26 @@ const function find_rj_cell(): (number?, number?, string?, string?)
 	return nil, nil, nil, nil
 end
 
-const function buy_treats(amount: number): boolean
-	if amount <= 0 or os.clock() < buy_retry_at then
+const function buy_treats(target_level: number, target_quest: any, start_profile: string, start_rev: number): boolean
+	if os.clock() < buy_retry_at then
 		return false
 	end
 
 	const data = Remotes.Cache() :: any
+	const init_owned = tonumber(data.Eggs and data.Eggs.Treat) or 0
+	const _, _, _, _, init_needed = find_level_cell(target_level)
+	const init_amount = (init_needed or 0) - init_owned
+	if init_amount <= 0 then
+		return false
+	end
 	const honey = tonumber(data.Honey) or 0
-	if honey < amount * TREAT_COST then
+	if honey < init_amount * TREAT_COST then
 		return false
 	end
 
 	const console = assert(State.Console)
-	console.Status(nil, `Auto Quest: Buying x{amount} Treats`)
-	console.Log(`[Quest] Buying x{amount} Treats (cost: {amount * TREAT_COST} honey)`)
+	console.Status(nil, `Auto Quest: Buying x{init_amount} Treats`)
+	console.Log(`[Quest] Buying x{init_amount} Treats (cost: {init_amount * TREAT_COST} honey)`)
 
 	if not Movement.Move(Shops.TreatShop, "Treat Shop") then
 		buy_retry_at = os.clock() + 15
@@ -258,13 +364,41 @@ const function buy_treats(amount: number): boolean
 		return false
 	end
 
-	const before = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Treat) or 0
 	task.wait(0.25)
-	const ok = Remotes.Event.ItemPackageEvent("Purchase", {
+	if
+		State.Context.Cancelled
+		or not StateConfig.autofarm
+		or not StateConfig.quest_enabled
+		or not StateConfig.quest_level_bees
+		or not StateConfig.quest_treats
+		or State.Humanoid.Health <= 0
+		or State.ActiveConfig ~= start_profile
+		or feed_revision ~= start_rev
+		or not is_quest_still_active(target_quest)
+	then
+		return false
+	end
+
+	const fresh_data = Remotes.Cache() :: any
+	const before = tonumber(fresh_data.Eggs and fresh_data.Eggs.Treat) or 0
+	const _, _, _, _, fresh_needed = find_level_cell(target_level)
+	const amount = (fresh_needed or 0) - before
+	if amount <= 0 then
+		return false
+	end
+	if (tonumber(fresh_data.Honey) or 0) < amount * TREAT_COST then
+		return false
+	end
+	const call_ok, ok = pcall(Remotes.Event.ItemPackageEvent, "Purchase", {
 		Category = "Eggs",
 		Type = "Treat",
 		Amount = amount,
 	})
+	if not call_ok then
+		buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
+		console.Warn(`[Quest] Treat purchase ambiguous (cooldown 60s): {tostring(ok)}`)
+		return false
+	end
 	task.wait(0.3)
 
 	const after = tonumber((Remotes.Cache().Eggs :: { [string]: number? }).Treat) or 0
@@ -312,11 +446,7 @@ Manager.Add("quest_feed", function()
 				continue
 			end
 
-			const cur_s, goal_s = string.match(string.gsub(quest.Description, ",", ""), "(%d+)%s*/%s*(%d+)")
-			const prog = quest.Progress
-			const cur = (if prog and type(prog[2]) == "number" then prog[2] else nil) or tonumber(cur_s) or 0
-			const goal = (if prog and type(prog[3]) == "number" then prog[3] else nil) or tonumber(goal_s) or quest.Amount or 0
-			const needed = goal - cur
+			const needed = get_feed_needed(quest)
 			if needed <= 0 or (eggs[item] or 0) < needed then
 				continue
 			end
@@ -326,14 +456,41 @@ Manager.Add("quest_feed", function()
 				continue
 			end
 
+			const start_profile = State.ActiveConfig
+			const start_rev = feed_revision
+			const start_af_ver = get_autofarm_version()
 			if not move_to_hive() then
 				return false
 			end
 
+			if
+				State.Context.Cancelled
+				or not StateConfig.autofarm
+				or get_autofarm_version() ~= start_af_ver
+				or not StateConfig.quest_enabled
+				or not StateConfig.quest_feed_bees
+				or State.Humanoid.Health <= 0
+				or State.ActiveConfig ~= start_profile
+				or feed_revision ~= start_rev
+			then
+				return false
+			end
+
+			const fresh_quest = find_active_quest(quest)
+			if not fresh_quest then
+				return false
+			end
+
+			const fresh_needed = get_feed_needed(fresh_quest)
+			const fresh_eggs = Remotes.Cache().Eggs :: { [string]: number? }
+			if fresh_needed <= 0 or type(fresh_eggs) ~= "table" or (fresh_eggs[item] or 0) < fresh_needed then
+				continue
+			end
+
 			last_action = os.clock()
-			console.Status(true, `Auto Quest: Feeding x{needed} {item} to bee at {col_key},{row_key}`)
-			console.Log(`[Quest] Feed: {quest.Title} | x{needed} {item} -> {col_key},{row_key} | {quest.Description}`)
-			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, needed, false)
+			console.Status(true, `Auto Quest: Feeding x{fresh_needed} {item} to bee at {col_key},{row_key}`)
+			console.Log(`[Quest] Feed: {fresh_quest.Title} | x{fresh_needed} {item} -> {col_key},{row_key} | {fresh_quest.Description}`)
+			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, item, fresh_needed, false)
 			console.Log(`[Quest] Feed result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
@@ -351,13 +508,15 @@ Manager.Add("quest_feed", function()
 				continue
 			end
 
+			const start_profile = State.ActiveConfig
+			const start_rev = feed_revision
+			const start_af_ver = get_autofarm_version()
 			const owned = eggs.Treat or 0
 			if owned < treats_needed then
 				if not StateConfig.quest_treats then
 					continue
 				end
-				const missing = treats_needed - owned
-				if not buy_treats(missing) then
+				if not buy_treats(target_level, quest, start_profile, start_rev) then
 					continue
 				end
 			end
@@ -366,10 +525,41 @@ Manager.Add("quest_feed", function()
 				return false
 			end
 
+			if
+				State.Context.Cancelled
+				or not StateConfig.autofarm
+				or get_autofarm_version() ~= start_af_ver
+				or not StateConfig.quest_enabled
+				or not StateConfig.quest_level_bees
+				or State.Humanoid.Health <= 0
+				or State.ActiveConfig ~= start_profile
+				or feed_revision ~= start_rev
+			then
+				return false
+			end
+
+			const fresh_quest = find_active_quest(quest)
+			if not fresh_quest then
+				return false
+			end
+
+			const fresh_col, fresh_row, fresh_col_key, fresh_row_key, fresh_treats_needed = find_level_cell(target_level)
+			const fresh_eggs = Remotes.Cache().Eggs :: { [string]: number? }
+			if
+				not fresh_col
+				or not fresh_row
+				or not fresh_treats_needed
+				or fresh_treats_needed <= 0
+				or type(fresh_eggs) ~= "table"
+				or (fresh_eggs.Treat or 0) < fresh_treats_needed
+			then
+				continue
+			end
+
 			last_action = os.clock()
-			console.Status(true, `Auto Quest: Feeding x{treats_needed} Treats to level bee at {col_key},{row_key}`)
-			console.Log(`[Quest] Level: {quest.Title} | lvl {target_level}, x{treats_needed} Treats -> {col_key},{row_key}`)
-			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "Treat", treats_needed, false)
+			console.Status(true, `Auto Quest: Feeding x{fresh_treats_needed} Treats to level bee at {fresh_col_key},{fresh_row_key}`)
+			console.Log(`[Quest] Level: {fresh_quest.Title} | lvl {target_level}, x{fresh_treats_needed} Treats -> {fresh_col_key},{fresh_row_key}`)
+			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(fresh_col, fresh_row, "Treat", fresh_treats_needed, false)
 			console.Log(`[Quest] Level result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
 			if ok then
 				task.wait(0.25)
@@ -381,30 +571,114 @@ Manager.Add("quest_feed", function()
 				continue
 			end
 
-			const col, row, col_key, row_key = find_rj_cell()
-			if not col or not row then
+			const init_cache = Remotes.Cache() :: any
+			const honeycomb_before = init_cache.Honeycomb
+			const before_eggs = eggs.RoyalJelly or 0
+			if has_any_pending_rj(honeycomb_before, before_eggs) then
 				continue
 			end
 
-			last_action = os.clock()
-			console.Status(true, `Auto Quest: Using Royal Jelly on bee at {col_key},{row_key}`)
-			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {col_key},{row_key} | {quest.Description}`)
-			Remotes.Event.PlayerSettingsEvent("RollToLegendary", false)
-			Remotes.Event.PlayerSettingsEvent("RollToMythic", false)
-			Remotes.Event.PlayerSettingsEvent("RollToMutation", false)
-			Remotes.Event.PlayerSettingsEvent("RollToGifted", false)
+			const col, row, col_key, row_key = find_rj_cell()
+			if not col or not row or not col_key or not row_key then
+				continue
+			end
 
+			const cell_key = `{col_key},{row_key}`
+			const cell_before = if type(honeycomb_before) == "table"
+					and type(honeycomb_before[col_key]) == "table"
+				then honeycomb_before[col_key][row_key]
+				else nil
+			const before_type = if type(cell_before) == "table" then cell_before.Type else nil
+
+			const block_reason = get_rj_blocking_reason(init_cache.Settings)
+			if block_reason then
+				console.Log(`[Quest] RJ skipped: {block_reason}`)
+				rj_skip_until[cell_key] = os.clock() + 30
+				continue
+			end
+
+			const start_profile = State.ActiveConfig
+			const start_rev = feed_revision
+			const start_af_ver = get_autofarm_version()
 			if not move_to_hive() then
 				return false
 			end
 
-			const new_count, ok, extra = Remotes.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false)
+			if
+				State.Context.Cancelled
+				or not StateConfig.autofarm
+				or get_autofarm_version() ~= start_af_ver
+				or not StateConfig.quest_enabled
+				or not StateConfig.quest_rj
+				or State.Humanoid.Health <= 0
+				or State.ActiveConfig ~= start_profile
+				or feed_revision ~= start_rev
+			then
+				return false
+			end
+
+			const fresh_quest = find_active_quest(quest)
+			if not fresh_quest then
+				return false
+			end
+
+			const fresh_cache = Remotes.Cache() :: any
+			const fresh_eggs = fresh_cache.Eggs
+			const fresh_rj_count = if type(fresh_eggs) == "table" then (fresh_eggs.RoyalJelly or 0) else 0
+			if fresh_rj_count < 1 then
+				continue
+			end
+
+			const fresh_honeycomb = fresh_cache.Honeycomb
+			if has_any_pending_rj(fresh_honeycomb, fresh_rj_count) then
+				continue
+			end
+
+			const fresh_cell = if type(fresh_honeycomb) == "table"
+					and type(fresh_honeycomb[col_key]) == "table"
+				then fresh_honeycomb[col_key][row_key]
+				else nil
+			if not is_rj_cell_allowed(fresh_cell, StateConfig.quest_rj_bee_bl) then
+				continue
+			end
+			if fresh_cell.Type ~= before_type then
+				continue
+			end
+
+			const fresh_block_reason = get_rj_blocking_reason(fresh_cache.Settings)
+			if fresh_block_reason then
+				console.Log(`[Quest] RJ skipped after move: {fresh_block_reason}`)
+				rj_skip_until[cell_key] = os.clock() + 30
+				continue
+			end
+
+			last_action = os.clock()
+			console.Status(true, `Auto Quest: Using Royal Jelly on bee at {cell_key}`)
+			console.Log(`[Quest] RJ: {quest.Title} | RoyalJelly -> {cell_key} | {quest.Description}`)
+
+			const call_ok, new_count, ok, extra =
+				pcall(Remotes.Event.ConstructHiveCellFromEgg, col, row, "RoyalJelly", 1, false)
+			if not call_ok then
+				pending_rj_verify[cell_key] = {
+					Eggs = fresh_rj_count,
+					CellType = fresh_cell.Type,
+				}
+				console.Warn(`[Quest] RJ result ambiguous (locked until verified): {tostring(new_count)}`)
+				return true
+			end
+
 			console.Log(`[Quest] RJ result: ok={tostring(ok)}, count={tostring(new_count)}, extra={tostring(extra)}`)
-			if ok then
+			if ok == true then
 				task.wait(0.25)
 				Quests.Reset()
+			elseif ok == nil then
+				pending_rj_verify[cell_key] = {
+					Eggs = fresh_rj_count,
+					CellType = fresh_cell.Type,
+				}
+				console.Warn(`[Quest] RJ result unknown (locked until verified): {cell_key}`)
 			else
-				rj_skip_until[`{col_key},{row_key}`] = os.clock() + 30
+				rj_skip_until[cell_key] = os.clock() + 30
 			end
 			return true
 		end
@@ -414,6 +688,7 @@ Manager.Add("quest_feed", function()
 end)
 
 const function refresh()
+	feed_revision += 1
 	last_action = 0
 	buy_retry_at = 0
 	Quests.Reset()

@@ -23,7 +23,28 @@ export type EggTypes = {
 	},
 }
 
+export type RoboBearQuest = { Tasks: { { [string]: any } }, Reward: number, StartValues: { number }? }
+export type RoboBearLog = { ActiveChallenge: { [string]: any }? }
+export type RoboBearInbound = {
+	RoboBearBeeSelect: (slots: { { number | string } }, second: unknown, third: unknown) -> (),
+	RoboBearUpgradeSelect: (offers: { "None" | { string | number | boolean } }, second: unknown) -> (),
+	RoboBearQuestSelect: (options: { RoboBearQuest }, rerollLimit: number) -> (),
+	RoboBearRoundStart: (challenges: RoboBearLog, serverTime: number) -> (),
+	RoboBearRoundEnd: (challenges: RoboBearLog, rewards: { unknown }?) -> (),
+	RoboBearChallengeEnd: (challenges: RoboBearLog, result: { Rewards: { unknown } }) -> (),
+}
+
 export type Events = {
+	-- Protocol types only. The RBC observer never invokes these.
+	RoboBearBeeSelect: (index: number) -> (),
+	RoboBearUpgradeSelect: (index: number) -> (),
+	RoboBearUpgradeLock: (index: number, locked: boolean) -> (),
+	RoboBearQuestSelect: (index: number) -> (),
+	RoboBearRoundStart: () -> (),
+	RoboBearClaimRewards: () -> (),
+	RoboBearReroll: () -> (),
+	RoboBearRoundEnd: (isQuit: boolean) -> (),
+
 	-- RemoteEvents
 	PlayerActivesCommand: (data: ItemData) -> (),
 	StickerPrinterActivate: (egg_name: string) -> (),

@@ -161,7 +161,13 @@ Manager.Add("mondo", function()
 		return false
 	end
 
-	while mondo.Parent and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
+	while
+		mondo.Parent
+		and StateConfig.autofarm
+		and StateConfig.mondo
+		and not Context.Cancelled
+		and RunService.Heartbeat:Wait()
+	do
 		Farm()
 	end
 

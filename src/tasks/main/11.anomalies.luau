@@ -39,19 +39,50 @@ const function swing_tool_once(next_dig: number): number
 	return now + delay_t
 end
 
+const ANOMALY_SPRINKLER_RETRY_COOLDOWN = 5
+const ANOMALY_SPRINKLER_UNCONFIRMED_COOLDOWN = 60
+local anomaly_sprinkler_retry_at = 0
+local anomaly_sprinkler_type: string? = nil
+local anomaly_sprinkler_field: string? = nil
+local anomaly_sprinkler_char: any = nil
+
 const function try_place_sprinkler(field_name: string, placed: boolean): boolean
+	const sprinkler_type = Remotes.Cache().EquippedSprinkler or ""
+	if
+		sprinkler_type ~= anomaly_sprinkler_type
+		or field_name ~= anomaly_sprinkler_field
+		or State.Character ~= anomaly_sprinkler_char
+	then
+		anomaly_sprinkler_type = sprinkler_type
+		anomaly_sprinkler_field = field_name
+		anomaly_sprinkler_char = State.Character
+		anomaly_sprinkler_retry_at = 0
+		placed = false
+	end
+
 	if placed then
 		return true
 	end
-	const has_sprinkler = (Remotes.Cache().EquippedSprinkler or "") ~= ""
-	if not has_sprinkler then
+	if sprinkler_type == "" then
 		return true
+	end
+	if os.clock() < anomaly_sprinkler_retry_at then
+		return false
 	end
 	if Field.Find(State.Root.Position) ~= field_name or State.Humanoid.FloorMaterial == Enum.Material.Air then
 		return false
 	end
+	const ok, res = pcall(Remotes.Event.PlayerActivesCommand, { Name = "Sprinkler Builder" })
+	if not ok or res == false then
+		anomaly_sprinkler_retry_at = os.clock() + ANOMALY_SPRINKLER_RETRY_COOLDOWN
+		return false
+	end
+	if res == nil then
+		-- Void RemoteEvent does not confirm placement; avoid spamming and do not cache SprinklersField permanently
+		anomaly_sprinkler_retry_at = os.clock() + ANOMALY_SPRINKLER_UNCONFIRMED_COOLDOWN
+		return false
+	end
 	State.SprinklersField = field_name
-	Remotes.Event.PlayerActivesCommand({ Name = "Sprinkler Builder" })
 	return true
 end
 

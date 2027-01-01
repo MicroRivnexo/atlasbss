@@ -14,7 +14,6 @@ const SecureCall = Remotes.SecureCall
 const Mask = require("@s/services").ReplicatedStorage.LocalBees
 
 const Websocket = require("@s/integrations/websocket")
-const RBCMobsToggle = require("@s/listeners/functions/rbc_mobs")
 
 OnChange("enable_websocket", Websocket.Connect)
 
@@ -26,7 +25,6 @@ end)
 
 do -- Anti Lag
 	OnChange("hide_bees", function(value)
-		RBCMobsToggle(value)
 		const LocalBees = Remotes.LocalBees
 		const fn = LocalBees.UpdateAppearance
 

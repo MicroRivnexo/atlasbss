@@ -483,6 +483,11 @@ local function scan(node: any)
 			assert(not seen[id], `Duplicate ID: {id}`)
 			seen[id] = true
 			table.insert(entries, { id = id, type_str = type_str })
+			-- The upgrade modal stores its numeric limits outside the regular dropdown.
+			if id == "rbc_upgrade_selected" then
+				seen.rbc_upgrade_max_stacks = true
+				table.insert(entries, { id = "rbc_upgrade_max_stacks", type_str = "{ [string]: number? }" })
+			end
 		end
 		return
 	end

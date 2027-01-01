@@ -54,6 +54,52 @@ const function FollowPlayer()
 	})
 end
 
+const function is_valid_https_url(url: unknown): boolean
+	if type(url) ~= "string" or url == "" then
+		return false
+	end
+	if string.find(url, "[%s%c]") ~= nil then
+		return false
+	end
+	if string.sub(url, 1, 8) ~= "https://" then
+		return false
+	end
+	const rest = string.sub(url, 9)
+	const authority = string.match(rest, "^([^/%?#]+)")
+	if not authority or authority == "" then
+		return false
+	end
+	if string.find(authority, "@", 1, true) ~= nil then
+		return false
+	end
+	local host, port_str = string.match(authority, "^([^:]+):(.*)$")
+	if host then
+		if port_str == "" or string.match(port_str, "^%d+$") == nil then
+			return false
+		end
+		const port = tonumber(port_str)
+		if not port or port < 1 or port > 65535 then
+			return false
+		end
+	else
+		host = authority
+	end
+	if host == "" or string.match(host, "^[A-Za-z0-9%.%-]+$") == nil then
+		return false
+	end
+	for label in string.gmatch(host .. ".", "([^%.]*)%.") do
+		if
+			label == ""
+			or string.match(label, "^[A-Za-z0-9%-]+$") == nil
+			or string.sub(label, 1, 1) == "-"
+			or string.sub(label, -1) == "-"
+		then
+			return false
+		end
+	end
+	return true
+end
+
 const function clear_follow()
 	StateFollow.Field = nil
 	StateFollow.Following = nil
@@ -85,9 +131,10 @@ const function connect()
 		return false
 	end
 
-	socket.OnMessage:Connect(function(message)
+	const current_socket = r
+	current_socket.OnMessage:Connect(function(message)
 		-- stylua: ignore
-		if not State.Active then return end
+		if not State.Active or socket ~= current_socket then return end
 		const char = string.sub(message, 1, 1)
 
 		if char == "{" then
@@ -110,22 +157,27 @@ const function connect()
 
 				if FieldNames[content.field] and not StateConfig.follow_fields_bl[content.field] then
 					StateFollow.Field = content.field
+				else
+					StateFollow.Field = nil
 				end
 			elseif content.type == "follow_stop" then
-				StateFollow.Following = nil
+				clear_follow()
 			elseif content.type == "followed" then
 				StateFollow.Followed = content.value
 			elseif content.type == "planter_times" then
 				--todo plantersdata.timers = content.data
 			end
 
-			if socket then
-				socket:Send(HttpService:JSONEncode({
+			if socket == current_socket then
+				current_socket:Send(HttpService:JSONEncode({
 					_id = content._id,
 					type = "ack",
 				}))
 			end
 		elseif char == "g" then
+			if not StateConfig.webhook_graph or not is_valid_https_url(StateConfig.webhook_graph_url) then
+				return
+			end
 			const json = HttpService:JSONEncode({
 				username = "Atlas BSS",
 				avatar_url = GetUrl("icon.png"),

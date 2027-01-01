@@ -40,11 +40,11 @@ return UI.Tab("Config", "rbxassetid://10747372167", {
 	}, { Right = true, Enabled_D = true }),
 
 	UI.Folder("Import & Export", {
-		UI.Label("Not saved/imported:"),
-		UI.Label("- Webhook URL, Dashboard API key"),
-		UI.Label("- Sticker discard and bq discard"),
+		UI.Label("Excluded from clipboard export/import:"),
+		UI.Label("- Webhook URLs, Disconnect ID, Dashboard key, PS Link"),
+		UI.Label("- Automation, spend, buy, delete, send & exclusion lists"),
 		UI.Button("Export config to clipboard", "config_export"),
-		UI.Label("This will replace your loaded config"),
+		UI.Label("Updates non-protected settings (missing keys stay as-is)"),
 		UI.TextBox("Import config", "config_import", nil, { Clear = true }),
 	}, { Right = true, Enabled_D = true }),
 })

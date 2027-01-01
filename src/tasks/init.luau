@@ -17,7 +17,14 @@ const Player = Services.LocalPlayer
 const RunService = Services.RunService
 
 const TASK_ERROR_INTERVAL = 1
+const TASK_ERROR_BACKOFF = 5
+const CRITICAL_FALLBACK: { [string]: boolean? } = {
+	movetofield = true,
+	convert = true,
+	avoidmobs = true,
+}
 const last_task_error: { [string]: number? } = {}
+const task_backoff_until: { [string]: number? } = {}
 
 const function should_skip(skip_conditions: { Types.TaskSkipCondition? }): boolean
 	for _, v in skip_conditions do
@@ -34,10 +41,17 @@ const function running(): boolean
 end
 
 const function run_task(data: Types.Task, fallback: boolean): (boolean | string)?
-	Context.Cancelled = nil
-	Context.Cancelled2 = nil
+	const backoff = task_backoff_until[data.Name]
+	if backoff and os.clock() < backoff then
+		if fallback and CRITICAL_FALLBACK[data.Name] then
+			return "abort"
+		end
+		return "skip"
+	end
 
+	const parent_priority = Context.Priority
 	if fallback then
+		Context.Cancelled2 = nil
 		State.Task2 = data
 		const prio = Manager.Priorities.movetofield
 
@@ -45,6 +59,8 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 			State.Status = "farm"
 		end
 	else
+		Context.Cancelled = nil
+		Context.Cancelled2 = nil
 		State.Task1 = data
 		State.Task2 = nil
 	end
@@ -60,14 +76,16 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 
 	if fallback then
 		State.Task2 = nil
-		Context.Priority = nil
+		Context.Priority = parent_priority
 	end
 
 	if ok then
+		task_backoff_until[data.Name] = nil
 		return result
 	end
 
 	const now = os.clock()
+	task_backoff_until[data.Name] = now + TASK_ERROR_BACKOFF
 	const last = last_task_error[data.Name]
 
 	if not last or now - last >= TASK_ERROR_INTERVAL then
@@ -75,7 +93,7 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 
 		const shown, reason = pcall(function()
 			const notify = assert(State.Notify)
-			notify(`Task Error: {data.Name}`, tostring(result), { Type = "error", Persistent = true })
+			notify(`Task Error: {data.Name} (paused {TASK_ERROR_BACKOFF}s)`, tostring(result), { Type = "error", Persistent = true })
 		end)
 
 		if not shown then
@@ -83,7 +101,11 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 		end
 	end
 
-	return nil
+	if fallback and CRITICAL_FALLBACK[data.Name] then
+		return "abort"
+	end
+
+	return "skip"
 end
 
 const function run_fallback(): boolean
@@ -92,18 +114,21 @@ const function run_fallback(): boolean
 			return false
 		end
 
-		if
-			EnabledTasks[data.Name]
-			and not (data.SkipConditions and should_skip(data.SkipConditions))
-			and not run_task(data, true)
-		then
-			return false
+		if EnabledTasks[data.Name] and not (data.SkipConditions and should_skip(data.SkipConditions)) then
+			const result = run_task(data, true)
+			if not result or result == "abort" then
+				return false
+			end
 		end
 	end
 	return true
 end
 
 const function Farm(task_context: Types.Context?): boolean
+	if Context.Cancelled then
+		return false
+	end
+
 	table.clear(Context)
 
 	if task_context then
@@ -118,9 +143,13 @@ end
 const function Start()
 	Tasks.Add("farm", function()
 		while RunService.Heartbeat:Wait() do
-			if State.Humanoid.Health == 0 then
-				Player.CharacterAdded:Wait()
-				task.wait(1)
+			if State.Humanoid.Health <= 0 then
+				const old_char = State.Character
+				const deadline = os.clock() + 10
+				while State.Character == old_char and os.clock() < deadline do
+					RunService.Heartbeat:Wait()
+				end
+				task.wait(0.5)
 				continue
 			end
 
@@ -134,7 +163,7 @@ const function Start()
 
 					if
 						EnabledTasks[data.Name]
-						and (data.Name == "menus" or not IsPlayerFrozen())
+						and (data.Name == "menus" or data.Name == "party_cake" or not IsPlayerFrozen())
 						and not (data.SkipConditions and should_skip(data.SkipConditions))
 					then
 						-- stylua: ignore start

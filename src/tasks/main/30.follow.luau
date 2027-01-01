@@ -10,14 +10,25 @@ const StateFollow = require("@s/features/follow")
 const Websocket = require("@s/integrations/websocket")
 
 Manager.Add("follow", function(context)
+	if StateFollow.Field and StateConfig.follow_fields_bl[StateFollow.Field] then
+		StateFollow.Field = nil
+	end
+
 	if not StateFollow.Field or not StateFollow.Following then
 		const player = Players:FindFirstChild(StateConfig.follow)
 		const character = if player and player:IsA("Player") then player.Character else nil
 		const root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		const field = if root and root:IsA("BasePart") then Field.Find(root.Position) else nil
 
-		if field and field ~= StateFollow.Field and not StateConfig.follow_fields_bl[field] then
+		if not player or not root or not root:IsA("BasePart") then
+			StateFollow.Field = nil
+			if not player then
+				StateFollow.Following = nil
+			end
+		elseif field and not StateConfig.follow_fields_bl[field] then
 			StateFollow.Field = field
+		else
+			StateFollow.Field = nil
 		end
 	end
 
