@@ -19,9 +19,41 @@ const Farm = require("@s/tasks").Farm
 const Items = require("@s/listeners/state").Items
 
 const RUNE_RETRY_COOLDOWN = 30
+const RUNE_REACH_COOLDOWN = 5
+const RUNE_SPAWN_WAIT = 15
 const EVENT_LOG_THROTTLE = 5
 const BAMBOO_JUMP_COOLDOWN = 0.9
 const BAMBOO_STEP_DELAY = 0.45
+
+const ClickMask = ReplicatedStorage.ClickManager
+
+const function swing_tool_once(next_dig: number): number
+	const now = os.clock()
+	if now < next_dig then
+		return next_dig
+	end
+	State.StopDig = nil
+	pcall(Remotes.SecureCall, Remotes.LocalCollect.Run, ClickMask)
+	const ok, cd = pcall(Remotes.SecureCall, Remotes.LocalCollect.GetCollectorCooldown, ClickMask)
+	const delay_t = if ok and type(cd) == "number" then math.clamp(cd, 0.1, 1.0) else 0.35
+	return now + delay_t
+end
+
+const function try_place_sprinkler(field_name: string, placed: boolean): boolean
+	if placed then
+		return true
+	end
+	const has_sprinkler = (Remotes.Cache().EquippedSprinkler or "") ~= ""
+	if not has_sprinkler then
+		return true
+	end
+	if Field.Find(State.Root.Position) ~= field_name or State.Humanoid.FloorMaterial == Enum.Material.Air then
+		return false
+	end
+	State.SprinklersField = field_name
+	Remotes.Event.PlayerActivesCommand({ Name = "Sprinkler Builder" })
+	return true
+end
 
 const rune_retry_at: { [Instance]: number } = {}
 const active_bramble_pulses: { [number]: number } = {}
@@ -372,14 +404,14 @@ const function is_shape_button(text: unknown): boolean
 	return string.find(lower, "change", 1, true) ~= nil and string.find(lower, "shape", 1, true) ~= nil
 end
 
-const function try_activate_runes(): boolean
+const function try_activate_runes(): string?
 	if not StateConfig.runes_activate and not StateConfig.runes_change_shape then
-		return false
+		return nil
 	end
 
 	const folder = workspace:FindFirstChild("PlayerRunes")
 	if not folder then
-		return false
+		return nil
 	end
 
 	const now = os.clock()
@@ -427,9 +459,9 @@ const function try_activate_runes(): boolean
 		if not already_near then
 			const walk_target = Vector3.new(bp.X, math.max(bp.Y - 6, 4), bp.Z)
 			if not Movement.Move(walk_target, rune.Name) then
-				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — skipping 30s`)
-				rune_retry_at[rune] = now + RUNE_RETRY_COOLDOWN
-				return false
+				console.Log(`[Runes] Could not reach {rune.Name} near {rune_field or "?"} — retrying in {RUNE_REACH_COOLDOWN}s`)
+				rune_retry_at[rune] = now + RUNE_REACH_COOLDOWN
+				return nil
 			end
 			task.wait(0.3)
 		end
@@ -456,7 +488,7 @@ const function try_activate_runes(): boolean
 			console.Log(`[Runes] Press failed on {rune.Name}: {tostring(press_res)}`)
 			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
 			task.wait(1)
-			return true
+			return nil
 		end
 
 		if shape_btn2 then
@@ -497,19 +529,25 @@ const function try_activate_runes(): boolean
 				const act_ok, act_res = pcall(Remotes.Button, "Runes", false, Player, rune)
 				if not act_ok then
 					console.Log(`[Runes] Activate failed on {rune.Name}: {tostring(act_res)}`)
+					rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+					return nil
 				end
 				rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-				task.wait(1.5)
-				return true
+				task.wait(0.5)
+				return rune_field
 			end
+
+			rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
+			task.wait(0.5)
+			return nil
 		end
 
 		rune_retry_at[rune] = os.clock() + RUNE_RETRY_COOLDOWN
-		task.wait(if shape_btn2 then 0.5 else 1.5)
-		return true
+		task.wait(0.5)
+		return rune_field
 	end
 
-	return false
+	return nil
 end
 
 const function steer_to_shoot(target_pos: Vector3, max_air_speed: number, stop_radius: number)
@@ -768,6 +806,8 @@ const function farm_bramble_anomaly(folder: Instance): boolean
 		OneSprinkler = true,
 		Range = 32,
 	}
+	local sprinkler_placed = false
+	local next_dig = 0
 
 	while
 		folder.Parent
@@ -778,7 +818,8 @@ const function farm_bramble_anomaly(folder: Instance): boolean
 		and State.Humanoid.Health > 0
 		and os.clock() < deadline
 	do
-		State.StopDig = nil
+		next_dig = swing_tool_once(next_dig)
+		sprinkler_placed = try_place_sprinkler("Rose Field", sprinkler_placed)
 		const avoid, repel_x, repel_z, need_escape = collect_bramble_avoid(folder)
 
 		if need_escape and field_pos and field_size then
@@ -860,6 +901,8 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 	local current_step: Model? = nil
 	local landed_on_step_at: number? = nil
 	local step_jumped_at = 0
+	local sprinkler_placed = false
+	local next_dig = 0
 
 	while
 		minigame.Parent
@@ -870,11 +913,12 @@ const function farm_bamboo_anomaly(minigame: Instance): boolean
 		and State.Humanoid.Health > 0
 		and os.clock() < deadline
 	do
-		State.StopDig = nil
 		const now = os.clock()
 		const shoots, has_growing = scan_bamboo_shoots(minigame)
 
 		if has_growing then
+			next_dig = swing_tool_once(next_dig)
+			sprinkler_placed = try_place_sprinkler("Bamboo Field", sprinkler_placed)
 			loot_wait_until = nil
 			current_step = nil
 			landed_on_step_at = nil
@@ -1055,10 +1099,42 @@ Manager.Add("anomalies", function()
 	end
 
 	if StateConfig.runes_activate or StateConfig.runes_change_shape then
-		if try_activate_runes() and StateConfig.anomalies_farm and StateConfig.anomalies_bamboo then
-			const bamboo = get_bamboo_minigame()
-			if bamboo then
-				return farm_bamboo_anomaly(bamboo)
+		const activated_field = try_activate_runes()
+		if activated_field and StateConfig.anomalies_farm then
+			const wait_bamboo = activated_field == "Bamboo Field" and StateConfig.anomalies_bamboo
+			const wait_rose = activated_field == "Rose Field" and StateConfig.anomalies_rose
+			if wait_bamboo or wait_rose then
+				const console = assert(State.Console)
+				console.Status(true, `Waiting for {activated_field} Anomaly`)
+				console.Log(`[Runes] Activated near {activated_field} — waiting up to {RUNE_SPAWN_WAIT}s for anomaly spawn`)
+
+				Field.Set(activated_field, true)
+				if Field.Find(State.Root.Position) ~= activated_field and State.FieldPosition then
+					Movement.Move(State.FieldPosition, activated_field)
+				end
+
+				const wait_end = os.clock() + RUNE_SPAWN_WAIT
+				while
+					os.clock() < wait_end
+					and not Context.Cancelled
+					and StateConfig.autofarm
+					and StateConfig.anomalies_farm
+					and State.Humanoid.Health > 0
+				do
+					if wait_bamboo then
+						const bamboo = get_bamboo_minigame()
+						if bamboo then
+							return farm_bamboo_anomaly(bamboo)
+						end
+					elseif wait_rose then
+						const bramble = get_bramble_anomaly()
+						if bramble then
+							return farm_bramble_anomaly(bramble)
+						end
+					end
+					task.wait(0.2)
+				end
+				console.Log(`[Runes] {activated_field} anomaly did not spawn within {RUNE_SPAWN_WAIT}s`)
 			end
 		end
 	end

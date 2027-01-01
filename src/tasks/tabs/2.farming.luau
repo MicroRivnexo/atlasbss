@@ -24,6 +24,7 @@ const function autofarm(value: Types.ConfigValue?)
 	if value and not Tasks.Get("autodig") then
 		Tasks.Add("autodig", function()
 			local last_err_log = 0
+			local last_status_log = 0
 			while true do
 				if
 					not StateConfig.autofarm
@@ -32,6 +33,17 @@ const function autofarm(value: Types.ConfigValue?)
 					or not State.Humanoid
 					or State.Humanoid.Health <= 0
 				then
+					if
+						StateConfig.autofarm
+						and State.StopDig
+						and os.clock() - last_status_log >= 15
+					then
+						last_status_log = os.clock()
+						const console = State.Console
+						if console then
+							console.Log("[AutoDig] Paused by State.StopDig")
+						end
+					end
 					task.wait(0.1)
 					continue
 				end
@@ -53,7 +65,7 @@ const function autofarm(value: Types.ConfigValue?)
 						console.Log(`[AutoDig] Cooldown error: {tostring(t)}`)
 					end
 				end
-				const wait_t = if ok and type(t) == "number" then math.max(t, 0.1) else 0.35
+				const wait_t = if ok and type(t) == "number" then math.clamp(t, 0.1, 1.0) else 0.35
 				task.wait(wait_t)
 			end
 		end)
