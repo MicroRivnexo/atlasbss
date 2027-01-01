@@ -4172,6 +4172,7 @@ type PlantersState__DARKLUA_TYPE_dU = {
 type Session__DARKLUA_TYPE_dV = {
 	key: string, profile: number, id: string, started: number, initial: number?,
 	inventory: { [string]: number }?, busy: boolean, registered: boolean, nextSync: number, manualAt: number,
+	legacyRegister: boolean,
 }
 type PaddingValues__DARKLUA_TYPE_dW = {
 	Top: number?,
@@ -11835,7 +11836,10 @@ local function publish(s: Session__DARKLUA_TYPE_dV): (number, string)
 	if not s.registered then
 		local code = call(s, "accounts/" .. s.id)
 		local step = "GET accounts"
-		if code == 404 then
+
+local legacy_register = s.legacyRegister
+		s.legacyRegister = false
+		if code == 404 or (code == 401 and legacy_register) then
 			step = "POST accounts"
 			code = call(s, "accounts", { roblox_account_id = s.id, roblox_account_name = Player.Name })
 		end
@@ -11913,7 +11917,7 @@ return
 	local s: Session__DARKLUA_TYPE_dV = {
 		key = key, profile = Config.GetProfileVersion(), id = tostring(Player.UserId),
 		started = os.clock(), initial = nil, inventory = nil, registered = false,
-		busy = false, manualAt = 0, nextSync = 0,
+		busy = false, manualAt = 0, nextSync = 0, legacyRegister = true,
 	}
 	current = s
 	Tasks.Add("dashboard", function()
@@ -53813,7 +53817,7 @@ UI.Folder("Dashboard", {
 		UI.TextBox("API Key", "dashboard_key", ""),
 		UI.Switch("Enable Dashboard", "dashboard", false, {
 			ConfirmOn = "Enable",
-			Confirm = "Share your Roblox ID, name, stats, badges, quests, inventory, hive, sticker index and disconnect status with gumtune.net for this session? Press again to allow.",
+			Confirm = "Register your Roblox account if needed, and share ID, name, stats, badges, quests, inventory, hive, sticker index and disconnect status with gumtune.net for this session? Press again to allow.",
 			Tooltip = "Off on profile load. Your key is saved in the local profile. Anonymous Mode does not hide your account from Gumtune.",
 		}),
 		UI.Button("Sync Now", "dashboard_sync"),
@@ -54005,7 +54009,7 @@ __DARKLUA_BUNDLE_MODULES.bI(),
 __DARKLUA_BUNDLE_MODULES.bJ() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bK=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #cf6a8d6"end __DARKLUA_BUNDLE_MODULES.bL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bL=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #f5ea9a2"end __DARKLUA_BUNDLE_MODULES.bL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bL=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.an()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -70031,6 +70035,8 @@ local arrived = false
 local net_low_balloon: number?
 local falling = false
 	local refill_bounces = 0
+	local previous_honey: number?
+local previous_active_hive: any
 
 while should_convert(nil, true) and RunService.Heartbeat:Wait() do
 		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
@@ -70078,6 +70084,9 @@ local cur_phase = hive.Phase
 local cur_pollen = Player.CoreStats.Pollen.Value
 		local cur_balloon = if StateConfig.convert_balloon then Cache().HiveBalloon else nil
 		local cur_balloon_pollen = get_balloon_pollen(cur_balloon)
+		local honey_stat = Player.CoreStats.Honey
+		local cur_honey = if honey_stat then honey_stat.Value else nil
+		local active_hive = if cur_platform and cur_phase.Value ~= "Idle" then hive else nil
 
 if not arrived then
 			arrived = true
@@ -70088,7 +70097,9 @@ if not arrived then
 			refill_bounces = 0
 			last_progress = os.clock()
 		else
-			local made_progress = false
+
+local made_progress = active_hive ~= nil and previous_active_hive == active_hive
+				and cur_honey ~= nil and previous_honey ~= nil and cur_honey > previous_honey
 			if cur_pollen < min_bag_pollen then
 				min_bag_pollen = cur_pollen
 				refill_bounces = 0
@@ -70134,6 +70145,9 @@ convert_retry_at = os.clock() + 30
 				return true
 			end
 		end
+
+previous_honey = cur_honey
+		previous_active_hive = active_hive
 
 if StateConfig.convert_balloon and StateConfig.convert_enzymes and Cache().HiveBalloon then
 			Materials(context, { Skip = true, Enzymes = true })

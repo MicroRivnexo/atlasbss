@@ -7255,7 +7255,10 @@ local s = d.CoreStats.Honey.Value
 	if not r.registered then
 		local u = o(r, "accounts/" .. r.id)
 		local v = "GET accounts"
-		if u == 404 then
+
+local w = r.legacyRegister
+		r.legacyRegister = false
+		if u == 404 or (u == 401 and w) then
 			v = "POST accounts"
 			u = o(r, "accounts", { roblox_account_id = r.id, roblox_account_name = d.Name })
 		end
@@ -7333,7 +7336,7 @@ return
 	local u= {
 		key = t, profile = ac.GetProfileVersion(), id = tostring(d.UserId),
 		started = os.clock(), initial = nil, inventory = nil, registered = false,
-		busy = false, manualAt = 0, nextSync = 0,
+		busy = false, manualAt = 0, nextSync = 0, legacyRegister = true,
 	}
 	j = u
 	ad.Add("dashboard", function()
@@ -14321,7 +14324,7 @@ ab.Folder("Dashboard", {
 		ab.TextBox("API Key", "dashboard_key", ""),
 		ab.Switch("Enable Dashboard", "dashboard", false, {
 			ConfirmOn = "Enable",
-			Confirm = "Share your Roblox ID, name, stats, badges, quests, inventory, hive, sticker index and disconnect status with gumtune.net for this session? Press again to allow.",
+			Confirm = "Register your Roblox account if needed, and share ID, name, stats, badges, quests, inventory, hive, sticker index and disconnect status with gumtune.net for this session? Press again to allow.",
 			Tooltip = "Off on profile load. Your key is saved in the local profile. Anonymous Mode does not hide your account from Gumtune.",
 		}),
 		ab.Button("Sync Now", "dashboard_sync"),
@@ -14476,7 +14479,7 @@ a.bk(),
 nil,
 }
 end a.bl=function()local ab=a.cache.bl if not ab then ab={c=aa()}a.cache.bl=ab end return ab.c end end do local function aa()
-return "Atlas Beta #cf6a8d6"end a.bm=function()local ab=a.cache.bm if not ab then ab={c=aa()}a.cache.bm=ab end return ab.c end end do local function aa()
+return "Atlas Beta #f5ea9a2"end a.bm=function()local ab=a.cache.bm if not ab then ab={c=aa()}a.cache.bm=ab end return ab.c end end do local function aa()
 local ab = a.an()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -65083,6 +65086,8 @@ local aR = false
 local aZ
 local a_ = false
 	local a0 = 0
+	local a1
+local a2
 
 while aJ(nil, true) and au.Heartbeat:Wait() do
 		if ar.Cancelled or ar.Cancelled2 or not ae.autofarm or aq.Humanoid.Health <= 0 then
@@ -65121,62 +65126,67 @@ ax = os.clock() + 30
 			return true
 		end
 
-local a1 = aK.Phase
-		local a2 = aK.Platform.Value
+local a3 = aK.Phase
+		local f = aK.Platform.Value
 		if not aJ(nil, true) then
 			break
 		end
 
-local a3 = av.CoreStats.Pollen.Value
-		local f = if ae.convert_balloon then aj().HiveBalloon else nil
-		local g = aB(f)
+local g = av.CoreStats.Pollen.Value
+		local h = if ae.convert_balloon then aj().HiveBalloon else nil
+		local i = aB(h)
+		local j = av.CoreStats.Honey
+		local k = if j then j.Value else nil
+		local l = if f and a3.Value ~= "Idle" then aK else nil
 
 if not aR then
 			aR = true
-			aS = a3
-			aU = g
-			aZ = g
+			aS = g
+			aU = i
+			aZ = i
 			a_ = false
 			a0 = 0
 			aT = os.clock()
 		else
-			local h = false
-			if a3 < aS then
-				aS = a3
+
+local m = l ~= nil and a2 == l
+				and k ~= nil and a1 ~= nil and k > a1
+			if g < aS then
+				aS = g
 				a0 = 0
-				h = true
+				m = true
 			end
-			if g ~= nil then
+			if i ~= nil then
 				if aZ == nil then
 
-aZ = g
-					aU = g
+aZ = i
+					aU = i
 					a_ = false
-				elseif g < aZ then
+				elseif i < aZ then
 
-aZ = g
+aZ = i
 					a0 = 0
 					a_ = true
-					aU = g
-					h = true
+					aU = i
+					m = true
 				else
-					local i = aU ~= nil and g > aU
-					local j = aU ~= nil and g < aU
-					if i then
+					local n = aU ~= nil and i > aU
+					local o = aU ~= nil and i < aU
+					if n then
 						a0 += 1
 						a_ = false
-					elseif j then
+					elseif o then
 
 if a_ and a0 <= 1 then
-							h = true
+							m = true
 						end
 						a_ = true
 					end
-					aU = g
+					aU = i
 				end
 			end
 
-if h then
+if m then
 				aT = os.clock()
 			elseif os.clock() - aT >= 15 then
 				aQ.Warn"Convert paused 30s: no progress at hive"
@@ -65187,18 +65197,21 @@ ax = os.clock() + 30
 			end
 		end
 
+a1 = k
+		a2 = l
+
 if ae.convert_balloon and ae.convert_enzymes and aj().HiveBalloon then
 			al(aL, { Skip = true, Enzymes = true })
 		end
 
 if ae.convert_cool_breeze and not ai.GetBuffInfo"Cool Breeze"then
-			local h = aj()
-			local i = h.PlayerActiveTimes
-			local j = workspace:GetServerTimeNow()
+			local m = aj()
+			local n = m.PlayerActiveTimes
+			local o = workspace:GetServerTimeNow()
 
-if (h.Eggs.Snowflake or 0) > 0 and (not i.Snowflake or j - i.Snowflake> 3) then
+if (m.Eggs.Snowflake or 0) > 0 and (not n.Snowflake or o - n.Snowflake> 3) then
 				ai.Event.PlayerActivesCommand{ Name = "Snowflake" }
-i.Snowflake= j
+n.Snowflake= o
 			end
 		end
 
@@ -65206,14 +65219,14 @@ if ar.Cancelled or ar.Cancelled2 or not ae.autofarm or aq.Humanoid.Health <= 0 t
 			return false
 		end
 
-if a2 and a1.Value == "Idle" then
-			ai.Button("Hives", nil, av, a2)
+if f and a3.Value == "Idle" then
+			ai.Button("Hives", nil, av, f)
 
 at(function()
-				return not ar.Cancelled and not ar.Cancelled2 and a1.Value == "Idle"
+				return not ar.Cancelled and not ar.Cancelled2 and a3.Value == "Idle"
 			end, 2)
 
-if not ar.Cancelled and not ar.Cancelled2 and a1.Value == "Idle" then
+if not ar.Cancelled and not ar.Cancelled2 and a3.Value == "Idle" then
 				aQ.Error"Failed to press convert button"
 end
 		end
