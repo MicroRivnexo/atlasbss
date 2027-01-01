@@ -11780,7 +11780,8 @@ local Data = __DARKLUA_BUNDLE_MODULES.ak()
 local Player = Services.LocalPlayer
 local HttpService = Services.HttpService
 local settings = Config.State
-local send = request or http_request
+
+local send = if type(http_request) == "function" then http_request else request
 local PERIOD = 240
 local MANUAL_COOLDOWN = 15
 
@@ -11808,10 +11809,12 @@ local function call(s: Session__DARKLUA_TYPE_dV, path: string, payload: any?): n
 	if not valid(s) then return 0 end
 	local body = if payload then HttpService:JSONEncode(payload) else nil
 	if not valid(s) then return 0 end
+	local headers: { [string]: string } = { ["X-API-Key"] = s.key }
+	if body then headers["Content-Type"] = "application/json" end
 	local ok, response = pcall(send, {
 		Url = Integrations.GetUrl(path, "dashboard_api"),
 		Method = if body then "POST" else "GET",
-		Headers = { ["X-API-Key"] = s.key, ["Content-Type"] = "application/json" },
+		Headers = headers,
 		Body = body,
 	})
 	if not ok or type(response) ~= "table" or type(response.StatusCode) ~= "number" then return 0 end
@@ -11831,16 +11834,18 @@ local function publish(s: Session__DARKLUA_TYPE_dV): (number, string)
 	if not s.initial then s.initial = honey end
 	if not s.registered then
 		local code = call(s, "accounts/" .. s.id)
+		local step = "GET accounts"
 		if code == 404 then
+			step = "POST accounts"
 			code = call(s, "accounts", { roblox_account_id = s.id, roblox_account_name = Player.Name })
 		end
-		if not success(code) or not valid(s) then return code, "Account" end
+		if not success(code) or not valid(s) then return code, step end
 		s.registered = true
 	end
 
 local stats = Data.Stats(data, s.id, honey, s.initial, os.clock() - s.started)
 	local code = call(s, "macro-stats", stats)
-	if not success(code) or not valid(s) then return code, "Statistics" end
+	if not success(code) or not valid(s) then return code, "POST macro-stats" end
 	local issue, section = 200, ""
 	for _, path in { "inventory", "hive-state", "sticker-index" } do
 		if not valid(s) then break end
@@ -11855,8 +11860,8 @@ local stats = Data.Stats(data, s.id, honey, s.initial, os.clock() - s.started)
 			if path == "inventory" and not s.inventory then s.inventory = (snapshot :: any).inventory end
 			local sent = call(s, path, snapshot)
 			if not success(sent) then
-				if sent == 401 or sent == 403 or sent == 429 or sent == 0 or sent >= 500 then return sent, path end
-				issue, section = sent, path
+				if sent == 401 or sent == 403 or sent == 429 or sent == 0 or sent >= 500 then return sent, "POST " .. path end
+				issue, section = sent, "POST " .. path
 			end
 		end
 	end
@@ -11880,7 +11885,7 @@ local ok, code, part = pcall(publish, s)
 	if not ok or code == -1 then
 		report"Game data unavailable - will retry"
 elseif code == 401 or code == 403 then
-		stop(`HTTP {code} - check API key and enable again`)
+		stop(`HTTP {code} - {part}`)
 	elseif code == 429 then
 		rateLimitedUntil = s.nextSync
 		report"HTTP 429 - retry in 4 min"
@@ -54000,7 +54005,7 @@ __DARKLUA_BUNDLE_MODULES.bI(),
 __DARKLUA_BUNDLE_MODULES.bJ() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bK=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #83355a2"end __DARKLUA_BUNDLE_MODULES.bL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bL=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #cf6a8d6"end __DARKLUA_BUNDLE_MODULES.bL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bL=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.an()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)

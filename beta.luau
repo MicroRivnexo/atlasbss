@@ -7200,7 +7200,8 @@ local c = a.ak()
 local d = ae.LocalPlayer
 local e = ae.HttpService
 local f = ac.State
-local g = request or http_request
+
+local g = if type(http_request) == "function" then http_request else request
 local h = 240
 local i = 15
 
@@ -7228,16 +7229,18 @@ local function o(p, q, r)
 if not m(p) then return 0 end
 	local s = if r then e:JSONEncode(r) else nil
 	if not m(p) then return 0 end
-	local t, u = pcall(g, {
+	local t= { ["X-API-Key"] = p.key }
+	if s then t["Content-Type"] = "application/json" end
+	local u, v = pcall(g, {
 		Url = ag.GetUrl(q, "dashboard_api"),
 		Method = if s then "POST" else "GET",
-		Headers = { ["X-API-Key"] = p.key, ["Content-Type"] = "application/json" },
+		Headers = t,
 		Body = s,
 	})
-	if not t or type(u) ~= "table" or type(u.StatusCode) ~= "number" then return 0 end
-	local v = u.StatusCode
-	if v >= 200 and v < 300 and u.Success == false then return 0 end
-	return v
+	if not u or type(v) ~= "table" or type(v.StatusCode) ~= "number" then return 0 end
+	local w = v.StatusCode
+	if w >= 200 and w < 300 and v.Success == false then return 0 end
+	return w
 end
 
 local function p(q)
@@ -7251,16 +7254,18 @@ local s = d.CoreStats.Honey.Value
 	if not r.initial then r.initial = s end
 	if not r.registered then
 		local u = o(r, "accounts/" .. r.id)
+		local v = "GET accounts"
 		if u == 404 then
+			v = "POST accounts"
 			u = o(r, "accounts", { roblox_account_id = r.id, roblox_account_name = d.Name })
 		end
-		if not p(u) or not m(r) then return u, "Account" end
+		if not p(u) or not m(r) then return u, v end
 		r.registered = true
 	end
 
 local u = c.Stats(t, r.id, s, r.initial, os.clock() - r.started)
 	local v = o(r, "macro-stats", u)
-	if not p(v) or not m(r) then return v, "Statistics" end
+	if not p(v) or not m(r) then return v, "POST macro-stats" end
 	local w, x = 200, ""
 	for y, z in { "inventory", "hive-state", "sticker-index" } do
 		if not m(r) then break end
@@ -7275,8 +7280,8 @@ local u = c.Stats(t, r.id, s, r.initial, os.clock() - r.started)
 			if z == "inventory" and not r.inventory then r.inventory = (B ).inventory end
 			local C = o(r, z, B)
 			if not p(C) then
-				if C == 401 or C == 403 or C == 429 or C == 0 or C >= 500 then return C, z end
-				w, x = C, z
+				if C == 401 or C == 403 or C == 429 or C == 0 or C >= 500 then return C, "POST " .. z end
+				w, x = C, "POST " .. z
 			end
 		end
 	end
@@ -7300,7 +7305,7 @@ local t, u, v = pcall(q, s)
 	if not t or u == -1 then
 		l"Game data unavailable - will retry"
 elseif u == 401 or u == 403 then
-		n(`HTTP {u} - check API key and enable again`)
+		n(`HTTP {u} - {v}`)
 	elseif u == 429 then
 		k = s.nextSync
 		l"HTTP 429 - retry in 4 min"
@@ -14471,7 +14476,7 @@ a.bk(),
 nil,
 }
 end a.bl=function()local ab=a.cache.bl if not ab then ab={c=aa()}a.cache.bl=ab end return ab.c end end do local function aa()
-return "Atlas Beta #83355a2"end a.bm=function()local ab=a.cache.bm if not ab then ab={c=aa()}a.cache.bm=ab end return ab.c end end do local function aa()
+return "Atlas Beta #cf6a8d6"end a.bm=function()local ab=a.cache.bm if not ab then ab={c=aa()}a.cache.bm=ab end return ab.c end end do local function aa()
 local ab = a.an()
 
 local ac = Color3.fromRGB(44, 47, 61)
