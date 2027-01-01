@@ -14,12 +14,62 @@ const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
 const Walk = require("@s/movement/walk")
 const Pathfind = require("@s/movement/pathfinding").Pathfind
+const AbilityTokens = require("@s/utils/constants/priority/duped")
+const PriorityTokens = require("@s/utils/constants/priority/tokens")
+const BearMorphIcons = require("@s/utils/constants/bear_morph")
 
 const TUNNEL_ENTRY = Vector3.new(284, 6, -46)
 const TUNNEL_START_X = 403
 const TUNNEL_MIN_X = 320
 const TUNNEL_Z_MAIN = -37
-const LOOT_RADIUS = 120
+const LOOT_RADIUS = 220
+
+const skip_ability_icons: { [string]: boolean? } = {
+	["rbxassetid://1472135114"] = true, -- Honey
+	["http://www.roblox.com/asset/?id=1472135114"] = true,
+	["rbxassetid://1629547638"] = true, -- Token Link
+	["http://www.roblox.com/asset/?id=1629547638"] = true,
+}
+const priority_loot_icons: { [string]: boolean? } = {}
+
+const function add_icon(map: { [string]: boolean? }, icon: string)
+	if string.find(icon, "://", 1, true) then
+		map[icon] = true
+	else
+		map[`rbxassetid://{icon}`] = true
+		map[`http://www.roblox.com/asset/?id={icon}`] = true
+	end
+end
+
+for _, token in AbilityTokens do
+	add_icon(skip_ability_icons, token.Icon)
+end
+for _, token in PriorityTokens.Ability do
+	add_icon(skip_ability_icons, token.Icon)
+end
+for _, icon in BearMorphIcons do
+	add_icon(skip_ability_icons, icon)
+end
+for _, token in PriorityTokens.Loot do
+	add_icon(priority_loot_icons, token.Icon)
+end
+for _, token in PriorityTokens.Treats do
+	add_icon(priority_loot_icons, token.Icon)
+end
+for _, decal in Services.ReplicatedStorage.EggTypes:GetChildren() do
+	if decal:IsA("Decal") then
+		add_icon(priority_loot_icons, decal.Texture)
+	end
+end
+
+const function get_token_texture(item: BasePart): string?
+	const front = item:FindFirstChild("FrontDecal")
+	if front and front:IsA("Decal") then
+		return front.Texture
+	end
+	const decal = item:FindFirstChildOfClass("Decal")
+	return if decal then decal.Texture else nil
+end
 const FAIL_RETRY = 30
 const KILL_COOLDOWN = 60
 const FIGHT_TIMEOUT = 150
@@ -67,7 +117,7 @@ const function has_glider(): boolean
 end
 
 const function is_in_tunnel(pos: Vector3): boolean
-	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -75 and pos.Z <= -15
+	return pos.X >= 270 and pos.Y <= 25 and pos.Z >= -85 and pos.Z <= -10
 end
 
 const function close_glider_if_open()
@@ -249,6 +299,7 @@ const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }):
 	const now = os.clock()
 	const root_pos = State.Root.Position
 	local best: BasePart?
+	local best_is_item = false
 	local best_dist = math.huge
 
 	for _, item in collectibles:GetChildren() do
@@ -266,17 +317,29 @@ const function find_nearest_loot(center: Vector3, skip: { [Instance]: number }):
 			continue
 		end
 
+		const tex = get_token_texture(item)
+		if tex and skip_ability_icons[tex] then
+			continue
+		end
+
 		const cdx = ipos.X - center.X
 		const cdz = ipos.Z - center.Z
 		if cdx * cdx + cdz * cdz > LOOT_RADIUS * LOOT_RADIUS then
 			continue
 		end
 
+		const is_item = tex ~= nil and priority_loot_icons[tex] == true
 		const dx = ipos.X - root_pos.X
 		const dz = ipos.Z - root_pos.Z
 		const dist_sq = dx * dx + dz * dz
-		if dist_sq < best_dist then
+
+		if
+			not best
+			or (is_item and not best_is_item)
+			or (is_item == best_is_item and dist_sq < best_dist)
+		then
 			best = item
+			best_is_item = is_item
 			best_dist = dist_sq
 		end
 	end
@@ -292,7 +355,7 @@ const function collect_loot(center: Vector3)
 	local last_loot = start
 	const skip: { [Instance]: number } = {}
 
-	while active() and State.Humanoid.Health > 0 and os.clock() - start < 20 do
+	while active() and State.Humanoid.Health > 0 and os.clock() - start < 30 do
 		const token = find_nearest_loot(center, skip)
 		if token then
 			last_loot = os.clock()
@@ -302,13 +365,13 @@ const function collect_loot(center: Vector3)
 			const dist = math.sqrt(dx * dx + dz * dz)
 
 			if dist <= 2.5 then
-				skip[token] = os.clock() + 0.8
+				skip[token] = os.clock() + 1.0
 			else
 				Walk.MoveScaled(State.Humanoid, State.Root, token.Position, 42, 1.5)
 			end
 		else
 			State.Humanoid:Move(Vector3.zero, false)
-			if os.clock() - last_loot > 2.5 then
+			if os.clock() - last_loot > 3.0 then
 				break
 			end
 		end
