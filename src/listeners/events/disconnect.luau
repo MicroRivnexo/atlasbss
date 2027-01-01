@@ -155,14 +155,11 @@ const function on_changed(err: string?)
 		return
 	end
 
-	if
-		err ~= "DisconnectClientRequest"
-		and State.Active
-		and (
-			StateConfig.webhook and StateConfig.webhook_disconnect and StateConfig.webhook_url ~= ""
-			or StateConfig.dashboard and StateConfig.dashboard_key ~= ""
-		)
-	then
+	if err ~= "DisconnectClientRequest" and State.Active and StateConfig.dashboard then
+		require("@s/integrations/dashboard").Disconnect()
+	end
+
+	if err ~= "DisconnectClientRequest" and State.Active and StateConfig.webhook then
 		task.spawn(function()
 			if StateConfig.webhook and StateConfig.webhook_disconnect and StateConfig.webhook_url ~= "" then
 				const discord_id = StateConfig.webhook_disconnect_id
@@ -178,25 +175,6 @@ const function on_changed(err: string?)
 					}),
 				}, "Failed to send disconnect webhook")
 			end
-
-			--todo dashboard
-			--[[ if StateConfig.dashboard and StateConfig.dashboard_key ~= "" then
-				HttpRequest({
-					Headers = {
-						["Content-Type"] = "application/json",
-						["X-API-Key"] = StateConfig.dashboard_key,
-					},
-					Method = "POST",
-					Url = GetUrl("logs/batch_new", "dashboard_api"),
-					Body = HttpService:JSONEncode({
-						roblox_account_id = tostring(Player.UserId),
-						logs = { {
-							log_level = "error",
-							content = "Kick message: " .. err,
-						} },
-					}),
-				})
-			end ]]
 		end)
 	end
 

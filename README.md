@@ -27,6 +27,16 @@
 
 Hand in the sticker and turn in the completed quest yourself. This beta still needs in-game testing.
 
+## Gumtune Dashboard
+
+1. Open [Gumtune](https://gumtune.net/) or use **Webhook → Dashboard → Copy Link**.
+2. Paste your own API key into **API Key** in Atlas. The key is stored in your local profile file. Keep that file private.
+3. Turn on **Enable Dashboard** and confirm the prompt. The first update starts immediately. Look for **Synced**, then check your account on Gumtune.
+
+Atlas checks your Roblox account and registers it if missing. It shares your ID and name, honey and hourly rate, uptime, nectars, planters, badges, quests, inventory, hive and sticker index. A disconnect can send a generic notice. Anonymous Mode only hides your name in webhook embeds.
+
+Updates run every four minutes. **Sync Now** refreshes early. Changing the key or loading a profile turns sharing off. HTTP 401 or 403 stops updates until you check the key and enable again. HTTP 429 pauses them for four minutes.
+
 ## Screenshots
 
 <table>

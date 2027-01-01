@@ -10,7 +10,7 @@ return UI.Tab("Settings", Utils.SettingsIcon, {
 
 	UI.Folder("Settings", {
 		UI.Switch("Anonymous Mode", "anonymous", false, {
-			Tooltip = "Hides your username in webhook embeds only. Does not hide names at hives/alerts, WebSocket UserId, Follow target ID, graph executor name, or disconnect ping ID.",
+			Tooltip = "Hides your username in webhook embeds only. Does not hide names at hives/alerts, WebSocket UserId, Follow target ID, graph executor name, disconnect ping ID, or your Gumtune account.",
 		}),
 		UI.Switch("Enable Websocket", "enable_websocket", true, {
 			Confirm = "This will disable graphs and live field updates when following other atlas players.",
