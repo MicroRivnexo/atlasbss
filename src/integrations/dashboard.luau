@@ -9,7 +9,8 @@ const Data = require("@s/integrations/dashboard_data")
 const Player = Services.LocalPlayer
 const HttpService = Services.HttpService
 const settings = Config.State
-const send = request or http_request
+-- Match Atlas 1.0. Some environments expose two distinct HTTP implementations.
+const send = if type(http_request) == "function" then http_request else request
 const PERIOD = 240
 const MANUAL_COOLDOWN = 15
 
@@ -42,10 +43,12 @@ const function call(s: Session, path: string, payload: any?): number
 	if not valid(s) then return 0 end
 	const body = if payload then HttpService:JSONEncode(payload) else nil
 	if not valid(s) then return 0 end
+	const headers: { [string]: string } = { ["X-API-Key"] = s.key }
+	if body then headers["Content-Type"] = "application/json" end
 	const ok, response = pcall(send, {
 		Url = Integrations.GetUrl(path, "dashboard_api"),
 		Method = if body then "POST" else "GET",
-		Headers = { ["X-API-Key"] = s.key, ["Content-Type"] = "application/json" },
+		Headers = headers,
 		Body = body,
 	})
 	if not ok or type(response) ~= "table" or type(response.StatusCode) ~= "number" then return 0 end
@@ -65,16 +68,18 @@ const function publish(s: Session): (number, string)
 	if not s.initial then s.initial = honey end
 	if not s.registered then
 		local code = call(s, "accounts/" .. s.id)
+		local step = "GET accounts"
 		if code == 404 then
+			step = "POST accounts"
 			code = call(s, "accounts", { roblox_account_id = s.id, roblox_account_name = Player.Name })
 		end
-		if not success(code) or not valid(s) then return code, "Account" end
+		if not success(code) or not valid(s) then return code, step end
 		s.registered = true
 	end
 
 	const stats = Data.Stats(data, s.id, honey, s.initial, os.clock() - s.started)
 	const code = call(s, "macro-stats", stats)
-	if not success(code) or not valid(s) then return code, "Statistics" end
+	if not success(code) or not valid(s) then return code, "POST macro-stats" end
 	local issue, section = 200, ""
 	for _, path in { "inventory", "hive-state", "sticker-index" } do
 		if not valid(s) then break end
@@ -89,8 +94,8 @@ const function publish(s: Session): (number, string)
 			if path == "inventory" and not s.inventory then s.inventory = (snapshot :: any).inventory end
 			const sent = call(s, path, snapshot)
 			if not success(sent) then
-				if sent == 401 or sent == 403 or sent == 429 or sent == 0 or sent >= 500 then return sent, path end
-				issue, section = sent, path
+				if sent == 401 or sent == 403 or sent == 429 or sent == 0 or sent >= 500 then return sent, "POST " .. path end
+				issue, section = sent, "POST " .. path
 			end
 		end
 	end
@@ -114,7 +119,7 @@ const function sync(s: Session)
 	if not ok or code == -1 then
 		report("Game data unavailable - will retry")
 	elseif code == 401 or code == 403 then
-		stop(`HTTP {code} - check API key and enable again`)
+		stop(`HTTP {code} - {part}`)
 	elseif code == 429 then
 		rateLimitedUntil = s.nextSync
 		report("HTTP 429 - retry in 4 min")

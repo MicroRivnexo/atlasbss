@@ -3,7 +3,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local json = require("@lune/serde")
 
-local function make()
+local function make(both)
 	local w = { now = 0, calls = {}, notices = {}, jobs = {}, responses = {} }
 	local function spawn(fn, ...)
 		local co = if type(fn) == "thread" then fn else coroutine.create(fn)
@@ -78,6 +78,10 @@ local function make()
 		return result
 	end
 	env.require=load
+	if both then
+		env.http_request=env.request
+		env.request=function() return {Success=false,StatusCode=401} end
+	end
 	w.c=load("@s/core/config")
 	load("@s/ui_config_actions/8.webhook")
 	w.dashboard=modules["@s/integrations/dashboard"]
@@ -300,6 +304,33 @@ test("503 at account creation cannot publish stats",function(w)
 	w.responses={404,503}
 	w.start()
 	assert(#w.calls==2 and w.status:find("503"))
+end)
+test("prefer legacy HTTP function when both exist",function()
+	local w=make(true)
+	w.start()
+	assert(#w.calls==5 and w.status:find("Synced"))
+end)
+test("legacy GET sends just API header and POST carries JSON",function(w)
+	w.start()
+	local r=w.calls[1]
+	assert(r.Method=="GET" and r.Body==nil and r.Headers["Content-Type"]==nil)
+	assert(r.Headers["X-API-Key"]=="local-test-key")
+	assert(w.calls[2].Headers["Content-Type"]=="application/json")
+end)
+test("401 on lookup names step and never attempts registration",function(w)
+	w.responses={401}
+	w.start()
+	assert(#w.calls==1 and w.status:find("GET accounts") and w.status:find("401"))
+end)
+test("401 on stats is distinct from lookup failure",function(w)
+	w.responses={200,401}
+	w.start()
+	assert(#w.calls==2 and w.status:find("POST macro%-stats") and w.status:find("401"))
+end)
+test("401 on registration names the POST without exposing credentials",function(w)
+	w.responses={404,401}
+	w.start()
+	assert(#w.calls==2 and w.status:find("POST accounts") and not w.status:find("local%-test%-key"))
 end)
 print("TOTAL",total,"FAIL",failed)
 assert(failed==0)
