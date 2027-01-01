@@ -352,6 +352,8 @@ Manager.Add("convert", function(context, rbc: boolean?)
 	local net_low_balloon: number? = nil
 	local falling = false
 	local refill_bounces = 0
+	local previous_honey: number? = nil
+	local previous_active_hive: any = nil
 
 	while should_convert(nil, true) and RunService.Heartbeat:Wait() do
 		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
@@ -400,6 +402,9 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		const cur_pollen = Player.CoreStats.Pollen.Value
 		const cur_balloon = if StateConfig.convert_balloon then Cache().HiveBalloon else nil
 		const cur_balloon_pollen = get_balloon_pollen(cur_balloon)
+		const honey_stat = Player.CoreStats.Honey
+		const cur_honey = if honey_stat then honey_stat.Value else nil
+		const active_hive = if cur_platform and cur_phase.Value ~= "Idle" then hive else nil
 
 		if not arrived then
 			arrived = true
@@ -410,7 +415,10 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			refill_bounces = 0
 			last_progress = os.clock()
 		else
-			local made_progress = false
+			-- Honey can be credited while replicated bag/balloon pollen is stale or replenished.
+			-- Count it only across consecutive active samples at this same hive, not during idle/transit.
+			local made_progress = active_hive ~= nil and previous_active_hive == active_hive
+				and cur_honey ~= nil and previous_honey ~= nil and cur_honey > previous_honey
 			if cur_pollen < min_bag_pollen then
 				min_bag_pollen = cur_pollen
 				refill_bounces = 0
@@ -456,6 +464,9 @@ Manager.Add("convert", function(context, rbc: boolean?)
 				return true
 			end
 		end
+
+		previous_honey = cur_honey
+		previous_active_hive = active_hive
 
 		--[[ if webhook.hourstart and webhook.laststatus ~= 2 and (atlas.webhook.graph or atlas.webhook.dashboard) then
 			webhook.graph.status_changes[tostring(os.time() - webhook.hourstart)] = 2

@@ -17,6 +17,7 @@ const MANUAL_COOLDOWN = 15
 type Session = {
 	key: string, profile: number, id: string, started: number, initial: number?,
 	inventory: { [string]: number }?, busy: boolean, registered: boolean, nextSync: number, manualAt: number,
+	legacyRegister: boolean,
 }
 local current: Session? = nil
 local rateLimitedUntil = 0
@@ -69,7 +70,11 @@ const function publish(s: Session): (number, string)
 	if not s.registered then
 		local code = call(s, "accounts/" .. s.id)
 		local step = "GET accounts"
-		if code == 404 then
+		-- Atlas 1.0 tries the authenticated registration endpoint after a failed lookup.
+		-- For 401, the confirmed Enable action permits exactly one registration attempt per session.
+		const legacy_register = s.legacyRegister
+		s.legacyRegister = false
+		if code == 404 or (code == 401 and legacy_register) then
 			step = "POST accounts"
 			code = call(s, "accounts", { roblox_account_id = s.id, roblox_account_name = Player.Name })
 		end
@@ -147,7 +152,7 @@ const function Enable()
 	const s: Session = {
 		key = key, profile = Config.GetProfileVersion(), id = tostring(Player.UserId),
 		started = os.clock(), initial = nil, inventory = nil, registered = false,
-		busy = false, manualAt = 0, nextSync = 0,
+		busy = false, manualAt = 0, nextSync = 0, legacyRegister = true,
 	}
 	current = s
 	Tasks.Add("dashboard", function()
