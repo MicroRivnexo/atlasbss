@@ -40,7 +40,7 @@ const function jump_to(target: Vector3, coconut: boolean): boolean
 			Jump()
 		end
 
-		humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		Movement.MoveScaled(humanoid, root, Vector3.new(x, y, z), if coconut then 36 else 32, 2.5)
 		RunService.PreRender:Wait()
 	end
 

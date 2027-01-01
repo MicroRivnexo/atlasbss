@@ -18,7 +18,8 @@ return function(target: Vector3): boolean
 	end
 
 	-- stylua: ignore start
-	task.wait(0.35)
+	Walk.BrakeToSpeed(humanoid, root, 16, 0.2)
+	task.wait(0.2)
 	if Stopped(humanoid) then return false end
 	Jump()
 	-- stylua: ignore end

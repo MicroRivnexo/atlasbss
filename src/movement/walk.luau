@@ -53,21 +53,108 @@ const function WaitUntilLanded(character: Model, humanoid: Humanoid): boolean
 	return false
 end
 
-const function MoveTowardFor(humanoid: Humanoid, root: BasePart, target: Vector3, duration: number): boolean
+const function MoveScaled(
+	humanoid: Humanoid,
+	root: BasePart,
+	target: Vector3,
+	max_speed: number,
+	brake_radius: number
+)
+	const rp = root.Position
+	const dx = target.X - rp.X
+	const dz = target.Z - rp.Z
+	const horiz = math.sqrt(dx * dx + dz * dz)
+
+	if horiz <= 0.1 then
+		humanoid:Move(Vector3.zero, false)
+		return
+	end
+
+	const dir = Vector3.new(dx / horiz, 0, dz / horiz)
+	const vel = root.AssemblyLinearVelocity
+	const hvel = Vector3.new(vel.X, 0, vel.Z)
+	const hspeed = hvel.Magnitude
+	const forward_speed = hvel:Dot(dir)
+	const ws = math.max(humanoid.WalkSpeed, 16)
+
+	if horiz <= brake_radius then
+		if hspeed > 6 then
+			humanoid:Move(-hvel.Unit * math.clamp(hspeed / ws, 0.15, 0.85), false)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+		return
+	end
+
+	const desired_speed = math.clamp(horiz * 2.4, 8, max_speed)
+	if forward_speed > desired_speed + 6 then
+		if forward_speed > desired_speed + 14 then
+			const brake_mag = math.clamp((forward_speed - desired_speed) / ws, 0.15, 0.65)
+			humanoid:Move(-dir * brake_mag, false)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+	else
+		const throttle = math.clamp(desired_speed / ws, 0.15, 1)
+		const lateral = hvel - dir * forward_speed
+		const corrected = dir * throttle - (lateral / ws) * 0.5
+		if corrected.Magnitude > 1 then
+			humanoid:Move(corrected.Unit, false)
+		else
+			humanoid:Move(corrected, false)
+		end
+	end
+end
+
+const function BrakeToSpeed(humanoid: Humanoid, root: BasePart, max_speed: number, timeout: number)
+	const end_time = os.clock() + timeout
+	while not Stopped(humanoid) and os.clock() < end_time do
+		const vel = root.AssemblyLinearVelocity
+		const hvel = Vector3.new(vel.X, 0, vel.Z)
+		const hspeed = hvel.Magnitude
+		if hspeed <= max_speed then
+			break
+		end
+		const ws = math.max(humanoid.WalkSpeed, 16)
+		humanoid:Move(-hvel.Unit * math.clamp(hspeed / ws, 0.15, 0.85), false)
+		PreRender:Wait()
+	end
+	humanoid:Move(Vector3.zero, false)
+end
+
+const function MoveTowardFor(
+	humanoid: Humanoid,
+	root: BasePart,
+	target: Vector3,
+	duration: number,
+	max_speed: number?,
+	stop_radius: number?
+): boolean
 	const x, z = target.X, target.Z
+	const stop_sq = if stop_radius then stop_radius * stop_radius else 16
 
 	while not Stopped(humanoid) do
 		const pos = root.Position
 		const dx, dz = x - pos.X, z - pos.Z
 
-		if dx * dx + dz * dz < 16 or duration <= 0 then
+		if dx * dx + dz * dz < stop_sq or duration <= 0 then
+			if max_speed then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return true
 		end
 
-		humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		if max_speed then
+			MoveScaled(humanoid, root, target, max_speed, if stop_radius then math.min(stop_radius, 1.5) else 1.5)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
 		duration -= PreRender:Wait()
 	end
 
+	if max_speed then
+		humanoid:Move(Vector3.zero, false)
+	end
 	return false
 end
 
@@ -91,12 +178,35 @@ const function WalkTo(
 	local last = root.Position
 	local pos = last
 
+	const init_dist = math.sqrt(HorizontalDistanceSquared(last, target))
+	const max_elapsed = if bounded
+		then math.clamp(init_dist / math.max(humanoid.WalkSpeed, 12) + 3.5, 6, 14)
+		else math.huge
+
+	-- Determine whether we should slow down on arrival (sharp turn, ledge/climb, narrow radius, or final stop)
+	local slow_on_arrive = not farm_path
+	local straight_pass = false
+	if not farm_path and next_target then
+		const to_cur = Vector3.new(x - last.X, 0, z - last.Z)
+		const to_nxt = Vector3.new(next_target.X - x, 0, next_target.Z - z)
+		const height_step = math.abs(next_target.Y - target.Y)
+		if to_cur.Magnitude > 0.5 and to_nxt.Magnitude > 0.5 and height_step <= 2 then
+			straight_pass = to_cur.Unit:Dot(to_nxt.Unit) > 0.72
+		end
+	end
+	if straight_pass and radius >= 4 then
+		slow_on_arrive = false
+	end
+
 	while not Stopped(humanoid) and not (farm_path and Context.Cancelled2) do
 		const dx, dz = x - pos.X, z - pos.Z
 		const dy = if spatial then y - pos.Y else 0
 		const horizontal = dx * dx + dz * dz
 
 		if horizontal + dy * dy < limit then
+			if slow_on_arrive then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return true
 		end
 
@@ -106,11 +216,21 @@ const function WalkTo(
 			end
 		end
 
-		if (bounded and elapsed >= 6) or (stuck > 0.1 and stuck_frames >= STUCK_FRAMES) or horizontal == 0 then
+		if (bounded and elapsed >= max_elapsed) or (stuck > 0.1 and stuck_frames >= STUCK_FRAMES) or horizontal == 0 then
 			break
 		end
 
-		humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		if not farm_path and humanoid.WalkSpeed > 36 then
+			const cap = if radius <= 3
+				then (if horizontal < 18 * 18 then 30 else 55)
+				elseif slow_on_arrive
+					then (if horizontal < 18 * 18 then 36 else 60)
+					else 60
+			MoveScaled(humanoid, root, target, cap, if slow_on_arrive then math.min(radius * 0.5, 1.5) else 0)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
+
 		const dt = PreRender:Wait()
 		elapsed += dt
 
@@ -164,6 +284,8 @@ return {
 	Jump = Jump,
 	WaitUntilLanded = WaitUntilLanded,
 
+	MoveScaled = MoveScaled,
+	BrakeToSpeed = BrakeToSpeed,
 	MoveTowardFor = MoveTowardFor,
 	WalkTo = WalkTo,
 	WalkRoute = WalkRoute,

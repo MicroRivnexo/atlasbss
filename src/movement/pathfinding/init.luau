@@ -147,8 +147,8 @@ const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?, no_g
 			const start_y = root.Position.Y
 
 			if should_jump then
-				if label == "Jump1" and humanoid.WalkSpeed > 55 then
-					task.wait(0.1)
+				if humanoid.WalkSpeed > 45 then
+					Walk.BrakeToSpeed(humanoid, root, 36, if label == "Jump1" then 0.25 else 0.18)
 				end
 
 				local distance: number

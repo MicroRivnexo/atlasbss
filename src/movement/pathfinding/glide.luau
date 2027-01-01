@@ -461,7 +461,9 @@ const function do_glide(
 			break
 		end
 
-		if offset.Magnitude > 1 then
+		if closed and offset.Magnitude < 8 then
+			Walk.MoveScaled(humanoid, root, target, 32, 1.8)
+		elseif offset.Magnitude > 1 then
 			humanoid:Move(offset.Unit, false)
 		else
 			humanoid:Move(Vector3.zero, false)

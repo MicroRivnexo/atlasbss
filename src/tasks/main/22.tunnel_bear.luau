@@ -225,6 +225,11 @@ const function walk_to_spawn(): boolean
 			return false
 		end
 		if not is_in_tunnel(State.Root.Position) then
+			const rp = State.Root.Position
+			const console = assert(State.Console)
+			console.Log(
+				`[TunnelBear] Entry missed (pos={math.floor(rp.X)},{math.floor(rp.Y)},{math.floor(rp.Z)}, ws={math.floor(State.Humanoid.WalkSpeed)})`
+			)
 			return false
 		end
 	end
@@ -299,7 +304,7 @@ const function collect_loot(center: Vector3)
 			if dist <= 2.5 then
 				skip[token] = os.clock() + 0.8
 			else
-				State.Humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				Walk.MoveScaled(State.Humanoid, State.Root, token.Position, 42, 1.5)
 			end
 		else
 			State.Humanoid:Move(Vector3.zero, false)
