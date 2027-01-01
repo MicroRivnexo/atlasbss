@@ -32,15 +32,8 @@ return UI.Tab("Webhook", "rbxassetid://10723426722", {
 	}),
 
 	UI.Folder("Dashboard", {
-		UI.Label("Gumtune - updates every 4 minutes"),
-		UI.Label("Status: Off", "dashboard_status"),
+		UI.Switch("Enable Dashboard", "dashboard", false),
 		UI.TextBox("API Key", "dashboard_key", ""),
-		UI.Switch("Enable Dashboard", "dashboard", false, {
-			ConfirmOn = "Enable",
-			Confirm = "Register your Roblox account if needed, and share ID, name, stats, badges, quests, inventory, hive, sticker index and disconnect status with gumtune.net for this session? Press again to allow.",
-			Tooltip = "Off on profile load. Your key is saved in the local profile. Anonymous Mode does not hide your account from Gumtune.",
-		}),
-		UI.Button("Sync Now", "dashboard_sync"),
 		UI.Button("Copy Link", "dashboard_copy"),
 	}),
 })

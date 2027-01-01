@@ -376,8 +376,7 @@ const function Export(include_private: boolean?): string
 		const current = StateConfig[id]
 
 		if (include_private or IsPublicSafe(id)) and not values_equal(current, default) then
-			-- A local profile can keep its API key, but never restore permission to transmit.
-			config[id] = if id == "dashboard" then false else current
+			config[id] = current
 		end
 	end
 

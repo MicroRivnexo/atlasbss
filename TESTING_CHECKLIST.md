@@ -94,11 +94,6 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/MicroRivnexo/atlasbss
 - [x] `mobile_toggle`: проверено в игре (включена по умолчанию).
 - [ ] Уже работало из коробки (проверить): `webhook_disconnect` + `webhook_disconnect_id`, `start_minimized`.
 
-### Dashboard
-- [ ] В **Webhook → Dashboard** кнопка **Copy Link** копирует адрес Gumtune. До подтверждения отправки нет.
-- [ ] После ввода личного ключа и подтверждения **Enable Dashboard** появляется статус **Synced**. Сверить на сайте мёд, нектары, квесты, инвентарь, улей и индекс стикеров с игрой.
-- [ ] Проверить **Sync Now**, следующее обновление через четыре минуты и остановку при смене ключа или загрузке профиля.
-- [ ] Убедиться, что в общем экспорте нет ключа, а после перезапуска отправка требует нового подтверждения.
-
 ### Осталось в Этапе 5
 - [ ] `webhook_balloon`, `webhook_console`, `webhook_quest_done`, `webhook_stickers`, `webhook_beequips`, `webhook_dappershop`, `webhook_graph`.
+- [ ] `dashboard` / `dashboard_key` (помечено `--todo dashboard` в `disconnect.luau`).
