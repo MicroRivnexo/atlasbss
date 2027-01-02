@@ -54213,7 +54213,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #55f7f3b"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #b1c01ac"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
