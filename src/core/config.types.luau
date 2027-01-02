@@ -51,6 +51,8 @@ export type StateConfig = {
 	combo_amount: number,
 	coconuts: boolean,
 	showers: boolean,
+	falling_token_prio: boolean,
+	falling_token_min: number,
 	convert_honey: boolean,
 	convert_honey_at: number,
 	convert_wait: boolean,

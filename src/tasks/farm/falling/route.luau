@@ -4,6 +4,7 @@ const Farm = require("@s/tasks/farm/falling/farm")
 const GetField = require("@s/tasks/farm/get_field")
 const CheckRange = require("@s/tasks/farm/check_range")
 const Hit = require("@s/utils/hit")
+const ShouldYieldTokens = require("@s/tasks/farm/falling/should_yield_tokens")
 
 type Target = {
 	Pos: Vector3,
@@ -37,6 +38,10 @@ return function(
 	const range = math.sqrt(range_sq)
 
 	while not context.Cancelled and not context.Cancelled2 do
+		-- Don't interrupt convert-in-coconut (priority is set when convert is true).
+		if not priority and ShouldYieldTokens(context, field) then
+			return true
+		end
 		const start_pos = State.Root.Position
 		const walk_speed = State.Humanoid.WalkSpeed
 

@@ -10,16 +10,14 @@ const Balls = Items.PuppyBall
 
 const FLAT = Vector3.new(1, 0, 1)
 const TOUCH_RANGE = 5.5
-const TOUCH_TIME = 0.18
 const KICK_GAIN = 2
 const HIT_CHANGE = 7
 const TRAIL_RATE = 8
 const ROLL_SLOWDOWN = 18
-const IDLE_SPEED = 5
-const IDLE_READY_DELAY = 0.25
-const RE_ENGAGE_TIMEOUT = 0.85
-const FETCH_RANGE = 35
-const FETCH_TIME = 15
+const FETCH_RANGE = 45
+const FETCH_TIME = 20
+const REPLICATE_WAIT = 0.6
+const DEFAULT_COOLDOWN = 0.8
 
 const function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	const root = State.Root
@@ -33,10 +31,32 @@ const function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	return velocity:Dot(offset) < 0
 end
 
-const function watch(ball: Part)
+const function is_own(ball: BasePart): boolean
+	const pos = ball.Position
+	const token = Items.FetchToken
+	if token and os.clock() - token.Time < FETCH_TIME then
+		if ((pos - token.Pos) * FLAT).Magnitude < FETCH_RANGE then
+			return true
+		end
+	end
+
+	-- Fallback (matches Atlas 1.0 behavior): accept any TennisBall in the active field.
+	const field = State.FieldName
+	return field ~= nil and FindField(pos) == field
+end
+
+const function log_ball(msg: string)
+	const console = State.Console
+	if console and console.Log then
+		pcall(console.Log, "[PuppyBall] " .. msg)
+	end
+end
+
+const function watch(ball: BasePart)
 	const data = {
 		Ball = ball,
 		Ready = true,
+		CooldownUntil = 0,
 		LastKickAt = 0,
 		LastTouchedAt = 0,
 		KickCount = 0,
@@ -45,10 +65,10 @@ const function watch(ball: Part)
 
 	Manager.EnabledTasks.puppy_ball = true
 	Manager.CancelTask2("puppy_ball")
+	log_ball("Tracking TennisBall in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
 	local peak = 0
 	local touched = 0
-	local not_ready_since = 0
 	local trail = Vector3.zero
 	local prev_vel = Vector3.zero
 
@@ -59,7 +79,7 @@ const function watch(ball: Part)
 		end
 
 		const now = os.clock()
-		const velocity = ball.AssemblyLinearVelocity * FLAT
+		const velocity = (ball.AssemblyLinearVelocity or Vector3.zero) * FLAT
 		const speed = velocity.Magnitude
 		const change = (velocity - trail).Magnitude
 		const step_delta = (velocity - prev_vel).Magnitude
@@ -74,10 +94,7 @@ const function watch(ball: Part)
 			data.LastTouchedAt = now
 		end
 
-		const velocity_flip = prev_vel.Magnitude > 3
-			and speed > 3
-			and prev_vel:Dot(velocity) < 0
-
+		const velocity_flip = prev_vel.Magnitude > 3 and speed > 3 and prev_vel:Dot(velocity) < 0
 		const kicked_event = speed > peak + KICK_GAIN
 			or (touched == now and (change > HIT_CHANGE or step_delta > HIT_CHANGE))
 			or velocity_flip
@@ -85,50 +102,33 @@ const function watch(ball: Part)
 		if kicked_event then
 			peak = speed
 			const moving_toward = is_toward_player(ball.Position, velocity)
-			const remote_hit = dist >= TOUCH_RANGE or now - touched > TOUCH_TIME
-
-			if moving_toward and remote_hit then
-				-- Puppy Bee or a wall bounced it back toward us: chase immediately.
+			if moving_toward and dist >= TOUCH_RANGE then
+				-- Bounced/hit back toward us: re-engage immediately.
 				data.Ready = true
-				not_ready_since = 0
+				data.CooldownUntil = 0
 				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
-			elseif not moving_toward and (touched == now or now - touched <= TOUCH_TIME) then
-				-- Confirmed our kick pushed the ball away from us.
-				data.Ready = false
-				data.LastKickAt = now
+			elseif not moving_toward and touched == now then
+				-- Confirmed our kick launched the ball away from us.
 				data.KickCount += 1
-				not_ready_since = now
-			elseif remote_hit and velocity_flip then
-				-- Rebounded elsewhere; re-engage so we never stall waiting.
-				data.Ready = true
-				not_ready_since = 0
-				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2("puppy_ball")
+				data.LastKickAt = now
+				data.Ready = false
+				data.CooldownUntil = now + DEFAULT_COOLDOWN
 			end
 		else
 			peak = math.max(speed, peak - ROLL_SLOWDOWN * dt)
 		end
 
-		-- Recovery: quickly re-engage after a kick once the ball bounces back,
-		-- slows down, or 0.85s passes (never ignore the ball after one hit).
+		-- Atlas 1.0-style safety: always re-engage once the short cooldown expires
+		-- (or earlier if the ball is heading back toward us / stopped far away).
 		if not data.Ready then
-			if not_ready_since == 0 then
-				not_ready_since = now
-			end
-			const elapsed_wait = now - not_ready_since
-			const rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and (dist >= TOUCH_RANGE or elapsed_wait > 0.15)
-			const slowed_far = dist >= TOUCH_RANGE and speed < 12 and elapsed_wait >= 0.2
-			const stopped_or_slow = speed <= IDLE_SPEED and elapsed_wait >= IDLE_READY_DELAY
-			const hard_timeout = elapsed_wait >= RE_ENGAGE_TIMEOUT
-			if rolling_back or slowed_far or stopped_or_slow or hard_timeout then
+			const bounced_back = speed > 2 and is_toward_player(ball.Position, velocity) and dist >= TOUCH_RANGE
+			if now >= data.CooldownUntil or bounced_back then
 				data.Ready = true
-				not_ready_since = 0
+				data.CooldownUntil = 0
 				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
 			end
-		else
-			not_ready_since = 0
 		end
 
 		prev_vel = velocity
@@ -139,22 +139,32 @@ const function watch(ball: Part)
 	end
 end
 
-const function is_own(ball: Part): boolean
-	const token = Items.FetchToken
-	if token and os.clock() - token.Time < FETCH_TIME then
-		if ((ball.Position - token.Pos) * FLAT).Magnitude < FETCH_RANGE then
-			return true
-		end
+const function try_attach(instance: Instance)
+	if instance.Name ~= "TennisBall" or not instance:IsA("BasePart") or Balls[instance] then
+		return
+	end
+	if is_own(instance) then
+		watch(instance)
+		return
 	end
 
-	-- Fallback: handle late FetchToken hook arrival or pre-existing ball on active field.
-	const field = State.FieldName
-	return field ~= nil and FindField(ball.Position) == field
+	-- Roblox can fire ChildAdded before the server-replicated Position leaves (0, 0, 0).
+	const deadline = os.clock() + REPLICATE_WAIT
+	while instance.Parent ~= nil and os.clock() < deadline and Listeners.Get("puppy_ball1") do
+		RunService.Heartbeat:Wait()
+		if Balls[instance] then
+			return
+		end
+		if is_own(instance) then
+			watch(instance)
+			return
+		end
+	end
 end
 
 const function added(instance: Instance)
-	if instance.Name == "TennisBall" and instance:IsA("Part") and not Balls[instance] and is_own(instance) then
-		task.spawn(watch, instance)
+	if instance.Name == "TennisBall" and instance:IsA("BasePart") and not Balls[instance] then
+		task.spawn(try_attach, instance)
 	end
 end
 

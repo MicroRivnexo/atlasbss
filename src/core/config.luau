@@ -200,6 +200,8 @@ const PUBLIC_SAFE_FIELDS: { [string]: boolean? } = {
 	combo_amount = true,
 	coconuts = true,
 	showers = true,
+	falling_token_prio = true,
+	falling_token_min = true,
 
 	-- Convert preferences (non-spending)
 	convert_wait = true,

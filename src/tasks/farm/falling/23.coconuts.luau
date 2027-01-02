@@ -5,6 +5,7 @@ const StateConfig = require("@s/core/config").State
 const Bucket = require("@s/listeners/state").Items.Coconut
 
 const Route = require("@s/tasks/farm/falling/route")
+const ShouldYieldTokens = require("@s/tasks/farm/falling/should_yield_tokens")
 
 const Services = require("@s/services")
 const CoreStats = Services.LocalPlayer.CoreStats
@@ -26,6 +27,9 @@ Manager.Add("coconuts", function(context)
 		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_coconut_stand_at
 
 	if not convert and not StateConfig.coconuts then
+		return true
+	end
+	if not convert and ShouldYieldTokens(context, field) then
 		return true
 	end
 

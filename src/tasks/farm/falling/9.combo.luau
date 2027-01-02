@@ -9,6 +9,7 @@ const Hit = require("@s/utils/hit")
 
 const GetBuffInfo = require("@s/remotes").GetBuffInfo
 const Farm = require("@s/tasks/farm/falling/farm")
+const ShouldYieldTokens = require("@s/tasks/farm/falling/should_yield_tokens")
 
 Manager.Add("combo", function(context, background: boolean?)
 	if not next(Bucket) then
@@ -27,6 +28,10 @@ Manager.Add("combo", function(context, background: boolean?)
 		if started and combo and workspace:GetServerTimeNow() - started < 10 and combo >= StateConfig.combo_amount then
 			return true
 		end
+	end
+
+	if ShouldYieldTokens(context, field) then
+		return true
 	end
 
 	const speed = State.Humanoid.WalkSpeed

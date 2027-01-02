@@ -16,9 +16,10 @@ const BASE_PASS_THROUGH = 4.5
 const MAX_PING_OVERSHOOT = 6
 const SWEEP_LOCK_DIST = 5
 const MIN_KICK_CONFIRM_TIME = 0.04
-const MAX_CHASE_TIME = 2.8
+const MAX_CHASE_TIME = 2.6
 const STUCK_PUSH_TIME = 0.25
 const JUMP_COOLDOWN = 0.45
+const CHASE_COOLDOWN = 0.8
 
 const function get_ping(): number
 	if LocalPlayer and type(LocalPlayer.GetNetworkPing) == "function" then
@@ -41,6 +42,7 @@ const function can_chase(context: Types.Context, data: Types.PuppyBallData): boo
 	const root = State.Root
 	return data.Ready
 		and root ~= nil
+		and os.clock() >= (data.CooldownUntil or 0)
 		and FindField(pos) == State.FieldName
 		and CheckRange(pos, context.Origin, context.Range)
 		and not (context.Avoid and Hit(context.Avoid, root.Position, pos))
@@ -69,7 +71,6 @@ const function intercept_direction(
 	const offset = (target - root_pos) * FLAT
 	const offset_mag = offset.Magnitude
 	if offset_mag > 0.35 then
-		-- Overshoot proportionally to ping so the server reliably sees us cross the ball hitbox.
 		const pass_through = BASE_PASS_THROUGH + math.clamp(ping * speed * 0.5, 0, MAX_PING_OVERSHOOT)
 		const through = target + offset.Unit * pass_through
 		const to_through = (through - root_pos) * FLAT
@@ -135,6 +136,7 @@ Manager.Add("puppy_ball", function(context)
 	end
 
 	local kicked = false
+	local swept_done = false
 	while
 		Bucket[nearest.Ball] == nearest
 		and not context.Cancelled
@@ -143,7 +145,6 @@ Manager.Add("puppy_ball", function(context)
 		and os.clock() - started_at < MAX_CHASE_TIME
 	do
 		const now = os.clock()
-		-- Stop chasing immediately once our kick is confirmed so we flow right into tokens.
 		if nearest.KickCount > start_kicks and now - started_at >= MIN_KICK_CONFIRM_TIME then
 			kicked = true
 			break
@@ -168,7 +169,7 @@ Manager.Add("puppy_ball", function(context)
 		)
 
 		-- Once close to the ball, lock a straight pass-through sweep scaled by ping
-		-- instead of stopping/jittering inside the visual ball on high latency.
+		-- (matches Atlas 1.0's run-through + short 0.8s cooldown instead of stalling).
 		if dist <= SWEEP_LOCK_DIST then
 			close_since = close_since or now
 			if not sweep_dir then
@@ -178,8 +179,8 @@ Manager.Add("puppy_ball", function(context)
 			if now < sweep_until then
 				dir = sweep_dir
 			else
-				-- Sweep finished without confirmed kick; unlock so we re-aim cleanly.
-				sweep_dir = nil
+				swept_done = true
+				break
 			end
 
 			if
@@ -209,8 +210,13 @@ Manager.Add("puppy_ball", function(context)
 		RunService.Heartbeat:Wait()
 	end
 
-	-- Don't stop dead after a confirmed kick: return true so the next token task runs seamlessly.
-	if kicked then
+	-- Put ball on short cooldown after sweeping through (Atlas 1.0 pattern),
+	-- then return true so tokens run immediately without stalling.
+	if kicked or swept_done then
+		if Bucket[nearest.Ball] == nearest then
+			nearest.Ready = false
+			nearest.CooldownUntil = os.clock() + CHASE_COOLDOWN
+		end
 		return true
 	end
 	if context.Cancelled or context.Cancelled2 or humanoid.Health <= 0 then
