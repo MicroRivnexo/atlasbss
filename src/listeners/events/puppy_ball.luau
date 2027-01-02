@@ -31,6 +31,10 @@ const function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	return velocity:Dot(offset) < 0
 end
 
+const function is_puppy_ball(instance: Instance): boolean
+	return (instance.Name == "TennisBall" or instance.Name == "ReindeerBall") and instance:IsA("BasePart")
+end
+
 const function is_own(ball: BasePart): boolean
 	const pos = ball.Position
 	const token = Items.FetchToken
@@ -40,7 +44,7 @@ const function is_own(ball: BasePart): boolean
 		end
 	end
 
-	-- Fallback (matches Atlas 1.0 behavior): accept any TennisBall in the active field.
+	-- Fallback (matches Atlas 1.0 behavior): accept any Puppy Ball in the active field.
 	const field = State.FieldName
 	return field ~= nil and FindField(pos) == field
 end
@@ -65,7 +69,7 @@ const function watch(ball: BasePart)
 
 	Manager.EnabledTasks.puppy_ball = true
 	Manager.CancelTask2("puppy_ball")
-	log_ball("Tracking TennisBall in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
+	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
 	local peak = 0
 	local touched = 0
@@ -140,7 +144,7 @@ const function watch(ball: BasePart)
 end
 
 const function try_attach(instance: Instance)
-	if instance.Name ~= "TennisBall" or not instance:IsA("BasePart") or Balls[instance] then
+	if not is_puppy_ball(instance) or Balls[instance] then
 		return
 	end
 	if is_own(instance) then
@@ -163,7 +167,7 @@ const function try_attach(instance: Instance)
 end
 
 const function added(instance: Instance)
-	if instance.Name == "TennisBall" and instance:IsA("BasePart") and not Balls[instance] then
+	if is_puppy_ball(instance) and not Balls[instance] then
 		task.spawn(try_attach, instance)
 	end
 end
