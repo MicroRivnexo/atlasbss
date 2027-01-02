@@ -375,6 +375,7 @@ type StateConfig__DARKLUA_TYPE_f = {
 	gummy_beacon: boolean,
 	gummy_beacon_activate: boolean,
 	gummy_beacon_fields_bl: { [string]: boolean? },
+	x4_enabled: boolean,
 	x4_field: string,
 	x4_sources: { [string]: boolean? },
 	x4_window: number,
@@ -5328,6 +5329,7 @@ convert_reset = true,
 
 materials = true,
 	boosters_enabled = true,
+	x4_enabled = true,
 	x4_sources = true,
 	x4_field = true,
 	x4_window = true,
@@ -9256,59 +9258,64 @@ if distance > 36 and (not nearestd or distance > nearestd) then
 			end
 
 if StateConfig.face_fires then
-				if StateConfig.face_refresh then
-					local dont_refresh = false
-					local flame
+				local now = os.clock()
+				local refresh = StateConfig.face_refresh
+				local normal_near, normal_near_d
+				local normal_far, normal_far_d
+				local dark_expiring, dark_expiring_d
+				local healthy_dark = false
 
 for pos, data in Flames do
-						if not data.Active or data.Dark or GetField(pos, data, Flames, pos) ~= field then
-							continue
-						end
-
-local timeleft = data.End - os.clock()
-						local dx = pos.X - start_pos.X
-						local dz = pos.Z - start_pos.Z
-						local distance = dx * dx + dz * dz
-
-if timeleft > 3 and distance < 900 then
-							dont_refresh = true
-						end
-
-if distance > 25 then
-							if
-								timeleft < 3
-								and distance < 900								and (not nearestd or not flame or distance < nearestd)
-							then
-								flame = true
-								nearest = pos
-								nearestd = distance
-							elseif not nearestd or not flame and distance < nearestd then
-								flame = nil
-								nearest = pos
-								nearestd = distance
-							end
-						end
+					if not data.Active or GetField(pos, data, Flames, pos) ~= field then
+						continue
 					end
 
-if nearest and flame then
-						State.StopDig = nil
-					else
-						State.StopDig = dont_refresh
+local timeleft = data.End - now
+					if timeleft <= 0 then
+						continue
 					end
-				else
-					for pos, data in Flames do
-						if not data.Active or data.Dark or GetField(pos, data, Flames, pos) ~= field then
-							continue
-						end
 
 local dx = pos.X - start_pos.X
-						local dz = pos.Z - start_pos.Z
-						local distance = dx * dx + dz * dz
+					local dz = pos.Z - start_pos.Z
+					local distance = dx * dx + dz * dz
 
-if distance > 25 and (not nearestd or distance > nearestd) then
-							nearest = pos
-							nearestd = distance
+if not data.Dark then
+						if distance > 1 then
+							if distance <= 1225 then
+								if not normal_near_d or distance < normal_near_d then
+									normal_near = pos
+									normal_near_d = distance
+								end
+							elseif not normal_far_d or distance < normal_far_d then
+								normal_far = pos
+								normal_far_d = distance
+							end
 						end
+					elseif refresh and distance < 900 then
+						if timeleft <= 3 then
+							if distance > 1 and (not dark_expiring_d or distance < dark_expiring_d) then
+								dark_expiring = pos
+								dark_expiring_d = distance
+							end
+						else
+							healthy_dark = true
+						end
+					end
+				end
+
+local flame_target = normal_near or normal_far
+				if flame_target then
+
+nearest = flame_target
+					nearestd = normal_near_d or normal_far_d
+					State.StopDig = nil
+				elseif refresh then
+					if dark_expiring then
+						nearest = dark_expiring
+						nearestd = dark_expiring_d
+						State.StopDig = nil
+					else
+						State.StopDig = healthy_dark or nil
 					end
 				end
 			end
@@ -9331,8 +9338,7 @@ if StateConfig.face_method == "BodyGyro" then
 				local gyro = State.Gyro
 				if not gyro or not gyro.Parent then
 					ShiftLock(false)
-					gyro = Instance.new"BodyGyro"
-State.Gyro = gyro
+					gyro = Instance.new"BodyGyro"					State.Gyro = gyro
 
 gyro.D = 0
 					gyro.P = 5000
@@ -9342,27 +9348,34 @@ gyro.D = 0
 
 if nearest or StateConfig.face_direction then
 					local target = if nearest
-						then nearest
+						then Vector3.new(nearest.X, start_pos.Y, nearest.Z)
 						else start_pos + (DIRECTIONS[StateConfig.face_direction_dir] or assert(DIRECTIONS.North))
-
-State.Humanoid.AutoRotate = false
-					gyro.MaxTorque = Vector3.new(0, math.huge, 0)
-					gyro.CFrame = CFrame.new(start_pos, target)
+					local offset = target - start_pos
+					if offset.X * offset.X + offset.Z * offset.Z > 0.0625 then
+						State.Humanoid.AutoRotate = false
+						gyro.MaxTorque = Vector3.new(0, math.huge, 0)
+						gyro.CFrame = CFrame.lookAt(start_pos, target)
+					else
+						State.Humanoid.AutoRotate = true
+						gyro.MaxTorque = Vector3.new(0, 0, 0)
+					end
 				else
 					State.Humanoid.AutoRotate = true
 					gyro.MaxTorque = Vector3.new(0, 0, 0)
 				end
 			elseif (nearest or StateConfig.face_direction) and os.clock() >= shiftlock_cooldown then
-				local direction = if nearest
-					then Vector3.new(nearest.X - start_pos.X, 0, nearest.Z - start_pos.Z).Unit
+				local raw_dir = if nearest
+					then Vector3.new(nearest.X - start_pos.X, 0, nearest.Z - start_pos.Z)
 					else DIRECTIONS[StateConfig.face_direction_dir] or assert(DIRECTIONS.North)
-
-local target = root.Position
-				local camera_pos = target - direction * 12 + Vector3.new(0, 8, 0)
+				if raw_dir.X * raw_dir.X + raw_dir.Z * raw_dir.Z > 0.0625 then
+					local direction = raw_dir.Unit
+					local target = root.Position
+					local camera_pos = target - direction * 12 + Vector3.new(0, 8, 0)
 
 ShiftLock(true)
-				local camera = workspace.CurrentCamera
-				camera.CFrame = CFrame.lookAt(camera_pos, target)
+					local camera = workspace.CurrentCamera
+					camera.CFrame = CFrame.lookAt(camera_pos, target)
+				end
 			end
 		else
 			was_locked = false
@@ -10524,6 +10537,12 @@ for _, name in { "face_balloons", "face_gballoons" } do
 for _, name in { "face_bubbles", "face_gbubbles", "face_center", "face_direction", "face_fires" } do
 			OnChange(name, FaceToggle)
 		end
+
+OnChange("face_refresh", function(value: ConfigValue__DARKLUA_TYPE_c?)
+			if not value then
+				State.StopDig = nil
+			end
+		end)
 
 OnChange("face_blooms", function(value: ConfigValue__DARKLUA_TYPE_c?)
 			BloomsToggle()
@@ -52137,8 +52156,14 @@ UI.Switch("Face Direction", "face_direction", false),
 				ShowIf = { Id = "face_direction" },
 			}),
 
-UI.Switch("Face Fires", "face_fires", false),
-			UI.Switch("Refresh Flames", "face_refresh", false, { Indent = true }),
+UI.Switch("Face Fires", "face_fires", false, {
+				Tooltip = "Faces normal flames so Dark Scythe turns them into Dark Flames.",
+			}),
+			UI.Switch("Refresh Flames", "face_refresh", false, {
+				Indent = true,
+				ShowIf = { Id = "face_fires" },
+				Tooltip = "After converting normal flames to Dark Flames, pauses digging while Dark Flames are healthy and swings to refresh expiring ones.",
+			}),
 			UI.Dropdown("Face Method", "face_method", { "Shift Lock", "BodyGyro" }, "Shift Lock"),
 		}, { Right = true, Enabled_D = true }),
 
@@ -52935,6 +52960,9 @@ UI.Folder("Gummy Beacon", {
 	}),
 	UI.NavBar("Field Boosts", {
 		UI.Folder("x4 Maintainer", {
+			UI.Switch("Auto x4 Maintainer", "x4_enabled", false, {
+				Tooltip = "Starts x4 automatically with Autofarm and keeps it running through rejoins, setting edits, and temporary lag/errors.",
+			}),
 			UI.Dropdown("Target Field", "x4_field", nil, "None", {
 				Field = true, Start = "None", Values = Field.List,
 			}),
@@ -52950,7 +52978,7 @@ UI.Folder("Gummy Beacon", {
 			UI.Slider("Smooth Dice Limit", "x4_smooth", 0, 250, 15, { ShowIf = { Id = "x4_no_limit", Value = false } }),
 			UI.Slider("Field Dice Limit", "x4_normal", 0, 500, 30, { ShowIf = { Id = "x4_no_limit", Value = false } }),
 			UI.Slider("Glitter Limit", "x4_glitter", 0, 25, 2, { ShowIf = { Id = "x4_no_limit", Value = false } }),
-			UI.Label"Requires Autofarm. Pauses normal quests.",
+			UI.Label"Requires Autofarm. Applies changes live. Pauses normal quests.",
 			UI.Button("Start x4", "x4_start"),
 			UI.Button("Stop x4", "x4_stop"),
 			UI.Label("x4 off", "x4_status"),
@@ -53577,7 +53605,7 @@ __DARKLUA_BUNDLE_MODULES.bE(),
 __DARKLUA_BUNDLE_MODULES.bF() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bG=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #ea673f1"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #cc6a84d"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ai()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -57193,8 +57221,16 @@ if data.Player ~= Player or is_hidden"Precise Targets"then
 if is_hidden"Precise Targets"then
 				return
 			end
-		elseif action == "TurnPurple" and is_hidden"Precise Targets"then
-			return
+		elseif action == "TurnPurple" then
+			local target = Precise[data.ID]
+			if target then
+				target.Purple = true
+				target.End = math.max(target.End, clock() + 2.5)
+			end
+
+if is_hidden"Precise Targets"then
+				return
+			end
 		end
 	elseif name == "LocalFlames" then
 		local data = t :: FlameEventData__DARKLUA_TYPE_ah
@@ -61353,7 +61389,7 @@ local function window(cfg)
 	return if finite(n) and n >= 30 and n <= 180 then n else 90
 end
 
-local function available(cfg, cache, used, name, now)
+local function available(cfg, cache, used, name, now, sourceRetry)
 	if type(cache.Eggs) ~= "table" or type(cache.PlayerActiveTimes) ~= "table"
 		or type(cfg.x4_sources) ~= "table" then return math.huge end
 	local info = sources[name]
@@ -61363,27 +61399,28 @@ local function available(cfg, cache, used, name, now)
 		local limit = cfg[info.limit]
 		if not finite(limit) or limit % 1 ~= 0 or limit > info.max or (used[name] or 0) >= limit then return math.huge end
 	end
+	local retryWait = if sourceRetry and sourceRetry[name] then math.max(0, sourceRetry[name] - now) else 0
 	local last = cache.PlayerActiveTimes[name]
-	if last == nil then return 0 end
+	if last == nil then return retryWait end
 	if not finite(last) or last > now then return math.huge end
-	return math.max(0, last + info.cooldown + 0.5 - now)
+	return math.max(retryWait, last + info.cooldown + 0.5 - now)
 end
 
-local function glitterWait(cfg, cache, used, now, glitterUntil)
-	return math.max(available(cfg, cache, used, "Glitter", now), (glitterUntil or 0) - now)
+local function glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
+	return math.max(available(cfg, cache, used, "Glitter", now, sourceRetry), (glitterUntil or 0) - now)
 end
 
-local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil)
+local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
 	if stacks == 0 then return true end
 	if left < 45 or left > window(cfg) then return false end
-	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil) + 6 >= left
+	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry) + 6 >= left
 end
 
-local function choose(cfg, cache, used, stacks, left, now, glitterUntil)
+local function choose(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
 	if type(cache.Eggs) ~= "table" or type(cache.PlayerActiveTimes) ~= "table"
 		or type(cfg.x4_sources) ~= "table" then return nil, "Waiting for inventory" end
 	local times = cache.PlayerActiveTimes
-	local glitter = glitterWait(cfg, cache, used, now, glitterUntil)
+	local glitter = glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
 	if stacks == 4 then
 		if left > window(cfg) then return nil, "Holding" end
 		if glitter == 0 and left <= 15 then return "Glitter" end
@@ -61403,7 +61440,7 @@ for name in sources do
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
 	for _, name in order do
 		local power = if name == "Loaded Dice" then 3 elseif name == "Smooth Dice" then 2 else 1
-		if (power > stacks or left <= window(cfg)) and available(cfg, cache, used, name, now) == 0 then return name end
+		if (power > stacks or left <= window(cfg)) and available(cfg, cache, used, name, now, sourceRetry) == 0 then return name end
 	end
 	if stacks < 3 and glitter == 0 and (stacks == 0 or left <= 15) then return "Glitter" end
 	return nil, "Waiting for renewal or supplies"
@@ -61418,9 +61455,9 @@ local function confirmed(pending, cache)
 		or (finite(count) and count < pending.count)
 end
 
-local function hasSource(cfg, cache, used, now)
+local function hasSource(cfg, cache, used, now, sourceRetry)
 	for name in sources do
-		if available(cfg, cache, used, name, now) < math.huge then
+		if available(cfg, cache, used, name, now, sourceRetry) < math.huge then
 			return true
 		end
 	end
@@ -61447,11 +61484,19 @@ local Available = __DARKLUA_BUNDLE_MODULES.cn()
 local Toys = __DARKLUA_BUNDLE_MODULES.cq()
 local X4 = __DARKLUA_BUNDLE_MODULES.cr()
 local cfg = Config.State
-local used, retry = {}, {}
+local CONFIRM_TIMEOUT = 20
+local used, retry, sourceRetry, unconfirmed = {}, {}, {}, {}
 local pending, run
 local wake, blockedUntil = 0, 0
 local glitterUntil = 0
 local lastText
+
+local function log(text)
+	local console = State.Console
+	if console and console.Log then
+		pcall(console.Log, "[x4] " .. text)
+	end
+end
 
 local function label(id, text)
 	local update = Config.GetUpdateEvent(id)
@@ -61465,11 +61510,26 @@ local function status(text)
 	end
 end
 
-local function stop(reason)
+local function hasCompatibleSource(field)
+	local selected = cfg.x4_sources
+	if type(selected) ~= "table" then return false end
+	local machine = X4.Machines[field]
+	if machine and selected[machine] == true then return true end
+	for name in X4.Sources do
+		if selected[name] == true then return true end
+	end
+	return false
+end
+
+local function stop(reason, silent)
+	local wasRunning = run ~= nil
 	run = nil
 	State.X4BreakConvert = nil
 	Manager.Cancel("x4", false, State.Task1, "Cancelled", true)
 	status(reason)
+	if wasRunning and not silent then
+		log(reason)
+	end
 end
 
 local function safe(data)
@@ -61479,19 +61539,32 @@ local function safe(data)
 end
 
 local function start()
-	if run then return end
 	local field = cfg.x4_field
-	if not State.Active or not cfg.autofarm then status"Enable Autofarm first"return end
-	if not Field.FieldNames[field] then status"Select an unlocked field"return end
-	local selected = cfg.x4_sources
-	local machine = X4.Machines[field]
-	local found = type(selected) == "table" and machine and selected[machine] == true
-	for name in X4.Sources do
-		if type(selected) == "table" and selected[name] == true then found = true end
+	if not State.Active or not cfg.autofarm then
+		status"Waiting for Autofarm"
+return
 	end
-	if not found then status"Select a compatible source"return end
+	if not Field.FieldNames[field] then
+		if run then stop"Select an unlocked field"else status"Select an unlocked field"end
+		return
+	end
+	if not hasCompatibleSource(field) then
+		if run then stop"Select a compatible source"else status"Select a compatible source"end
+		return
+	end
 	local now = workspace:GetServerTimeNow()
-	if pending and now >= pending.at + 15 then pending = nil end
+	if pending and now >= pending.at + CONFIRM_TIMEOUT then pending = nil end
+	if run then
+		if run.field ~= field then
+			run.field = field
+			run.emptySince = nil
+			run.hadBoost = nil
+			table.clear(retry)
+			wake = now + 0.5
+			log("Target field -> " .. field)
+		end
+		return
+	end
 	run = { field = field, profile = Config.GetProfileVersion() }
 	local token = run
 	State.X4BreakConvert = function()
@@ -61501,12 +61574,13 @@ local function start()
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
 		if pending ~= nil then return true end
-		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at) then return false end
-		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil) == 0)
+		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at, sourceRetry) then return false end
+		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil, sourceRetry) == 0)
 	end
 	wake = now + 1
 	Manager.Cancel("x4", true, State.Task1, "Cancelled", true)
 	status("Starting " .. field)
+	log("Started for " .. field)
 end
 
 local function valid(token, character, root)
@@ -61535,13 +61609,14 @@ retry[name] = now + 60
 		if stacks == 0 and token.hadBoost and (not token.emptySince or at - token.emptySince < 3) then
 			return false
 		end
-		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil)
+		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry)
 			and Available(token.field) and cfg.x4_sources[name] == true
 			and workspace.Toys:FindFirstChild(name) == toy and toy:FindFirstChild"Platform"== platform
 			and valid(token, character, root)
 	end
 	if not enabled() then return false end
 	status("Trying " .. name)
+	log("Trying " .. name)
 	local acted = Toys.DoToy(name, { Instance = toy, Position = platform.Position }, nil, enabled)
 	if acted then
 		blockedUntil = workspace:GetServerTimeNow() + 5
@@ -61585,19 +61660,30 @@ if stacks == 0 then
 		token.hadBoost = true
 	end
 	local holdConvert = pending ~= nil
-		or (stacks > 0 and X4.HasSource(cfg, data, used, now) and (
+		or (stacks > 0 and X4.HasSource(cfg, data, used, now, sourceRetry) and (
 			left <= 55
-			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil) == 0)
+			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil, sourceRetry) == 0)
 		))
 	token.skipConvert = holdConvert
 	if holdConvert then State.Context.SkipConvert = true end
 	if pending then
 		if X4.Confirmed(pending, data) then
+			unconfirmed[pending.name] = 0
+			sourceRetry[pending.name] = nil
+			log("Confirmed " .. pending.name)
 			pending = nil
 			blockedUntil = math.max(blockedUntil, now + 1)
-		elseif now - pending.at >= 15 then
-			stop"No confirmation. Check inventory and restart."
-return true
+		elseif now - pending.at >= CONFIRM_TIMEOUT then
+			local failedName = pending.name
+			local count = (unconfirmed[failedName] or 0) + 1
+			unconfirmed[failedName] = count
+			local waitSec = if count >= 3 then 120 else math.min(60, 15 * 2 ^ (count - 1))
+			sourceRetry[failedName] = now + waitSec
+			blockedUntil = math.max(blockedUntil, now + 15)
+			pending = nil
+			log(string.format("No confirmation for %s (attempt %d) — cooling down %ds", failedName, count, waitSec))
+			status(prefix .. "Unconfirmed " .. failedName .. " (" .. waitSec .. "s)")
+			return "farm"
 		else
 			status(prefix .. "Checking " .. pending.name)
 			return "farm"
@@ -61606,12 +61692,12 @@ return true
 	if now < blockedUntil then status(prefix .. "Waiting for result") return "farm" end
 	local machine = X4.Machines[field]
 	if machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
-		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil) then
+		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry) then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
 	if not onField(field, root) then status(prefix .. "Returning to field") return "farm" end
-	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil)
+	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then status(prefix .. reason) return "farm" end
 
 local fresh = Remotes.Cache()
@@ -61619,7 +61705,7 @@ local fresh = Remotes.Cache()
 	local tile = Remotes.GetBuffTile(field .. " Boost")
 	local at = workspace:GetServerTimeNow()
 	local level, remaining = X4.Read(tile, at)
-	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil) ~= name
+	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil, sourceRetry) ~= name
 		or not valid(token, character, root) or not onField(field, root) or pending or at < blockedUntil then
 		return "farm"
 	end
@@ -61632,22 +61718,78 @@ local fresh = Remotes.Cache()
 	local ok, result = pcall(Remotes.Event.PlayerActivesCommand, { Name = name })
 	label("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", used["Loaded Dice"] or 0,
 		used["Smooth Dice"] or 0, used["Field Dice"] or 0, used.Glitter or 0))
-	if run == token then
-		if not ok or result == false then stop"Item request failed. Check inventory."
-else status(prefix .. "Checking " .. name) end
+	if not ok or result == false then
+		pending = nil
+		sourceRetry[name] = at + 15
+		blockedUntil = math.max(blockedUntil, at + 15)
+		log("Request failed for " .. name .. " — retrying in 15s")
+		if run == token then
+			status(prefix .. "Failed " .. name .. " (15s)")
+		end
+	else
+		log("Used " .. name)
+		if run == token then
+			status(prefix .. "Checking " .. name)
+		end
 	end
 	return "farm"
 end)
 
-Config.OnChange("x4_start", start)
-Config.OnChange("x4_stop", function() stop"x4 off"end)
-local function changed()
-	if run then stop"Settings changed. Start x4 again."end
+local function sync()
+	if cfg.x4_enabled then
+		start()
+	else
+		stop"x4 off"
 end
-for _, id in { "x4_sources", "x4_field", "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window", "autofarm" } do
-	Config.OnChange(id, changed)
 end
-Config.OnProfileChange(changed)
+
+Config.OnChange("x4_enabled", sync)
+Config.OnChange("x4_start", function()
+	if not cfg.x4_enabled then
+		Config.Set("x4_enabled", true)
+	else
+		start()
+	end
+end)
+Config.OnChange("x4_stop", function()
+	if cfg.x4_enabled then
+		Config.Set("x4_enabled", false)
+	else
+		stop"x4 off"
+end
+end)
+Config.OnChange("autofarm", function(enabled)
+	if not enabled then
+		if run then stop("Waiting for Autofarm", true) end
+	elseif cfg.x4_enabled then
+		start()
+	end
+end)
+Config.OnChange("x4_field", function()
+	if cfg.x4_enabled then
+		start()
+	end
+end)
+Config.OnChange("x4_sources", function()
+	if cfg.x4_enabled then
+		start()
+	end
+end)
+for _, id in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
+	Config.OnChange(id, function()
+		if run then
+			wake = math.min(wake, workspace:GetServerTimeNow() + 0.4)
+		end
+	end)
+end
+Config.OnProfileChange(function()
+	if run then stop("Switching profile...", true) end
+	table.clear(retry)
+	table.clear(sourceRetry)
+	table.clear(unconfirmed)
+end)
+
+sync()
 return true
 end __DARKLUA_BUNDLE_MODULES.cs=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cs if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cs=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
@@ -72320,8 +72462,9 @@ if count < 3 then
 local collectmark = started
 		and not scorching_collect_all
 		and StateConfig.precise_mark
-		and combo == 10
-		and workspace:GetServerTimeNow() - started < 30
+		and combo ~= nil
+		and combo >= 10
+		and workspace:GetServerTimeNow() - started < 25
 
 local speed = State.Humanoid.WalkSpeed
 	local start_pos = State.Root.Position
@@ -72352,7 +72495,7 @@ if target and not target.Mark and target.Touched then
 			end
 
 if not action then
-				if group_amount == 3 and instance.Mark then
+				if (group_amount == 3 and instance.Mark) or instance.Purple then
 					action = "Purple"
 				else
 					local avoid = context.Avoid or {}
@@ -72374,10 +72517,13 @@ local dist = math.sqrt(distance)
 				continue
 			end
 
-if
-				nearestd and distance >= nearestd
+local is_purple = action == "Purple"
+			local had_purple = nearest_action == "Purple"
+			if
+				(had_purple and not is_purple)
+				or (is_purple == had_purple and nearestd and distance >= nearestd)
 				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or not is_purple and context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
 				continue
 			end
@@ -72410,7 +72556,8 @@ Manager.Add("precisemaintain", function(context)
 		return true
 	end
 
-local started, combo = GetBuffInfo"Precision"	if started and combo and combo >= 10 and workspace:GetServerTimeNow() - started <= 40 then
+local started, combo = GetBuffInfo"Precision"
+	if started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25 then
 		return true
 	end
 
@@ -72887,7 +73034,7 @@ convert = StateConfig.convert_precise_stand
 
 Collected[id] = true
 
-if convert or StateConfig.convert_precise_stand and not GetBuffInfo"Scorching Star Aura"then
+if StateConfig.precise_mark or convert or (StateConfig.convert_precise_stand and not GetBuffInfo"Scorching Star Aura") then
 				context.Priority = Manager.Priorities.preciseavoid
 				local end_time = os.clock() + 4
 
