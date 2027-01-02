@@ -107,6 +107,9 @@ const function on_event(name: string, t: unknown): ...unknown
 
 		if field_bucket and remaining > 0 then
 			const icon_id = asset_id(icon)
+			if icon_id and token_names[icon_id] == "Fetch" then
+				Items.FetchToken = { Pos = pos, Time = os.clock() }
+			end
 			local bucket1: { [number]: any } = field_bucket.Token
 			local bucket2: { [number]: any }?
 			local value: any = pos

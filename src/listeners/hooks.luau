@@ -145,6 +145,9 @@ require("@s/listeners/functions/tokens")
 const CloudsToggle = require("@s/listeners/events/clouds")
 CloudsToggle()
 
+const PuppyBallToggle = require("@s/listeners/events/puppy_ball")
+PuppyBallToggle()
+
 const MarksToggle = require("@s/listeners/functions/marks")
 MarksToggle()
 

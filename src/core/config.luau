@@ -179,6 +179,7 @@ const PUBLIC_SAFE_FIELDS: { [string]: boolean? } = {
 	petals = true,
 	lobs = true,
 	fuzzbombs = true,
+	puppy_ball = true,
 	leaves = true,
 	marks = true,
 	clouds = true,

@@ -6,6 +6,7 @@ type Token = {
 
 const ability: { Token } = {
 	{ Name = "Impale", Icon = "2319083910" },
+	{ Name = "Fetch", Icon = "2319100769" },
 	{ Name = "Festive Nymph Blessing", Icon = "6299503651" },
 	{ Name = "Festive Blessing", Icon = "2652424740", Default = true },
 	{ Name = "Beesmas Cheer", Icon = "2652364563", Default = true },

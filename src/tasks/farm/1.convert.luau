@@ -27,7 +27,12 @@ local convert_retry_profile: string?
 local convert_retry_hive: any = nil
 local ticket_converter_retry_at = 0
 const festive_skip: { [Instance]: number } = {}
-const FESTIVE_GIFT_ID = "1874564120"
+const HIVE_GIFT_IDS: { [string]: boolean } = {
+	["1874564120"] = true, -- Festive Gift
+	["2652424740"] = true, -- Festive Blessing
+	["2652364563"] = true, -- Beesmas Cheer
+	["6299503651"] = true, -- Festive Nymph Blessing
+}
 const TICKET_CONVERTERS = { "Instant Converter", "Instant Converter B", "Instant Converter C" }
 
 const function get_honey_value(cache: any?): number?
@@ -408,9 +413,12 @@ const function try_collect_festive_gift(): boolean
 
 		local is_festive = false
 		for _, child in item:GetChildren() do
-			if child:IsA("Decal") and type(child.Texture) == "string" and string.match(child.Texture, "%d+") == FESTIVE_GIFT_ID then
-				is_festive = true
-				break
+			if child:IsA("Decal") and type(child.Texture) == "string" then
+				const tex_id = string.match(child.Texture, "%d+")
+				if tex_id and HIVE_GIFT_IDS[tex_id] then
+					is_festive = true
+					break
+				end
 			end
 		end
 		if is_festive then
@@ -423,7 +431,7 @@ const function try_collect_festive_gift(): boolean
 		return false
 	end
 
-	festive_skip[best] = now + 5
+	festive_skip[best] = now + 2
 	return Move(best.Position, "Festive Gift")
 end
 
