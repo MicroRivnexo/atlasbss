@@ -5631,7 +5631,7 @@ local function y(z)
 end
 
 local function z(A)
-	if not ad.puppy_ball or not ac.Get"puppy_ball1"or not A.Parent or c[A] then
+	if not ad.puppy_ball or not ac.Get"puppy_ball1"or A.Parent ~= workspace or not w(A) or c[A] then
 		return
 	end
 	local B = {
@@ -5655,7 +5655,7 @@ local C = (A.AssemblyLinearVelocity or Vector3.zero) * h
 
 while c[A] == B and A.Parent ~= nil and ad.puppy_ball and ac.Get"puppy_ball1"do
 		local H = ah.Heartbeat:Wait()
-		if c[A] ~= B or not A.Parent or not ad.puppy_ball or not ac.Get"puppy_ball1"then
+		if c[A] ~= B or A.Parent ~= workspace or not w(A) or not ad.puppy_ball or not ac.Get"puppy_ball1"then
 			break
 		end
 
@@ -5691,6 +5691,8 @@ B.Ready = true
 				g(A)
 			elseif
 				not T
+				and K > n
+				and Q <= j
 				and E > 0
 				and (E == I or (I - E <= k and P < l))
 				and I - B.LastKickAt >= m
@@ -5734,7 +5736,7 @@ local function A(B)
 local C = os.clock() + t
 	while B.Parent ~= nil and os.clock() < C and ad.puppy_ball and ac.Get"puppy_ball1"do
 		ah.Heartbeat:Wait()
-		if not ad.puppy_ball or not ac.Get"puppy_ball1"or c[B] then
+		if not ad.puppy_ball or not ac.Get"puppy_ball1"or B.Parent ~= workspace or not w(B) or c[B] then
 			return
 		end
 		if x(B) then
@@ -14545,7 +14547,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #51e5d82"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #02463d5"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -54071,6 +54073,21 @@ if
 					then
 
 local g = ax(f, false)
+						if g == "planters_then_farm" then
+
+g = "farm"
+							for h, i in aj do
+								if i.Name ~= "planters" then continue end
+								if not aw() or ae.Cancelled or al() then
+									g = false
+								elseif ag.planters and not (i.SkipConditions and av(i.SkipConditions)) then
+									local j = ax(i, false)
+									ad.Task1 = f
+									if not j or ae.Cancelled or not aw() then g = false end
+								end
+								break
+							end
+						end
 						if g == "farm" then b() end
 						ad.Task1 = nil
 
@@ -54173,7 +54190,7 @@ return true
 end
 
 local function c(d)
-if af.Cancelled or os.clock() < (ak[d.ActorID] or 0) then
+if af.Cancelled or not d.Active or d.Collected or os.clock() < (ak[d.ActorID] or 0) then
 		return false
 	end
 
@@ -54200,14 +54217,21 @@ if not ar(d.Pos, e) then
 return false
 	end
 
-if d.Active then
-		d.Collected = true
-		ao.Event.PlanterModelCollect(d.ActorID)
+if af.Cancelled or not d.Active or d.Collected then
+		return false
+	end
+	d.Collected = true
+	local h, i = pcall(ao.Event.PlanterModelCollect, d.ActorID)
+	if (not h or i == false) and d.Active then
+		d.Collected = nil
+		ak[d.ActorID] = os.clock() + 60
+		g.Warn("Failed to request harvest for", e, "in", f)
+		return false
+	end
 
 an(function()
-			return not af.Cancelled and d.Active == true
-		end, 10)
-	end
+		return not af.Cancelled and d.Active == true
+	end, 10)
 
 if d.Active then
 		if not af.Cancelled then
@@ -54221,16 +54245,16 @@ d.Collected = nil
 
 aj.LastFields[e] = f
 	aj.QuestFields[d.Type] = nil
-	local h = ag.GetNectar(f)
+	local j = ag.GetNectar(f)
 
-if h then
-		aj.LastFields[h] = f
+if j then
+		aj.LastFields[j] = f
 	end
 
 ag.SaveState()
 	aq.Set(f)
 
-local i= {
+local k= {
 		NoFarm = true,
 		LootOnly = true,
 		LootTreats = true,
@@ -54243,18 +54267,18 @@ SkipFlower = true,
 		SkipStatus = true,
 	}
 
-local j = ad.Field[f]
-local k = os.clock() + 8
-	local l
+local l = ad.Field[f]
+local m = os.clock() + 8
+	local n
 
-while not af.Cancelled and os.clock() < k do
-		if next(j.Sticker) or next(j.ItemToken) then
-			l = os.clock()
-		elseif l and os.clock() - l > 0.5 then
+while not af.Cancelled and os.clock() < m do
+		if next(l.Sticker) or next(l.ItemToken) then
+			n = os.clock()
+		elseif n and os.clock() - n > 0.5 then
 			break
 		end
 
-as(i)
+as(k)
 		am:Wait()
 	end
 
@@ -54681,7 +54705,7 @@ if ar.IgnoreSmoking and al.IsSmoking(aq) then
 	end
 
 if al.CanHarvest(aq, ar) and al.IsGrown(aq, ar) then
-		return nil
+		return 0
 	end
 
 local at = al.FullyGrownOnly[aq.Type] == true
@@ -54699,7 +54723,9 @@ local ar = al.GetName(aq)
 	local as = aj.Find(aq.Pos) or "Unknown Field"
 	local at = ap(aq)
 
-if at then
+if at == 0 and ae.planters_method ~= "Cycles" then
+		return `{ar}: Ready ({as})`
+	elseif at then
 		return `{ar}: {ac(at)} left ({as})`
 	end
 
@@ -58167,6 +58193,11 @@ if aO == 0 then
 	local aW, aX = al.Choose(am, aN, ao, aO, aP, aM, aw, aq)
 	if not aW then
 		aA(aS .. (if aQ then aX else "Returning to field"))
+
+if ab.EnabledTasks.planters and not aU and not ad.Context.SkipConvert
+			and not ad.Context.Passive and (aO == 0 or aP > 90) then
+			return "planters_then_farm"
+		end
 		return "farm"
 	end
 
@@ -69089,14 +69120,15 @@ local a0 = false
 			aN
 		)
 	)
-	while
-		al[aM.Ball] == aM
-		and not aI.Cancelled
-		and not aI.Cancelled2
-		and aL.Health > 0
-		and os.clock() - aP < aQ
-	do
+	while true do
+
+ag.PreSimulation:Wait()
 		local a2 = os.clock()
+		if al[aM.Ball] ~= aM or aI.Cancelled or aI.Cancelled2
+			or ad.Root ~= aK or ad.Humanoid ~= aL or aL.Health <= 0
+			or a2 - aP >= aQ then
+			break
+		end
 		if aM.KickCount > aO then
 			a0 = true
 			break
@@ -69168,7 +69200,10 @@ if j.Magnitude > 0.1 then
 			a_ = j
 		end
 		aL:Move(j, false)
-		ag.Heartbeat:Wait()
+	end
+
+if ad.Humanoid == aL and aL.Health > 0 then
+		aL:Move(Vector3.zero, false)
 	end
 
 if a0 or a1 then
@@ -69185,7 +69220,11 @@ if a0 or a1 then
 		elseif aJ and aF(aI) then "sticker"
 		else "lost"
 	aC(string.format("Stop %s (%s)", aM.Ball.Name, a2))
-	aL:Move(Vector3.zero, false)
+	if a2 == "timeout" and al[aM.Ball] == aM then
+		aM.Ready = false
+		aM.CooldownUntil = os.clock() + aR
+		return true
+	end
 	return a2 == "sticker"
 end
 end a.ds=function()local ab=a.cache.ds if not ab then ab={c=aa()}a.cache.ds=ab end return ab.c end end do local function aa()

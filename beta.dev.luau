@@ -10347,7 +10347,7 @@ local function log_ball(msg: string)
 end
 
 local function watch(ball: BasePart)
-	if not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"or not ball.Parent or Balls[ball] then
+	if not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"or ball.Parent ~= workspace or not is_puppy_ball(ball) or Balls[ball] then
 		return
 	end
 	local data = {
@@ -10371,7 +10371,7 @@ local initial_vel = (ball.AssemblyLinearVelocity or Vector3.zero) * FLAT
 
 while Balls[ball] == data and ball.Parent ~= nil and StateConfig.puppy_ball and Listeners.Get"puppy_ball1"do
 		local dt = RunService.Heartbeat:Wait()
-		if Balls[ball] ~= data or not ball.Parent or not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"then
+		if Balls[ball] ~= data or ball.Parent ~= workspace or not is_puppy_ball(ball) or not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"then
 			break
 		end
 
@@ -10407,6 +10407,8 @@ data.Ready = true
 				wake_tasks(ball)
 			elseif
 				not moving_toward
+				and speed > KICK_GAIN
+				and dy <= MAX_TOUCH_HEIGHT
 				and touched > 0
 				and (touched == now or (now - touched <= LATE_TOUCH_WINDOW and dist < LATE_TOUCH_RANGE))
 				and now - data.LastKickAt >= KICK_DEBOUNCE
@@ -10450,7 +10452,7 @@ local function try_attach(instance: Instance)
 local deadline = os.clock() + REPLICATE_WAIT
 	while instance.Parent ~= nil and os.clock() < deadline and StateConfig.puppy_ball and Listeners.Get"puppy_ball1"do
 		RunService.Heartbeat:Wait()
-		if not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"or Balls[instance] then
+		if not StateConfig.puppy_ball or not Listeners.Get"puppy_ball1"or instance.Parent ~= workspace or not is_puppy_ball(instance) or Balls[instance] then
 			return
 		end
 		if is_own(instance) then
@@ -54292,7 +54294,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #51e5d82"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #02463d5"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -59133,6 +59135,21 @@ if
 					then
 
 local result = run_task(data, false)
+						if result == "planters_then_farm" then
+
+result = "farm"
+							for _, other in Queue do
+								if other.Name ~= "planters" then continue end
+								if not running() or Context.Cancelled or IsPlayerFrozen() then
+									result = false
+								elseif EnabledTasks.planters and not (other.SkipConditions and should_skip(other.SkipConditions)) then
+									local done = run_task(other, false)
+									State.Task1 = data
+									if not done or Context.Cancelled or not running() then result = false end
+								end
+								break
+							end
+						end
 						if result == "farm" then run_fallback() end
 						State.Task1 = nil
 
@@ -59234,7 +59251,7 @@ return true
 end
 
 local function Harvest(planter: Planter__DARKLUA_TYPE_bc): boolean
-	if Context.Cancelled or os.clock() < (RetryAt[planter.ActorID] or 0) then
+	if Context.Cancelled or not planter.Active or planter.Collected or os.clock() < (RetryAt[planter.ActorID] or 0) then
 		return false
 	end
 
@@ -59261,14 +59278,21 @@ if not Move(planter.Pos, name) then
 return false
 	end
 
-if planter.Active then
-		planter.Collected = true
-		Remotes.Event.PlanterModelCollect(planter.ActorID)
+if Context.Cancelled or not planter.Active or planter.Collected then
+		return false
+	end
+	planter.Collected = true
+	local ok, result = pcall(Remotes.Event.PlanterModelCollect, planter.ActorID)
+	if (not ok or result == false) and planter.Active then
+		planter.Collected = nil
+		RetryAt[planter.ActorID] = os.clock() + 60
+		console.Warn("Failed to request harvest for", name, "in", field)
+		return false
+	end
 
 WaitWhile(function()
-			return not Context.Cancelled and planter.Active == true
-		end, 10)
-	end
+		return not Context.Cancelled and planter.Active == true
+	end, 10)
 
 if planter.Active then
 		if not Context.Cancelled then
@@ -59742,7 +59766,7 @@ if config.IgnoreSmoking and Harvesting.IsSmoking(planter) then
 	end
 
 if Harvesting.CanHarvest(planter, config) and Harvesting.IsGrown(planter, config) then
-		return nil
+		return 0
 	end
 
 local fully_grown = Harvesting.FullyGrownOnly[planter.Type] == true
@@ -59760,7 +59784,9 @@ return function(planter: Planter__DARKLUA_TYPE_bc): string
 	local field = Field.Find(planter.Pos) or "Unknown Field"
 	local time_left = get_time_left(planter)
 
-if time_left then
+if time_left == 0 and StateConfig.planters_method ~= "Cycles" then
+		return `{name}: Ready ({field})`
+	elseif time_left then
 		return `{name}: {FormatTime(time_left)} left ({field})`
 	end
 
@@ -63228,6 +63254,11 @@ if stacks == 0 then
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then
 		status(prefix .. (if currentlyOnField then reason else "Returning to field"))
+
+if Manager.EnabledTasks.planters and not holdConvert and not State.Context.SkipConvert
+			and not State.Context.Passive and (stacks == 0 or left > 90) then
+			return "planters_then_farm"
+		end
 		return "farm"
 	end
 
@@ -74172,14 +74203,15 @@ local kicked = false
 			nearestd
 		)
 	)
-	while
-		Bucket[nearest.Ball] == nearest
-		and not context.Cancelled
-		and not context.Cancelled2
-		and humanoid.Health > 0
-		and os.clock() - started_at < max_chase
-	do
+	while true do
+
+RunService.PreSimulation:Wait()
 		local now = os.clock()
+		if Bucket[nearest.Ball] ~= nearest or context.Cancelled or context.Cancelled2
+			or State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0
+			or now - started_at >= max_chase then
+			break
+		end
 		if nearest.KickCount > start_kicks then
 			kicked = true
 			break
@@ -74251,7 +74283,10 @@ if dir.Magnitude > 0.1 then
 			last_dir = dir
 		end
 		humanoid:Move(dir, false)
-		RunService.Heartbeat:Wait()
+	end
+
+if State.Humanoid == humanoid and humanoid.Health > 0 then
+		humanoid:Move(Vector3.zero, false)
 	end
 
 if kicked or swept_done then
@@ -74268,7 +74303,11 @@ if kicked or swept_done then
 		elseif focus_mode and has_live_sticker(context) then "sticker"
 		else "lost"
 	log_ball(string.format("Stop %s (%s)", nearest.Ball.Name, reason))
-	humanoid:Move(Vector3.zero, false)
+	if reason == "timeout" and Bucket[nearest.Ball] == nearest then
+		nearest.Ready = false
+		nearest.CooldownUntil = os.clock() + cooldown
+		return true
+	end
 	return reason == "sticker"
 end
 end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()
