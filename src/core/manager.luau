@@ -121,6 +121,27 @@ const function CancelTask2(name: string)
 	const t2 = State.Task2
 	const prio = Priorities[name]
 
+	-- A new flame is a facing update, not a reason to abandon a pickup.
+	-- A second disk from the same burst must not interrupt its predecessor.
+	if t2 then
+		const beam = t2.Name == "precise" or t2.Name == "precisemaintain" or t2.Name == "xflamelineup"
+		const token = t2.Name == "token" or t2.Name == "prioritytoken" or t2.Name == "tokenlink"
+		if name == "preciseavoid" then
+			if beam or Context.NoFarm or Context.LootOnly then return end
+			if token then
+				if Context.PickupUntil and os.clock() < Context.PickupUntil then return end
+				-- The next pass rebuilds avoidance before choosing a disk.
+				-- An unrelated obstacle must not block a time-limited pickup.
+				if prio and prio < (Context.Priority or t2.Priority) then Context.Cancelled2 = true end
+				return
+			end
+		end
+		if (name == "xflame" or name == "xflamelineup" or name == "flames")
+			and (beam or token or t2.Name == "overlap") then
+			return
+		end
+	end
+
 	if t2 and prio and not Context.Avoid and prio < (Context.Priority or t2.Priority) then
 		Context.Cancelled2 = true
 	end

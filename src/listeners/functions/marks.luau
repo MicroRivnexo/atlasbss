@@ -8,6 +8,7 @@ const Hooks = StateHooks.List
 
 const Marks = StateHooks.Items.Mark
 const PreciseMarks = StateHooks.Items.PreciseMark
+const pending: { [number]: Types.MarkSpawnData? } = {}
 
 const PRECISE_MARK_ID = "8173559749"
 const Events = require("@s/remotes").Events
@@ -17,13 +18,15 @@ local original: (...unknown) -> ...unknown
 
 const function on_event(t: unknown, name: string, ...: unknown): ...unknown
 	if name == "Spawn" then
-		if not StateConfig.hide_marks then
-			original(t, name, ...)
-		end
-
 		const data = t :: Types.MarkSpawnData
 		const model = data.Model
 		const id = data.Id
+		pending[id] = data
+		Marks[id], PreciseMarks[id] = nil, nil
+		if not StateConfig.hide_marks then
+			original(t, name, ...)
+		end
+		if pending[id] ~= data then return end
 
 		if data.Targets then
 			local mine = false
@@ -35,6 +38,7 @@ const function on_event(t: unknown, name: string, ...: unknown): ...unknown
 			end
 
 			if not mine then
+				pending[id] = nil
 				if StateConfig.hide_marks then
 					model:Destroy()
 				end
@@ -43,29 +47,32 @@ const function on_event(t: unknown, name: string, ...: unknown): ...unknown
 		end
 
 		const base = model:WaitForChild("Base", 1)
-		if not base or not base:IsA("Part") or not State.Active then
+		if pending[id] ~= data then return end
+		pending[id] = nil
+		if not base or not base:IsA("Part") or not State.Active or not (data.Radius > 0) then
 			if StateConfig.hide_marks then
 				model:Destroy()
 			end
 			return
 		end
 
-		Marks[id] = {
+		const mark: Types.MarkData = {
 			Position = base.Position,
 			Radius = data.Radius,
 			Model = if StateConfig.hide_marks then nil else model,
 		}
+		Marks[id] = mark
 
 		const function check_decal(timeout: number)
-			const sign = model:FindFirstChild("Sign") or model:WaitForChild("Sign", timeout)
-			const decal = if sign then (sign:FindFirstChild("FrontDecal") or sign:WaitForChild("FrontDecal", timeout)) else nil
+			const sign = model:WaitForChild("Sign", timeout)
+			const decal = if sign then sign:WaitForChild("FrontDecal", timeout) else nil
 			if
 				decal
 				and decal:IsA("Decal")
 				and State.Active
-				and Marks[id]
+				and Marks[id] == mark
 				and type(decal.Texture) == "string"
-				and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID
+				and (string.match(decal.Texture, "[?&]id=(%d+)") or string.match(decal.Texture, "%d+")) == PRECISE_MARK_ID
 			then
 				PreciseMarks[id] = true
 			end
@@ -75,28 +82,29 @@ const function on_event(t: unknown, name: string, ...: unknown): ...unknown
 			check_decal(1)
 			model:Destroy()
 		else
+			if model.Destroying then
+				model.Destroying:Once(function()
+					if Marks[id] == mark and mark.Model == model then
+						Marks[id], PreciseMarks[id] = nil, nil
+					end
+				end)
+			end
 			check_decal(0.1)
-			if not PreciseMarks[id] then
+			if Marks[id] == mark and not PreciseMarks[id] then
 				task.spawn(check_decal, 3)
 			end
-			model.Destroying:Once(function()
-				const current = Marks[id]
-				if current and current.Model == model then
-					Marks[id] = nil
-					PreciseMarks[id] = nil
-				end
-			end)
 		end
 	else
-		if name == "AnimDestroy" then
+		if name == "AnimDestroy" or name == "Destroy" then
 			const data = t :: Types.MarkCollectData
 			const id = data.Id
 
+			pending[id] = nil
 			Marks[id] = nil
 			PreciseMarks[id] = nil
 		end
 
-		if name == "AnimDestroy" or not StateConfig.hide_marks then
+		if name == "AnimDestroy" or name == "Destroy" or not StateConfig.hide_marks then
 			return original(t, name, ...)
 		end
 	end
@@ -109,8 +117,8 @@ return function()
 				if data then
 					const model = data.Model
 					if model then
-						model:Destroy()
 						data.Model = nil
+						model:Destroy()
 					end
 				end
 			end
@@ -123,12 +131,14 @@ return function()
 			and not StateConfig.hide_marks
 			and not StateConfig.smiley_marks
 			and not StateConfig.scorching
+			and not (StateConfig.precise and (StateConfig.precise_mark or StateConfig.precise_mark_stand))
 		then
 			if isfunctionhooked(func) then
 				pcall(restorefunction, func)
 			end
 			Hooks[func] = nil
 
+			table.clear(pending)
 			table.clear(Marks)
 			table.clear(PreciseMarks)
 		elseif not hooked then

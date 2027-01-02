@@ -20,6 +20,7 @@ export type MarkCollectData = {
 export type MarkData = {
 	read Position: Vector3,
 	read Radius: number,
+	RetryAt: number?,
 	Field: string?,
 	Model: Model?,
 }

@@ -1,5 +1,6 @@
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
+const StateConfig = require("@s/core/config").State
 
 const FarmParticle = require("@s/movement").FarmParticle
 const CheckRange = require("@s/tasks/farm/check_range")
@@ -37,16 +38,17 @@ Manager.Add("prioritytoken", function(context)
 			const dx = pos.X - start_pos.X
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
+			const token = TokensIdMap[i]
+			const score = distance + (token and token.RetryCost or 0)
 
 			if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-			const token = TokensIdMap[i]
 			if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
@@ -55,7 +57,8 @@ Manager.Add("prioritytoken", function(context)
 					continue
 				end
 				const dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
@@ -63,7 +66,7 @@ Manager.Add("prioritytoken", function(context)
 			id_bucket = bucket_sticker
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 
 		const loot_only = context.LootOnly
@@ -82,16 +85,17 @@ Manager.Add("prioritytoken", function(context)
 			const dx = pos.X - start_pos.X
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
+			const token = TokensIdMap[i]
+			const score = distance + (token and token.RetryCost or 0)
 
 			if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-			const token = TokensIdMap[i]
 			if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
@@ -100,7 +104,8 @@ Manager.Add("prioritytoken", function(context)
 					continue
 				end
 				const dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
@@ -108,7 +113,7 @@ Manager.Add("prioritytoken", function(context)
 			id_bucket = bucket_prio
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 	end
 
@@ -128,8 +133,10 @@ Manager.Add("prioritytoken", function(context)
 			const dx = pos.X - start_pos.X
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
+			const token = TokensIdMap[i]
+			const score = distance + (token and token.RetryCost or 0)
 
-			if prio_dist and distance >= prio_dist then
+			if prio_dist and score >= prio_dist then
 				continue
 			end
 
@@ -141,17 +148,18 @@ Manager.Add("prioritytoken", function(context)
 				time_left_p = time_left / tile.TimerDur
 			end
 
+			const need_precision = data.Name == "Precision" and StateConfig.precise
+				and (not tile or not tile.Combo or tile.Combo < 10 or time_left <= 35)
 			if
-				time_left > 4
+				(time_left > 4 and not need_precision)
 				or nearest_time and time_left_p > nearest_time
-				or nearest_time and time_left_p == nearest_time and buff_dist and distance >= buff_dist
+				or nearest_time and time_left_p == nearest_time and buff_dist and score >= buff_dist
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-			const token = TokensIdMap[i]
 			if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
@@ -160,23 +168,24 @@ Manager.Add("prioritytoken", function(context)
 					continue
 				end
 				const dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
 
 			nearest_time = time_left_p
-			buff_dist = distance
+			buff_dist = score
 
 			id_bucket = bucket_buff
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 	end
 
 	if nearest and id then
-		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+		if not FarmParticle(nearest, 2.25, id_bucket, id, true) then
 			return false
 		end
 		context.SkipFlower = true

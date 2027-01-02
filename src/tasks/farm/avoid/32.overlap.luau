@@ -3,6 +3,7 @@ const State = require("@s/state")
 
 const StateConfig = require("@s/core/config").State
 const GetField = require("@s/tasks/farm/get_field")
+const StandInMark = require("@s/tasks/farm/red/mark_spot")
 
 const Items = require("@s/listeners/state").Items
 const Balloons = Items.Balloon
@@ -26,6 +27,7 @@ const BALLOON_RADIUS = 10
 const CHECK_INTERVAL = 0.25
 
 local active_zones: { Zone }?
+local active_field: string? = nil
 local next_check = 0
 
 const function get_min_dist_sq(origin: Vector3, group: { Zone }): number
@@ -215,21 +217,16 @@ const function CheckOverlap(pos: Vector3): boolean
 	return false
 end
 
-Manager.Add("overlap", function(): boolean
-	const now = os.clock()
-	if now < next_check then
-		return true
-	end
-
-	next_check = now + CHECK_INTERVAL
+Manager.Add("overlap", function(context): boolean
 	const field = State.FieldName
-
-	if not field then
-		return false
+	if not field then return false end
+	const now = os.clock()
+	if now >= next_check or field ~= active_field then
+		next_check = now + CHECK_INTERVAL
+		active_field = field
+		active_zones = find_best_overlap(collect_zones(field))
 	end
-
-	active_zones = find_best_overlap(collect_zones(field))
-	return true
+	return StandInMark(context, field)
 end, true, { "NoFarm" })
 
 return CheckOverlap

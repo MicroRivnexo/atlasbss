@@ -50,17 +50,18 @@ const function get_token(
 			const dx = pos.X - start_pos.X
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
+			const token = TokensIdMap[i]
+			const score = distance + (token and token.RetryCost or 0)
 
 			if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
 			if skip_overlap or CheckOverlap(pos) then
-				const token = TokensIdMap[i]
 				if token then
 					if token.End <= now then
 						TokensIdMap[i] = nil
@@ -69,7 +70,8 @@ const function get_token(
 						continue
 					end
 					const dist = math.sqrt(distance)
-					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 						continue
 					end
 				end
@@ -77,7 +79,7 @@ const function get_token(
 				id_bucket = bucket
 				id = i
 				nearest = pos
-				nearestd = distance
+				nearestd = score
 			end
 		end
 	end
@@ -109,16 +111,17 @@ const function get_token(
 				const dx = pos.X - start_pos.X
 				const dz = pos.Z - start_pos.Z
 				const distance = dx * dx + dz * dz
+				const token = TokensIdMap[i]
+				const score = distance + (token and token.RetryCost or 0)
 
 				if
-					nearestd and distance >= nearestd
+					nearestd and score >= nearestd
 					or not CheckRange(pos, context.Origin, context.Range)
-					or context.Avoid and Hit(context.Avoid, start_pos, pos)
+					or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 				then
 					continue
 				end
 
-				const token = TokensIdMap[i]
 				if token then
 					if token.End <= now then
 						TokensIdMap[i] = nil
@@ -127,7 +130,8 @@ const function get_token(
 						continue
 					end
 					const dist = math.sqrt(distance)
-					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 						continue
 					end
 				end
@@ -135,7 +139,7 @@ const function get_token(
 				id_bucket = bucket
 				id = i
 				nearest = pos
-				nearestd = distance
+				nearestd = score
 			end
 		end
 	end
@@ -173,7 +177,7 @@ Manager.Add("token", function(context)
 	end
 
 	if nearest and id then
-		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+		if not FarmParticle(nearest, 2.25, id_bucket, id, true) then
 			return false
 		end
 		context.SkipFlower = true

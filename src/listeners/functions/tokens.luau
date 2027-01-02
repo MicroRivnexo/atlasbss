@@ -65,6 +65,16 @@ const buff_tokens: { read [string]: string? } = {
 const HONEY_ID = "1472135114"
 const TREAT_ID = "2028574353"
 const TOKEN_LINK_ID = "1629547638"
+local server_tick: NumberValue? = nil
+
+const function remove_token(id: number, collected: boolean)
+	const token = TokensIdMap[id]
+	if not token then return end
+	if collected then token.Collected = true end
+	TokensIdMap[id] = nil
+	token.Bucket1[id] = nil
+	if token.Bucket2 then token.Bucket2[id] = nil end
+end
 
 const Events = require("@s/remotes").Events
 const func = getconnections(Events.CollectibleEvent.OnClientEvent)[1].Function
@@ -83,7 +93,19 @@ const function on_event(name: string, t: unknown): ...unknown
 		const field = FindField(pos) or "None"
 		const field_bucket = Fields[field]
 
-		if field_bucket then
+		-- An ID can be reused before its first lifetime has elapsed.
+		remove_token(id, false)
+		-- Replayed spawns retain their original lifetime, even after joining
+		-- a field. Use the same clock as CollectiblesAnimator.
+		local remaining = dur
+		if data.SpawnTime then
+			server_tick = server_tick or workspace:FindFirstChild("ServerTick") :: NumberValue?
+			if server_tick then
+				remaining -= math.max(0, server_tick.Value - data.SpawnTime)
+			end
+		end
+
+		if field_bucket and remaining > 0 then
 			const icon_id = asset_id(icon)
 			local bucket1: { [number]: any } = field_bucket.Token
 			local bucket2: { [number]: any }?
@@ -122,9 +144,10 @@ const function on_event(name: string, t: unknown): ...unknown
 			end
 
 			TokensIdMap[id] = {
-				End = os.clock() + dur,
+				End = os.clock() + remaining,
 				Bucket1 = bucket1,
 				Bucket2 = bucket2,
+				Buff = if icon_id then buff_tokens[icon_id] else nil,
 			}
 		end
 
@@ -133,18 +156,9 @@ const function on_event(name: string, t: unknown): ...unknown
 		end
 	elseif name == "Collect" then
 		const data = t :: Types.TokenCollectData
-		const id = data.ID
-		const token = TokensIdMap[id]
-
-		if token then
-			TokensIdMap[id] = nil
-			token.Bucket1[id] = nil
-
-			const bucket2 = token.Bucket2
-			if bucket2 then
-				bucket2[id] = nil
-			end
-		end
+		remove_token(data.ID, true)
+	elseif name == "Destroy" and type(t) == "number" then
+		remove_token(t, false)
 	end
 
 	if name ~= "Spawn" then

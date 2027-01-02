@@ -99,7 +99,8 @@ export type TargetEventData = {
 	read Player: Player?,
 	read Pos: Vector3,
 	read ID: number,
-	read FEID: number,
+	read FEID: number?,
+	read Dur: number?,
 	read Mark: boolean?,
 }
 
@@ -107,12 +108,16 @@ export type TargetData = {
 	read Field: string,
 	read Position: Vector3,
 	read End: number,
+	read Created: number?,
 	read Mark: boolean?,
 	Touched: boolean?,
+	Purple: boolean?,
+	RetryAt: number?,
 }
 
 export type FlameEventData = {
 	read A: string,
+	read FID: number?,
 	read PID: number,
 	read P: Vector3,
 	read T: number,
@@ -121,6 +126,8 @@ export type FlameEventData = {
 
 export type FlameData = {
 	read Position: Vector3,
+	FID: number?,
+	AimRetryAt: number?,
 	Active: boolean,
 	Dark: boolean?,
 	End: number,
@@ -150,6 +157,7 @@ export type ParticlesState = {
 	Coconut: { [Vector3]: CoconutData? },
 
 	Precise: { [number]: TargetData? },
+	PreciseRevision: number?,
 	PreciseGroup: { [number]: number? },
 	PreciseCollected: { [number | Instance | Vector3]: boolean? },
 

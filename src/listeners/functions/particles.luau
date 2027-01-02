@@ -2,9 +2,8 @@ const Types = require("@s/types")
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
 const StateConfig = require("@s/core/config").State
-const Player = require("@s/services").LocalPlayer
-
-const State = require("@s/state")
+const Services = require("@s/services")
+const Player = Services.LocalPlayer
 const Context = State.Context
 
 const Field = require("@s/movement/field")
@@ -34,8 +33,12 @@ const Coconuts = Items.Coconut
 
 const Precise = Items.Precise
 const PreciseGroup = Items.PreciseGroup
-const active_precise_waves: { [number]: { Key: number, Started: number, Count: number, Closed: boolean } } = {}
+const PreciseCollected = Items.PreciseCollected
+const game_config = Services.ReplicatedStorage:FindFirstChild("Config")
+const beam_duration = if game_config then game_config:FindFirstChild("TargetPracticeBeamDur") :: NumberValue? else nil
+const active_precise_waves: { [number]: { Key: number, Field: string, End: number, Count: number, HasMark: boolean } } = {}
 local precise_wave_seq = 0
+local next_wave_cleanup = 0
 
 const Fields = Items.Field
 const server_time = workspace.ServerTime
@@ -253,7 +256,6 @@ const function on_event(name: string, t: unknown): ...unknown
 				data.Player == Player
 				and (
 					StateConfig.precise
-					or StateConfig.precise_mark
 					or StateConfig.convert_precise_stand
 					or StateConfig.xflame
 				)
@@ -261,33 +263,46 @@ const function on_event(name: string, t: unknown): ...unknown
 				local pos = data.Pos
 				local field = FindField(pos)
 
-				if field then
+				if field and data.ID ~= nil then
 					local id = data.ID
 					const now = clock()
-					const feid = data.FEID
+					if now >= next_wave_cleanup then
+						next_wave_cleanup = now + 6
+						for key, old in active_precise_waves do
+							if now >= old.End then active_precise_waves[key] = nil end
+						end
+					end
+					const duration = if beam_duration then beam_duration.Value else data.Dur
+					const deadline = now + (if duration and duration > 0 and duration <= 10 then duration elseif data.Mark then 3 else 2.5)
+					const feid = data.FEID or -1
 					local wave = active_precise_waves[feid]
-					if not wave or now - wave.Started > 6 or wave.Count >= 3 or wave.Closed then
+					if not wave or wave.Field ~= field or now >= wave.End or wave.Count >= 3 or (wave.HasMark and data.Mark) then
 						precise_wave_seq += 1
-						wave = { Key = precise_wave_seq, Started = now, Count = 0, Closed = false }
+						wave = { Key = precise_wave_seq, Field = field, End = deadline, Count = 0, HasMark = false }
 						active_precise_waves[feid] = wave
 					end
 					wave.Count += 1
 					if data.Mark then
-						wave.Closed = true
+						wave.HasMark = true
 					end
 					PreciseGroup[id] = wave.Key
+					PreciseCollected[id] = nil
+					Items.PreciseRevision = (Items.PreciseRevision or 0) + 1
 
 					Precise[id] = {
 						Field = field,
 						Position = pos,
-						End = now + (if data.Mark then 3.0 else 2.5),
+						Created = now,
+						End = deadline,
 						Mark = data.Mark,
 					}
 
 					EnabledTasks.precise = true
 					EnabledTasks.preciseavoid = true
 					EnabledTasks.precisemaintain = true
-					if field == State.FieldName then
+					if field == State.FieldName and (StateConfig.precise or StateConfig.xflame or (StateConfig.convert_precise_stand
+						and Player.CoreStats.Capacity.Value > 0
+						and Player.CoreStats.Pollen.Value / Player.CoreStats.Capacity.Value * 100 >= StateConfig.convert_precise_stand_at)) then
 						CancelTask2("preciseavoid")
 					end
 				end
@@ -298,8 +313,10 @@ const function on_event(name: string, t: unknown): ...unknown
 			end
 		elseif action == "Touch" then
 			const target = Precise[data.ID]
-			if target then
+			if target and not target.Touched and (not data.Player or data.Player == Player) then
 				target.Touched = true
+				PreciseCollected[data.ID] = true
+				Items.PreciseRevision = (Items.PreciseRevision or 0) + 1
 			end
 
 			if is_hidden("Precise Targets") then
@@ -307,9 +324,8 @@ const function on_event(name: string, t: unknown): ...unknown
 			end
 		elseif action == "TurnPurple" then
 			const target = Precise[data.ID]
-			if target then
+			if target and (not data.Player or data.Player == Player) then
 				target.Purple = true
-				target.End = math.max(target.End, clock() + 2.5)
 			end
 
 			if is_hidden("Precise Targets") then
@@ -319,40 +335,49 @@ const function on_event(name: string, t: unknown): ...unknown
 	elseif name == "LocalFlames" then
 		const data = t :: Types.FlameEventData
 
-		if data.PID == Player.UserId and (StateConfig.flames or StateConfig.scorching or StateConfig.face_fires) then
+		if data.A == "D" and data.FID ~= nil and (not data.PID or data.PID == Player.UserId) then
+			-- A destroy packet has only a flame ID. A new flame may already occupy the same position.
+			for pos, flame in Flames do
+				if flame.FID == data.FID then
+					Flames[pos] = nil
+					break
+				end
+			end
+		elseif (data.A == "N" or data.A == nil) and data.PID == Player.UserId and data.P
+			and type(data.T) == "number" and data.T > 0 and (StateConfig.flames or StateConfig.scorching or StateConfig.face_fires) then
 			const id = data.P
 			const flame = Flames[id]
 			const end_time = clock() + math.min(data.T, 12)
+			const wake = not flame or not flame.Active or not EnabledTasks.flames
 
 			if not flame then
 				Flames[id] = {
 					Active = true,
 					Position = id,
+					FID = data.FID,
 
 					Dark = data.D,
 					End = end_time,
 				}
-
-				if StateConfig.flames or StateConfig.scorching then
-					EnabledTasks.flames = true
-					if FindField(id) == State.FieldName then
-						if StateConfig.scorching then
-							CancelTask2("xflame")
-						end
-						const flame_buff = if StateConfig.flames then GetBuffInfo("Flame Heat") else nil
-						const scorching = if StateConfig.scorching then select(2, GetBuffInfo("Scorching Star Aura")) else nil
-						if
-							(flame_buff and workspace:GetServerTimeNow() - flame_buff > 4)
-							or (scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score))
-						then
-							CancelTask2("flames")
-						end
-					end
-				end
 			else
 				flame.Active = true
+				flame.AimRetryAt = nil
+				flame.FID = data.FID
 				flame.Dark = data.D
 				flame.End = end_time
+			end
+
+			if wake and (StateConfig.flames or StateConfig.scorching) then
+				EnabledTasks.flames = true
+				if FindField(id) == State.FieldName then
+					const scorching = if StateConfig.scorching then select(2, GetBuffInfo("Scorching Star Aura")) else nil
+					if scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score) then
+						CancelTask2("xflame")
+					elseif StateConfig.flames then
+						const heat = GetBuffInfo("Flame Heat")
+						if not heat or workspace:GetServerTimeNow() - heat > 4 then CancelTask2("flames") end
+					end
+				end
 			end
 		end
 

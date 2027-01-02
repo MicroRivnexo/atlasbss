@@ -52,23 +52,7 @@ do -- Features
 			end
 		end)
 
-		OnChange("face_method", function(value: Types.ConfigValue?)
-			if value ~= "BodyGyro" then
-				const gyro = State.Gyro
-				if gyro then
-					State.Gyro = nil
-					pcall(function()
-						gyro:Destroy()
-					end)
-				end
-				const humanoid = State.Humanoid
-				if humanoid and humanoid.Parent then
-					pcall(function()
-						humanoid.AutoRotate = true
-					end)
-				end
-			end
-		end)
+		OnChange("face_method", FaceToggle)
 
 		OnChange("face_blooms", function(value: Types.ConfigValue?)
 			BloomsToggle()
@@ -115,21 +99,21 @@ do -- Tokens
 	OnChange("leaves", FlowersToggle)
 
 	const function overlap()
-		EnabledTasks.overlap = StateConfig.balloons or StateConfig.marks or nil
+		EnabledTasks.overlap = StateConfig.balloons or StateConfig.marks
+			or (StateConfig.precise and StateConfig.precise_mark_stand) or nil
 	end
+	overlap()
 
 	OnChange("balloons", function()
 		BalloonsToggle()
 		overlap()
 	end)
 
-	OnChange("marks", function()
-		MarksToggle()
-		overlap()
-	end)
-
-	for _, name in { "hide_marks", "smiley_marks" } do
-		OnChange(name, MarksToggle)
+	for _, name in { "marks", "hide_marks", "smiley_marks", "precise", "precise_mark", "precise_mark_stand" } do
+		OnChange(name, function()
+			MarksToggle()
+			overlap()
+		end)
 	end
 
 	OnChange("scorching", function()

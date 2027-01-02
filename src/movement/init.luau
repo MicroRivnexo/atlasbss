@@ -216,6 +216,94 @@ const CLOUD_BOOSTS = {
 	"Cloud Boost+",
 }
 
+-- Use the same render interval across the whole route, including the last
+-- turn into a pickup. Start conservatively until the first frame arrives.
+const function approach(dx: number, dz: number, distance: number, speed: number): Vector3
+	const step = math.max(distance, speed * (Context.MoveDelta or 1 / 8), 0.001)
+	return Vector3.new(dx / step, 0, dz / step)
+end
+
+const function wait_step(): number
+	const dt = RunService.PreRender:Wait()
+	-- A single fast frame between slow ones must not produce a full-speed
+	-- step right through a bend. Decay the observed peak over a few frames.
+	Context.MoveDelta = math.clamp(math.max(dt, (Context.MoveDelta or 0) * 0.88), 1 / 120, 0.2)
+	return dt
+end
+
+-- A path endpoint only means we reached the vicinity. The game acknowledges
+-- tokens with Collect and target practice disks with Touch.
+const function pickup(pos: Vector3, id: number, entry: Types.Token | Types.TargetData, beam: boolean, active: (() -> boolean)?): boolean
+	const root, humanoid = State.Root, State.Humanoid
+	const field = State.FieldName
+	const radius = if beam then 2.6 else 2.25
+	const started = os.clock()
+	local last_progress = started
+	local stalled_frames = 0
+	local best = math.huge
+	local arrived: number? = nil
+	const function finish(confirmed: boolean): boolean
+		Context.PickupUntil = nil
+		if State.Root == root and State.Humanoid == humanoid and humanoid.Health > 0 then
+			humanoid:Move(Vector3.zero, false)
+		end
+		return confirmed
+	end
+	while true do
+		const now = os.clock()
+		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
+			or humanoid.Health <= 0 or State.FieldName ~= field or (active and not active()) then
+			return finish(false)
+		end
+		if beam then
+			if Items.Precise[id] ~= entry then return finish(false) end
+			if (entry :: Types.TargetData).Touched then return finish(true) end
+		else
+			if (entry :: Types.Token).Collected then return finish(true) end
+			if Items.TokensIdMap[id] ~= entry then return finish(false) end
+		end
+		if now >= entry.End then return finish(false) end
+
+		const delta = pos - root.Position
+		const distance = math.sqrt(delta.X * delta.X + delta.Z * delta.Z)
+		if distance < best - 0.25 then
+			best = distance
+			last_progress = now
+			stalled_frames = 0
+		else
+			stalled_frames += 1
+		end
+		if (now - last_progress > 0.75 and stalled_frames >= 3) or (arrived and now - arrived >= 0.16) then
+			-- A missing acknowledgement must not stall the queue or erase the item.
+			if beam then
+				entry.RetryAt = now + 0.12
+			else
+				const token = entry :: Types.Token
+				token.Misses = (token.Misses or 0) + 1
+				token.RetryAt = now + math.min(2, 0.4 * token.Misses)
+				-- Add a short detour cost to ranking only. Keep the actual ETA
+				-- and the token's priority class unchanged.
+				token.RetryCost = (humanoid.WalkSpeed * math.min(1, 0.5 * token.Misses)) ^ 2
+			end
+			return finish(false)
+		end
+		if not beam and not Context.PickupUntil and distance <= radius + math.min(3, humanoid.WalkSpeed * 0.1) then
+			-- Let a token complete its last step and acknowledge before changing direction.
+			Context.PickupUntil = now + 0.28
+		end
+		-- Aim at the center when no acknowledgement has arrived yet.
+		-- The approach radius is only an ETA, not proof of collection.
+		if distance <= 0.75 then
+			arrived = arrived or now
+			humanoid:Move(Vector3.zero, false)
+		else
+			-- Avoid crossing a small target repeatedly at high speed / low FPS.
+			humanoid:Move(approach(delta.X, delta.Z, distance, humanoid.WalkSpeed), false)
+		end
+		wait_step()
+	end
+end
+
 const function FarmParticle<K, V>(
 	target: Vector3 | BasePart,
 	range: number,
@@ -227,6 +315,17 @@ const function FarmParticle<K, V>(
 	cloud: boolean?,
 	target_active: (() -> boolean)?
 ): boolean
+	if bucket and type(id) == "number" and not moving and not cloud then
+		if collect and bucket == Items.Precise then
+			const entry = Items.Precise[id]
+			return if entry then pickup(target :: Vector3, id, entry, true, target_active) else false
+		elseif remove and Items.TokensIdMap then
+			const entry = Items.TokensIdMap[id]
+			if entry and (entry.Bucket1 == bucket or entry.Bucket2 == bucket) then
+				return pickup(target :: Vector3, id, entry, false, target_active)
+			end
+		end
+	end
 	const root = State.Root
 	const humanoid = State.Humanoid
 
@@ -242,6 +341,9 @@ const function FarmParticle<K, V>(
 	while true do
 		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
 			or humanoid.Health <= 0 or bucket and id and not bucket[id] or target_active and not target_active() then
+			if target_active and walking and State.Humanoid == humanoid and State.Root == root then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return false
 		end
 
@@ -256,11 +358,13 @@ const function FarmParticle<K, V>(
 		if distance < best_dist_sq - 1 then
 			best_dist_sq = distance
 			last_progress = now_clk
-		elseif not cloud_started and now_clk - last_progress > 4 then
+		elseif not cloud_started and now_clk - last_progress > (if target_active then 0.75 else 4) then
+			if target_active then humanoid:Move(Vector3.zero, false) end
 			return false
 		end
 
 		if distance < range_sq then
+			if target_active and walking then humanoid:Move(Vector3.zero, false) end
 			if cloud then
 				const now = workspace:GetServerTimeNow()
 				for _, v in CLOUD_BOOSTS do
@@ -285,18 +389,14 @@ const function FarmParticle<K, V>(
 						continue
 					end
 				else
-					if collect and id then
-						Items.PreciseCollected[id] = true
-					elseif remove and bucket and id then
+					if remove and bucket and id then
 						bucket[id] = nil
 					end
 
 					return true
 				end
 			else
-				if collect and id then
-					Items.PreciseCollected[id] = true
-				elseif remove and bucket and id then
+				if remove and bucket and id then
 					bucket[id] = nil
 				end
 
@@ -307,14 +407,19 @@ const function FarmParticle<K, V>(
 		end
 
 		walking = true
-		humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
-		const dt = RunService.PreRender:Wait()
+		if target_active and humanoid.WalkSpeed and humanoid.WalkSpeed > 0 then
+			humanoid:Move(approach(dx, dz, math.sqrt(distance), humanoid.WalkSpeed), false)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
+		const dt = wait_step()
 
 		if os.clock() - start > 0.2 and (root.Position - last).Magnitude < 0.1 then
 			stuck += dt
 			-- Match WalkTo: a single stalled render frame is not a blocked path.
 			stuck_frames += 1
 			if stuck >= 0.65 and stuck_frames >= 6 then
+				if target_active then humanoid:Move(Vector3.zero, false) end
 				return false
 			end
 		else

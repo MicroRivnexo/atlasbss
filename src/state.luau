@@ -48,10 +48,14 @@ export type TaskCancelKey = "Cancelled" | "Cancelled2"
 export type Context = {
 	[TaskSkipCondition | TaskCancelKey]: boolean?,
 	Avoid: AvoidMap?,
+	PreciseDisks: AvoidMap?,
 	Origin: Vector3?,
 	Range: number?,
 
 	Priority: number?,
+	PickupUntil: number?,
+	MoveDelta: number?,
+	FiresChecked: boolean?,
 	XFlame: boolean?,
 
 	--materials
@@ -69,6 +73,7 @@ export type Context = {
 
 	Precise: {
 		ID: number,
+		Target: Types.TargetData?,
 		Action: string,
 		Pos: Vector3,
 	}?,
@@ -108,6 +113,8 @@ export type State = {
 	Task1: Types.Task?,
 	Task2: Types.Task?,
 	Status: string?,
+	FarmIdleUntil: number?,
+	FarmIdleField: string?,
 
 	Field: BasePart?,
 	FieldPosition: Vector3?,
@@ -119,6 +126,7 @@ export type State = {
 	SprinklersField: string?,
 
 	StopDig: boolean?,
+	DigCooldown: number?,
 	Gyro: BodyGyro?,
 
 	StarSawActiveUntil: number?,

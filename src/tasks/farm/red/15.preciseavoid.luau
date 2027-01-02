@@ -17,159 +17,138 @@ const CoreStats = Services.LocalPlayer.CoreStats
 const Capacity = CoreStats.Capacity
 const Pollen = CoreStats.Pollen
 
+const GetField = require("@s/tasks/farm/get_field")
+
+const function mark_count(field: string): number
+	local count = 0
+	for id in Items.PreciseMark do
+		const mark = Items.Mark[id]
+		if not mark or (mark.Model and mark.Model.Parent == nil) then
+			Items.PreciseMark[id] = nil
+			Items.Mark[id] = nil
+		elseif GetField(mark.Position, mark, Items.Mark, id) == field then
+			count += 1
+		end
+	end
+	return count
+end
+
 Manager.Add("preciseavoid", function(context)
+	context.Precise = nil
 	if not next(Bucket) then
 		Manager.EnabledTasks.preciseavoid = nil
 		Manager.EnabledTasks.precisemaintain = nil
 		Manager.EnabledTasks.precise = nil
-		return false
+		return true
 	end
 
-	-- stylua: ignore start
 	const field = State.FieldName
 	if not field then return false end
-	-- stylua: ignore end
 
 	const convert = StateConfig.convert_precise_stand
 		and Capacity.Value > 0
 		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
+	if not StateConfig.precise and not convert then return true end
 
-	if not StateConfig.precise and not convert then
-		return true
-	end
-
+	const now = os.clock()
 	const started, combo = GetBuffInfo("Precision")
-
-	-- Collect all 3 targets during scorching
-	local scorching_collect_all = if StateConfig.scorching then GetBuffInfo("Scorching Star Aura") else nil
-
-	-- Collect mark if <3 during scorching
-	if scorching_collect_all then
-		local count = 0
-		for id in Items.PreciseMark do
-			const mark = Items.Mark[id]
-			if not mark or (mark.Model and mark.Model.Parent == nil) then
-				Items.PreciseMark[id] = nil
-				if mark and mark.Model and mark.Model.Parent == nil then
-					Items.Mark[id] = nil
-				end
-				continue
-			end
-			count += 1
-		end
-
-		if count < 3 then
-			scorching_collect_all = false
-		end
-	end
-
-	-- Collect mark when Precision is already 10x with >35s remaining (matches precisemaintain).
-	const collectmark = started
-		and not scorching_collect_all
-		and StateConfig.precise_mark
-		and combo ~= nil
-		and combo >= 10
-		and workspace:GetServerTimeNow() - started < 25
+	const collectmark = StateConfig.precise and StateConfig.precise_mark
+		and started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25
+		and not (StateConfig.scorching and GetBuffInfo("Scorching Star Aura") and mark_count(field) >= 3)
 
 	const speed = State.Humanoid.WalkSpeed
+	if speed <= 0 then return true end
 	const start_pos = State.Root.Position
-	const mark_positions: { Vector3 } = {}
+	const function travel_time(pos: Vector3, deadline: number): number?
+		const dx, dz = pos.X - start_pos.X, pos.Z - start_pos.Z
+		const travel = math.max(0, math.sqrt(dx * dx + dz * dz) - 2.6) / speed
+		const height = start_pos.Y - pos.Y
+		if height < -5 or height > 20 or deadline - now < travel + 0.14
+			or not CheckRange(pos, context.Origin, context.Range) then return nil end
+		return travel
+	end
 
+	local awaiting_mark = false
+	-- Decide per wave, before scoring paths. A normal-only wave must still
+	-- be collected, and a touched normal invalidates only its own mark.
+	const waves: { [number]: { Count: number, Touched: boolean, Mark: Vector3?, Unreachable: boolean? } } = {}
 	if collectmark then
-		for _, target in Bucket do
-			if target and target.Field == field and (target.Mark or target.Purple) and target.End > os.clock() then
-				table.insert(mark_positions, target.Position)
+		for i, target in Bucket do
+			if target.Field ~= field or target.End <= now then continue end
+			const key = Group[i] or i
+			local wave = waves[key]
+			if not wave then
+				wave = { Count = 0, Touched = false }
+				waves[key] = wave
 			end
+			wave.Count += 1
+			if target.Mark then
+				if travel_time(target.Position, target.End) then
+					wave.Mark = target.Position
+				else
+					wave.Unreachable = true
+				end
+			elseif target.Touched or Collected[i] then
+				wave.Touched = true
+			end
+		end
+		for i, target in Bucket do
+			if target.Field ~= field or target.End <= now or target.Mark or target.Touched or Collected[i] then continue end
+			const wave = waves[Group[i] or i]
+			if not wave or wave.Touched or wave.Unreachable then continue end
+			-- The disks arrive as separate packets. Reserve the first two
+			-- briefly, then release them if the third isn't a mark.
+			if not wave.Mark and (wave.Count >= 3 or not target.Created or now - target.Created >= 0.35) then continue end
+			const pos = target.Position
+			if not wave.Mark and CheckRange(pos, context.Origin, context.Range) then awaiting_mark = true end
+			local radius = 5.25
+			if wave.Mark then
+				const dx, dz = pos.X - wave.Mark.X, pos.Z - wave.Mark.Z
+				radius = math.clamp(math.sqrt(dx * dx + dz * dz) - 1.5, 4.25, 5.25)
+			end
+			const avoid = context.Avoid or {}
+			context.Avoid = avoid
+			const disks = context.PreciseDisks or {}
+			context.PreciseDisks = disks
+			const center, size = State.FieldPosition, State.FieldSize
+			const plane = if center and size then math.floor(center.Y - size.Y * 0.5 + 1) else pos.Y
+			const disk = if pos.Y == plane then pos else Vector3.new(pos.X, plane, pos.Z)
+			disks[disk] = radius
+			avoid[disk] = math.max(avoid[disk] or 0, radius)
 		end
 	end
 
-	local id, nearest_action
-	local nearest, nearestd
+	local best, best_score
+	for i, target in Bucket do
+		if target.Field ~= field or target.End <= now
+			or (target.RetryAt and now < target.RetryAt) then continue end
+		const wave = waves[Group[i] or i]
+		const purple = wave and wave.Mark and not wave.Touched and target.Mark
+		if wave and not wave.Touched and not wave.Unreachable and not target.Mark and (wave.Mark
+			or (wave.Count < 3 and target.Created and now - target.Created < 0.35)) then continue end
 
-	for i, instance in Bucket do
-		if instance.Touched or instance.Field ~= field or Collected[i] then
-			continue
+		const pos = target.Position
+		if target.Touched or Collected[i] then
+			-- A mark can activate under the player before the scheduler runs.
+			-- Stay in that one; never chase a disk already left behind.
+			const dx, dz = pos.X - start_pos.X, pos.Z - start_pos.Z
+			if not purple or not target.Touched or dx * dx + dz * dz > 4.25 * 4.25 then continue end
 		end
+		const travel = travel_time(pos, target.End)
+		if not travel or (not purple and context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)) then continue end
 
-		local action = "Collect"
-		if collectmark then
-			action = nil
-			const group = Group[i]
-			local touched_normal = false
-
-			if group ~= nil then
-				for instance2, group2 in Group do
-					if group == group2 then
-						const target = Bucket[instance2]
-						if target and not target.Mark and target.Touched then
-							touched_normal = true
-							break
-						end
-					end
-				end
-			end
-
-			if touched_normal then
-				action = "Collect"
-			elseif instance.Mark or instance.Purple then
-				action = "Purple"
-			else
-				-- Clamp avoid radius so a nearby normal target (6-7 studs away in real BSS waves)
-				-- never swallows the Mark=true target itself inside GetMesh.
-				local radius = 6
-				for _, mark_pos in mark_positions do
-					const mdx = instance.Position.X - mark_pos.X
-					const mdz = instance.Position.Z - mark_pos.Z
-					const clearance = math.sqrt(mdx * mdx + mdz * mdz) - 2.5
-					if clearance < radius then
-						radius = math.max(0, clearance)
-					end
-				end
-				if radius >= 2 then
-					const avoid = context.Avoid or {}
-					context.Avoid = avoid
-					avoid[instance.Position] = math.max(avoid[instance.Position] or 0, radius)
-				end
-			end
-		end
-
-		if action then
-			const pos = instance.Position
-			const dx = pos.X - start_pos.X
-			const dz = pos.Z - start_pos.Z
-			const distance = dx * dx + dz * dz
-
-			const dist = math.sqrt(distance)
-			if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
-				continue
-			end
-
-			const is_purple = action == "Purple"
-			const had_purple = nearest_action == "Purple"
-			if
-				(had_purple and not is_purple)
-				or (is_purple == had_purple and nearestd and distance >= nearestd)
-				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
-				or not is_purple and context.Avoid and Hit(context.Avoid, start_pos, pos)
-			then
-				continue
-			end
-
-			id = i
-			nearest = pos
-			nearestd = distance
-			nearest_action = action
+		-- Prefer a valid mark, then nearby targets with less time to spare.
+		const score = (if target.Touched then -1 elseif purple then 0 else 10) + travel + math.min(3, target.End - now) * 0.2
+		if not best_score or score < best_score or (score == best_score and best and i < best.ID) then
+			best_score = score
+			best = { ID = i, Target = target, Action = if purple then "Purple" else "Collect", Pos = pos }
 		end
 	end
-
-	if id and nearest_action and nearest then
-		context.Precise = {
-			ID = id,
-			Action = nearest_action,
-			Pos = nearest,
-		}
+	context.Precise = best
+	if not best and awaiting_mark then
+		State.Humanoid:Move(Vector3.zero, false)
+		return false
 	end
-
 	return true
 end, true, { "NoFarm" })
 return nil

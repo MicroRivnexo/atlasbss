@@ -66,11 +66,13 @@ const function autofarm(value: Types.ConfigValue?)
 					end
 				end
 				const wait_t = if ok and type(t) == "number" then math.clamp(t, 0.1, 1.0) else 0.35
+				State.DigCooldown = if ok and type(t) == "number" then wait_t else nil
 				task.wait(wait_t)
 			end
 		end)
 	elseif not value then
 		Tasks.Cancel("autodig")
+		State.DigCooldown = nil
 		pcall(function()
 			State.Humanoid:Move(Vector3.zero, false)
 			State.Humanoid:MoveTo(State.Root.Position)

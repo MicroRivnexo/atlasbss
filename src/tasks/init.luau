@@ -72,10 +72,19 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 	end, Context)
 
 	setthreadidentity(identity)
+	-- A pass with nothing left to walk to can finish before the next
+	-- heartbeat. Preserve facing across this gap only while idle on-field.
+	if ok and State.Status == "farm" and StateConfig.face_fires and not Context.Cancelled and not Context.Cancelled2 then
+		State.FarmIdleUntil = os.clock() + 0.12
+		State.FarmIdleField = State.FieldName
+	else
+		State.FarmIdleUntil = nil
+	end
 	State.Status = nil
 
 	if fallback then
 		State.Task2 = nil
+		Context.PickupUntil = nil
 		Context.Priority = parent_priority
 	end
 
