@@ -54213,7 +54213,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #b1c01ac"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #9f7cbdb"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -62855,17 +62855,21 @@ Manager.Add("x4", function()
 	local token, character, root = run, State.Character, State.Root
 	if not token or not character or not root or not valid(token, character, root) then return true end
 	local field = token.field
+	local now = workspace:GetServerTimeNow()
+	if now < wake then
+		if State.FieldName ~= field or State.FarmingFieldName ~= field then
+			if not Available(field) then status("Waiting for " .. field) return true end
+			Field.Set(field, true)
+		end
+		if token.skipConvert then State.Context.SkipConvert = true end
+		return "farm"
+	end
 	local data = Remotes.Cache()
 	if not safe(data) then status"Paused: RBC or missing data"return true end
 	if not Available(field) then status("Waiting for " .. field) return true end
 	if not valid(token, character, root) then return true end
 	if State.FieldName ~= field or State.FarmingFieldName ~= field then Field.Set(field, true) end
 	if State.Console then State.Console.Status(true, "x4 " .. field) end
-	local now = workspace:GetServerTimeNow()
-	if now < wake then
-		if token.skipConvert then State.Context.SkipConvert = true end
-		return "farm"
-	end
 	wake = now + 0.4
 	local stacks, left = X4.Read(Remotes.GetBuffTile(field .. " Boost"), now)
 	if not stacks then
@@ -71507,6 +71511,11 @@ if not collectibles then
 
 local spawn_pos = Player.SpawnPos.Value.Position
 	local now = os.clock()
+	for inst, expiry in festive_skip do
+		if now >= expiry or not inst.Parent then
+			festive_skip[inst] = nil
+		end
+	end
 	local best: BasePart?
 	local best_dist = math.huge
 
@@ -71527,19 +71536,26 @@ for _, item in collectibles:GetChildren() do
 			continue
 		end
 
-local is_festive = false
-		for _, child in item:GetChildren() do
-			if child:IsA"Decal"and type(child.Texture) == "string" then
-				local tex_id = string.match(child.Texture, "%d+")
+local decal = if item.FindFirstChildOfClass then item:FindFirstChildOfClass"Decal"else nil
+		if decal then
+			if type(decal.Texture) == "string" then
+				local tex_id = string.match(decal.Texture, "%d+")
 				if tex_id and HIVE_GIFT_IDS[tex_id] then
-					is_festive = true
-					break
+					best = item
+					best_dist = horiz_sq
 				end
 			end
-		end
-		if is_festive then
-			best = item
-			best_dist = horiz_sq
+		elseif not item.FindFirstChildOfClass then
+			for _, child in item:GetChildren() do
+				if child:IsA"Decal"and type(child.Texture) == "string" then
+					local tex_id = string.match(child.Texture, "%d+")
+					if tex_id and HIVE_GIFT_IDS[tex_id] then
+						best = item
+						best_dist = horiz_sq
+						break
+					end
+				end
+			end
 		end
 	end
 

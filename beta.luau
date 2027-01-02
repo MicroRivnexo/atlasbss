@@ -14470,7 +14470,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #b1c01ac"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #9f7cbdb"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -57798,19 +57798,23 @@ ab.Add("x4", function()
 	local aI, aJ, aK = at, ad.Character, ad.Root
 	if not aI or not aJ or not aK or not aF(aI, aJ, aK) then return true end
 	local aL = aI.field
-	local aM = ae.Cache()
-	if not aD(aM) then aA"Paused: RBC or missing data"return true end
+	local aM = workspace:GetServerTimeNow()
+	if aM < au then
+		if ad.FieldName ~= aL or ad.FarmingFieldName ~= aL then
+			if not ag(aL) then aA("Waiting for " .. aL) return true end
+			af.Set(aL, true)
+		end
+		if aI.skipConvert then ad.Context.SkipConvert = true end
+		return "farm"
+	end
+	local aN = ae.Cache()
+	if not aD(aN) then aA"Paused: RBC or missing data"return true end
 	if not ag(aL) then aA("Waiting for " .. aL) return true end
 	if not aF(aI, aJ, aK) then return true end
 	if ad.FieldName ~= aL or ad.FarmingFieldName ~= aL then af.Set(aL, true) end
 	if ad.Console then ad.Console.Status(true, "x4 " .. aL) end
-	local aN = workspace:GetServerTimeNow()
-	if aN < au then
-		if aI.skipConvert then ad.Context.SkipConvert = true end
-		return "farm"
-	end
-	au = aN + 0.4
-	local aO, aP = al.Read(ae.GetBuffTile(aL .. " Boost"), aN)
+	au = aM + 0.4
+	local aO, aP = al.Read(ae.GetBuffTile(aL .. " Boost"), aM)
 	if not aO then
 		if as then aI.skipConvert = true ad.Context.SkipConvert = true end
 		aA"Waiting for boost timer"
@@ -57826,8 +57830,8 @@ return "farm"
 	local aS = string.format("x%d · %ds · %s", aO, math.ceil(aP), aR)
 
 if aO == 0 then
-		aI.emptySince = aI.emptySince or aN
-		if aN - aI.emptySince < 3 then
+		aI.emptySince = aI.emptySince or aM
+		if aM - aI.emptySince < 3 then
 			if aI.hadBoost or as then aI.skipConvert = true ad.Context.SkipConvert = true end
 			aA("Checking " .. aL)
 			return "farm"
@@ -57836,17 +57840,17 @@ if aO == 0 then
 		aI.emptySince = nil
 		aI.hadBoost = true
 	end
-	local aT = (aI.loadedStreak or 0) > 0 and aO < 3 and al.Available(am, aM, ao, "Loaded Dice", aN, aq) < math.huge
+	local aT = (aI.loadedStreak or 0) > 0 and aO < 3 and al.Available(am, aN, ao, "Loaded Dice", aM, aq) < math.huge
 	local aU = as ~= nil
 		or aT
-		or (aO > 0 and al.HasSource(am, aM, ao, aN, aq) and (
+		or (aO > 0 and al.HasSource(am, aN, ao, aM, aq) and (
 			aP <= 55
-			or (aO == 3 and al.GlitterWait(am, aM, ao, aN, aw, aq) == 0)
+			or (aO == 3 and al.GlitterWait(am, aN, ao, aM, aw, aq) == 0)
 		))
 	aI.skipConvert = aU
 	if aU then ad.Context.SkipConvert = true end
 	if as then
-		if al.Confirmed(as, aM) then
+		if al.Confirmed(as, aN) then
 			if as.name == "Loaded Dice" and aQ and aO < 3 then
 				aI.loadedStreak = math.min(3, (aI.loadedStreak or 0) + 1)
 			end
@@ -57855,14 +57859,14 @@ if aO == 0 then
 			local aV = as.name
 			ay("Confirmed " .. aV)
 			as = nil
-			av = math.max(av, aN + (if aV == "Field Dice" then 0.25 else 0.5))
-		elseif aN - as.at >= an then
+			av = math.max(av, aM + (if aV == "Field Dice" then 0.25 else 0.5))
+		elseif aM - as.at >= an then
 			local aV = as.name
 			local aW = (ar[aV] or 0) + 1
 			ar[aV] = aW
 			local aX = if aW >= 3 then 120 else math.min(60, 15 * 2 ^ (aW - 1))
-			aq[aV] = aN + aX
-			av = math.max(av, aN + 15)
+			aq[aV] = aM + aX
+			av = math.max(av, aM + 15)
 			as = nil
 			ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aV, aW, aX))
 			aA(aS .. "Unconfirmed " .. aV .. " (" .. aX .. "s)")
@@ -57872,11 +57876,11 @@ if aO == 0 then
 			return "farm"
 		end
 	end
-	if aN < av then aA(aS .. "Waiting for result") return "farm" end
+	if aM < av then aA(aS .. "Waiting for result") return "farm" end
 	local aV = al.Machines[aL]
-	if aV and am.x4_sources[aV] == true and (ap[aV] or 0) <= aN
-		and al.CanTravel(am, aM, ao, aO, aP, aN, aw, aq, aI.loadedStreak) then
-		if aH(aI, aJ, aK, aV, aM, aN) then return false end
+	if aV and am.x4_sources[aV] == true and (ap[aV] or 0) <= aM
+		and al.CanTravel(am, aN, ao, aO, aP, aM, aw, aq, aI.loadedStreak) then
+		if aH(aI, aJ, aK, aV, aN, aM) then return false end
 	end
 	if not aF(aI, aJ, aK) then return true end
 	if (am.stacker or am.stacker_discard) and not aU and not as and not aT
@@ -57891,7 +57895,7 @@ if aO == 0 then
 		end
 	end
 	if not aF(aI, aJ, aK) then return true end
-	local aW, aX = al.Choose(am, aM, ao, aO, aP, aN, aw, aq)
+	local aW, aX = al.Choose(am, aN, ao, aO, aP, aM, aw, aq)
 	if not aW then
 		aA(aS .. (if aQ then aX else "Returning to field"))
 		return "farm"
@@ -66428,6 +66432,11 @@ if not aQ then
 
 local aR = au.SpawnPos.Value.Position
 	local aS = os.clock()
+	for aT, aY in aA do
+		if aS >= aY or not aT.Parent then
+			aA[aT] = nil
+		end
+	end
 	local aT
 local aY = math.huge
 
@@ -66448,19 +66457,26 @@ for aZ, a_ in aQ:GetChildren() do
 			continue
 		end
 
-local d = false
-		for e, f in a_:GetChildren() do
-			if f:IsA"Decal"and type(f.Texture) == "string" then
-				local g = string.match(f.Texture, "%d+")
-				if g and aB[g] then
-					d = true
-					break
+local d = if a_.FindFirstChildOfClass then a_:FindFirstChildOfClass"Decal"else nil
+		if d then
+			if type(d.Texture) == "string" then
+				local e = string.match(d.Texture, "%d+")
+				if e and aB[e] then
+					aT = a_
+					aY = a2
 				end
 			end
-		end
-		if d then
-			aT = a_
-			aY = a2
+		elseif not a_.FindFirstChildOfClass then
+			for e, f in a_:GetChildren() do
+				if f:IsA"Decal"and type(f.Texture) == "string" then
+					local g = string.match(f.Texture, "%d+")
+					if g and aB[g] then
+						aT = a_
+						aY = a2
+						break
+					end
+				end
+			end
 		end
 	end
 
