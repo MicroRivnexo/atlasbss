@@ -1310,6 +1310,9 @@ type PuffshroomsState__DARKLUA_TYPE_ar = {
 type PuppyBallData__DARKLUA_TYPE_as = {
 	read Ball: Part,
 	Ready: boolean,
+	LastKickAt: number,
+	LastTouchedAt: number,
+	KickCount: number,
 }
 
 type FetchTokenData__DARKLUA_TYPE_at = {
@@ -4056,6 +4059,9 @@ type PuffshroomsState__DARKLUA_TYPE_dy = {
 type PuppyBallData__DARKLUA_TYPE_dz = {
 	read Ball: Part,
 	Ready: boolean,
+	LastKickAt: number,
+	LastTouchedAt: number,
+	KickCount: number,
 }
 
 type FetchTokenData__DARKLUA_TYPE_dA = {
@@ -10236,6 +10242,8 @@ local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Listeners = __DARKLUA_BUNDLE_MODULES.e()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
 local RunService = __DARKLUA_BUNDLE_MODULES.a()
 .RunService
 
@@ -10243,53 +10251,120 @@ local Items = __DARKLUA_BUNDLE_MODULES.y().Items
 local Balls = Items.PuppyBall
 
 local FLAT = Vector3.new(1, 0, 1)
-local TOUCH_RANGE = 5
-local TOUCH_TIME = 0.2
+local TOUCH_RANGE = 5.5
+local TOUCH_TIME = 0.18
 local KICK_GAIN = 2
-local HIT_CHANGE = 8
+local HIT_CHANGE = 7
 local TRAIL_RATE = 8
-local ROLL_SLOWDOWN = 20
-local FETCH_RANGE = 15
-local FETCH_TIME = 10
+local ROLL_SLOWDOWN = 18
+local IDLE_SPEED = 3.5
+local IDLE_READY_DELAY = 0.45
+local FETCH_RANGE = 35
+local FETCH_TIME = 15
+
+local function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
+	local root = State.Root
+	if not root then
+		return false
+	end
+	local offset = (ball_pos - root.Position) * FLAT
+	if offset.Magnitude < 1 then
+		return false
+	end
+	return velocity:Dot(offset) < 0
+end
 
 local function watch(ball: Part)
-	local data = { Ball = ball, Ready = true }
+	local data = {
+		Ball = ball,
+		Ready = true,
+		LastKickAt = 0,
+		LastTouchedAt = 0,
+		KickCount = 0,
+	}
 	Balls[ball] = data
 
 Manager.EnabledTasks.puppy_ball = true
 	Manager.CancelTask2"puppy_ball"
 	local peak = 0
 	local touched = 0
+	local not_ready_since = 0
 	local trail = Vector3.zero
+	local prev_vel = Vector3.zero
 
 while Balls[ball] == data and ball.Parent ~= nil and Listeners.Get"puppy_ball1"do
 		local dt = RunService.Heartbeat:Wait()
 		if Balls[ball] ~= data or not ball.Parent then
 			break
 		end
-		local now = os.clock()
+
+local now = os.clock()
 		local velocity = ball.AssemblyLinearVelocity * FLAT
 		local speed = velocity.Magnitude
 		local change = (velocity - trail).Magnitude
+		local step_delta = (velocity - prev_vel).Magnitude
 
 trail = trail:Lerp(velocity, math.min(dt * TRAIL_RATE, 1))
 
 local root = State.Root
 		local offset = if root then (ball.Position - root.Position) * FLAT else Vector3.zero
-		if root and offset.Magnitude < TOUCH_RANGE then
+		local dist = offset.Magnitude
+		if root and dist < TOUCH_RANGE then
 			touched = now
+			data.LastTouchedAt = now
 		end
 
-if speed > peak + KICK_GAIN or (touched == now and change > HIT_CHANGE) then
-			peak = speed
-			data.Ready = now - touched > TOUCH_TIME and velocity:Dot(offset) < 0
+local velocity_flip = prev_vel.Magnitude > 3
+			and speed > 3
+			and prev_vel:Dot(velocity) < 0
 
-if data.Ready then
+local kicked_event = speed > peak + KICK_GAIN
+			or (touched == now and (change > HIT_CHANGE or step_delta > HIT_CHANGE))
+			or velocity_flip
+
+if kicked_event then
+			peak = speed
+			local moving_toward = is_toward_player(ball.Position, velocity)
+			local remote_hit = dist >= TOUCH_RANGE or now - touched > TOUCH_TIME
+
+if moving_toward and remote_hit then
+
+data.Ready = true
+				not_ready_since = 0
+				Manager.CancelTask2"puppy_ball"			elseif not moving_toward and (touched == now or now - touched <= TOUCH_TIME) then
+
+data.Ready = false
+				data.LastKickAt = now
+				data.KickCount += 1
+				not_ready_since = now
+			elseif remote_hit and velocity_flip then
+
+data.Ready = true
+				not_ready_since = 0
 				Manager.CancelTask2"puppy_ball"
 end
 		else
 			peak = math.max(speed, peak - ROLL_SLOWDOWN * dt)
 		end
+
+if not data.Ready then
+			if not_ready_since == 0 then
+				not_ready_since = now
+			end
+			local elapsed_wait = now - not_ready_since
+			local rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and elapsed_wait > 0.25
+			local stopped_or_slow = speed <= IDLE_SPEED and elapsed_wait >= IDLE_READY_DELAY
+			local hard_timeout = elapsed_wait >= 2.2
+			if rolling_back or stopped_or_slow or hard_timeout then
+				data.Ready = true
+				not_ready_since = 0
+				Manager.CancelTask2"puppy_ball"
+end
+		else
+			not_ready_since = 0
+		end
+
+prev_vel = velocity
 	end
 
 if Balls[ball] == data then
@@ -10299,13 +10374,18 @@ end
 
 local function is_own(ball: Part): boolean
 	local token = Items.FetchToken
-	return token ~= nil
-		and os.clock() - token.Time < FETCH_TIME
-		and ((ball.Position - token.Pos) * FLAT).Magnitude < FETCH_RANGE
+	if token and os.clock() - token.Time < FETCH_TIME then
+		if ((ball.Position - token.Pos) * FLAT).Magnitude < FETCH_RANGE then
+			return true
+		end
+	end
+
+local field = State.FieldName
+	return field ~= nil and FindField(ball.Position) == field
 end
 
 local function added(instance: Instance)
-	if instance.Name == "TennisBall" and instance:IsA"Part"and is_own(instance) then
+	if instance.Name == "TennisBall" and instance:IsA"Part"and not Balls[instance] and is_own(instance) then
 		task.spawn(watch, instance)
 	end
 end
@@ -54149,7 +54229,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #86a7824"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #256a3ff"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
