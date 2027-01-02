@@ -247,6 +247,12 @@ return {
 
 	--for stickers
 	StickerTypes = debug.getupvalue(require(ReplicatedStorage.Stickers.StickerTypes).GetTypes, 1) :: Types.Stickers,
+	HiddenStickers = (function(): { Types.HiddenSticker }
+		const ok, res = pcall(function()
+			return debug.getupvalue(require(ReplicatedStorage.Stickers.HiddenStickers).ClientInit, 1)
+		end)
+		return if ok and type(res) == "table" then res else {}
+	end)(),
 
 	--for IsAnimating upvalue
 	StickerPrinterAnimator = require(ReplicatedStorage.Stickers.StickerPrinters.StickerPrinterAnimator),

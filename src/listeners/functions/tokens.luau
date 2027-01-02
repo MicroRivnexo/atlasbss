@@ -42,11 +42,33 @@ for _, icon in BearMorphIcons do
 end
 
 const item_icons: { [string]: boolean? } = {}
-for _, decal in require("@s/services").ReplicatedStorage.EggTypes:GetChildren() do
+const ReplicatedStorage = require("@s/services").ReplicatedStorage
+for _, decal in ReplicatedStorage.EggTypes:GetChildren() do
 	if decal:IsA("Decal") then
 		const id = asset_id(decal.Texture)
 		if id then
 			item_icons[id] = true
+		end
+	end
+end
+
+const beequips_folder = ReplicatedStorage:FindFirstChild("Beequips")
+const beequip_types_mod = if beequips_folder then beequips_folder:FindFirstChild("BeequipTypes") else nil
+if beequip_types_mod then
+	const bt_ok, bt_list = pcall(function()
+		const mod = require(beequip_types_mod) :: any
+		return if type(mod) == "table" and type(mod.GetTypes) == "function"
+			then debug.getupvalue(mod.GetTypes, 1)
+			else mod
+	end)
+	if bt_ok and type(bt_list) == "table" then
+		for _, beequip in bt_list do
+			if type(beequip) == "table" then
+				const id = asset_id(beequip.Icon)
+				if id then
+					item_icons[id] = true
+				end
+			end
 		end
 	end
 end

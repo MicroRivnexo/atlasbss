@@ -98,90 +98,102 @@ const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?, no_g
 	const humanoid = State.Humanoid
 	const root = State.Root
 
-	-- stylua: ignore start
-	Walk.WaitUntilLanded(character, humanoid)
-	if Stopped(humanoid) then return false end
-	-- stylua: ignore end
-
-	const walk_path = waypoints or GetPath(root.Position, waypoint, StateConfig.cannon, StateConfig.jump_shortcuts)
-	if not walk_path then
-		const notify = assert(State.Notify)
-		notify("No path found", name or "<no name>", { Type = "error" })
-
-		if DistanceSq(root.Position, Player.SpawnPos.Value.Position) > 81 then
-			humanoid.Health = 0
-			Player.CharacterAdded:Wait()
-
-			--dying cancels the current task but this task failed and not cancelled
-			State.Context.Cancelled = nil
-		end
-
-		task.wait(1)
-		return false
-	end
-
 	const draw_route = if _G.dev and StateConfig.dev_draw_paths
 		then require("@s/movement/pathfinding/draw_route")
 		else nil
 
-	const path = if StateConfig.glider and not no_glider then GetGliderRoute(root.Position, walk_path) else walk_path
-	const overlay = if draw_route then draw_route.Draw(root.Position, path) else nil
-	local success = true
+	for attempt = 0, 2 do
+		-- stylua: ignore start
+		Walk.WaitUntilLanded(character, humanoid)
+		if Stopped(humanoid) then return false end
+		-- stylua: ignore end
 
-	for i, point in path do
-		if Stopped(humanoid) then
-			success = false
-			break
+		const walk_path = if waypoints and attempt == 0
+			then waypoints
+			else GetPath(root.Position, waypoint, StateConfig.cannon, StateConfig.jump_shortcuts)
+
+		if not walk_path then
+			if attempt == 0 then
+				const notify = assert(State.Notify)
+				notify("No path found", name or "<no name>", { Type = "error" })
+			end
+
+			if DistanceSq(root.Position, Player.SpawnPos.Value.Position) > 81 then
+				humanoid.Health = 0
+				Player.CharacterAdded:Wait()
+
+				--dying cancels the current task but this task failed and not cancelled
+				State.Context.Cancelled = nil
+			end
+
+			task.wait(1)
+			return false
 		end
 
-		const label = point.Label
-		const should_jump = label == "Jump" or label == "Jump1"
+		const path = if StateConfig.glider and not no_glider then GetGliderRoute(root.Position, walk_path) else walk_path
+		const overlay = if draw_route then draw_route.Draw(root.Position, path) else nil
+		local success = true
 
-		if label ~= "" and not should_jump then
-			if RunCustomPath(label, point.Position) == false then
+		for i, point in path do
+			if Stopped(humanoid) then
 				success = false
 				break
 			end
-		else
-			const target = point.Position
-			const start_y = root.Position.Y
 
-			if should_jump then
-				if humanoid.WalkSpeed > 45 then
-					Walk.BrakeToSpeed(humanoid, root, 36, if label == "Jump1" then 0.25 else 0.18)
-				end
+			const label = point.Label
+			const should_jump = label == "Jump" or label == "Jump1"
 
-				local distance: number
-
-				WaitWhile(function()
-					distance = DistanceSq(root.Position, target)
-					return distance > 16 and not Stopped(humanoid) and InAir(character, humanoid)
-				end, 4)
-
-				if Stopped(humanoid) then
+			if label ~= "" and not should_jump then
+				if RunCustomPath(label, point.Position) == false then
 					success = false
 					break
 				end
+			else
+				const target = point.Position
+				const start_y = root.Position.Y
 
-				if distance > 16 or math.abs(start_y - target.Y) > 2 then
-					Jump()
+				if should_jump then
+					if humanoid.WalkSpeed > 45 then
+						Walk.BrakeToSpeed(humanoid, root, 36, if label == "Jump1" then 0.25 else 0.18)
+					end
+
+					local distance: number
+
+					WaitWhile(function()
+						distance = DistanceSq(root.Position, target)
+						return distance > 16 and not Stopped(humanoid) and InAir(character, humanoid)
+					end, 4)
+
+					if Stopped(humanoid) then
+						success = false
+						break
+					end
+
+					if distance > 16 or math.abs(start_y - target.Y) > 2 then
+						Jump()
+					end
+				end
+
+				const next_point = path[i + 1]
+				if not WalkRoute(humanoid, root, target, next_point and next_point.Position, start_y) then
+					success = false
+					break
 				end
 			end
+		end
 
-			const next_point = path[i + 1]
-			if not WalkRoute(humanoid, root, target, next_point and next_point.Position, start_y) then
-				success = false
-				break
-			end
+		humanoid:Move(Vector3.zero, false)
+
+		if draw_route then
+			draw_route.Clear(overlay)
+		end
+
+		if success then
+			return true
 		end
 	end
 
-	humanoid:Move(Vector3.zero, false)
-
-	if draw_route then
-		draw_route.Clear(overlay)
-	end
-	return success
+	return false
 end
 
 return {

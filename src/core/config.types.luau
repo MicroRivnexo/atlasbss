@@ -671,5 +671,6 @@ export type StateConfig = {
 	smiley_marks: boolean,
 	smiley_marks_min: number,
 	stacker_stickers: { [string]: boolean? },
+	hidden_stickers: boolean,
 	discard_stickers: { [string]: boolean? },
 }

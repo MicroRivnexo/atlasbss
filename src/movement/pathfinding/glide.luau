@@ -41,6 +41,7 @@ const GLIDE_FALL_SPEED = 24
 
 --game blocks opening until 0.2s after falling
 const MIN_OPEN_TIME = 0.24
+const TAKEOFF_TIMEOUT = 0.65
 
 --game waits 0.1s before moving you
 const HOVER_TIME = 0.11
@@ -171,7 +172,12 @@ const function is_flight_clear(from: Vector3, to: Vector3, flight: Flight, playe
 	local last = from
 
 	for _, point in points do
-		if workspace:Blockcast(rotation + last, Vector3.new(3, 4, 3), point - last, params) then
+		const offset = point - last
+
+		if
+			workspace:Raycast(last, offset, params)
+			or workspace:Blockcast(rotation + last, Vector3.new(3, 4, 3), offset, params)
+		then
 			return false
 		end
 
@@ -381,13 +387,24 @@ const function GetRoute(start: Vector3, path: Types.Path): Types.Path
 	return result
 end
 
-const function wait_until_can_jump(humanoid: Humanoid, timeout: number): boolean
+const function wait_until_can_jump(humanoid: Humanoid, timeout: number, climb_target: Vector3?): boolean
 	const end_time = os.clock() + timeout
+	local climbed = false
 
 	while not Stopped(humanoid) and os.clock() < end_time do
-		if humanoid:GetState() == Enum.HumanoidStateType.Running then
+		const state = humanoid:GetState()
+		if state == Enum.HumanoidStateType.Running then
 			return true
 		end
+
+		climbed = climbed or state == Enum.HumanoidStateType.Climbing
+
+		if climbed and climb_target then
+			const position = State.Root.Position
+			const offset = Vector3.new(climb_target.X - position.X, 0, climb_target.Z - position.Z)
+			humanoid:Move(if offset.Magnitude > 1 then offset.Unit else Vector3.zero, false)
+		end
+
 		PreRender:Wait()
 	end
 
@@ -395,12 +412,12 @@ const function wait_until_can_jump(humanoid: Humanoid, timeout: number): boolean
 end
 
 const function toggle_glider(humanoid: Humanoid, root: BasePart, opened: boolean): boolean
+	humanoid.Jump = false
 	if (root:FindFirstChild("SteeringVelocity") ~= nil) == opened then
-		humanoid.Jump = false
 		return true
 	end
 
-	humanoid.Jump = not humanoid.Jump
+	humanoid.Jump = true
 	return false
 end
 
@@ -443,6 +460,7 @@ const function do_glide(
 
 	const open_time = flight.OpenTime
 	local opening, opened, closing, closed = false, false, false, false
+	local airborne, pressed = false, false
 	Walk.Jump()
 
 	while os.clock() < end_time do
@@ -457,7 +475,9 @@ const function do_glide(
 		const remaining = offset:Dot(direction)
 		const elapsed = os.clock() - started
 
-		if elapsed > MIN_OPEN_TIME and humanoid.FloorMaterial ~= Enum.Material.Air then
+		if humanoid.FloorMaterial == Enum.Material.Air then
+			airborne = true
+		elseif elapsed > (if airborne then MIN_OPEN_TIME else TAKEOFF_TIMEOUT) then
 			break
 		end
 
@@ -469,14 +489,17 @@ const function do_glide(
 			humanoid:Move(Vector3.zero, false)
 		end
 
-		if not opened then
-			const facing = root.CFrame.LookVector:Dot(offset.Unit) > 0.97
-			opening = opening or (elapsed >= open_time and facing)
+		if not opened and airborne then
+			if not opening and elapsed >= open_time then
+				const dir = if offset.Magnitude > 0 then offset.Unit else direction
+				opening = root.CFrame.LookVector:Dot(dir) > 0.97
+			end
 
-			if opening then
+			if opening or (not pressed and elapsed < MIN_OPEN_TIME) then
+				pressed = true
 				opened = toggle_glider(humanoid, root, true)
 			end
-		elseif not closed then
+		elseif opened and not closed then
 			const fall = fall_time(player, position.Y - target.Y)
 			closing = closing or remaining <= coast_distance(player, fall)
 
@@ -501,7 +524,7 @@ const function Glide(target: Vector3): boolean
 	const humanoid, root = State.Humanoid, State.Root
 	const player = get_player_stats()
 
-	if not wait_until_can_jump(humanoid, 2) then
+	if not wait_until_can_jump(humanoid, 4, target) then
 		return false
 	end
 

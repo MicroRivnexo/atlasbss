@@ -39,6 +39,7 @@ const PRIVATE_FIELDS: { [string]: boolean? } = {
 	stacker = true,
 	stacker_tickets = true,
 	stacker_stickers = true,
+	hidden_stickers = true,
 	stacker_discard = true,
 	discard_stickers = true,
 	printer = true,
