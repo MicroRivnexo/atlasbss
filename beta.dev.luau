@@ -54294,7 +54294,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #02463d5"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #0914e5f"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -63031,6 +63031,7 @@ local function safe(data)
 	return rc == nil or (type(rc) == "table" and not rc.ActiveChallenge)
 end
 
+local renew
 local function start()
 	local field = cfg.x4_field
 	if not State.Active or not cfg.autofarm then
@@ -63061,12 +63062,20 @@ return
 	end
 	run = { field = field, profile = Config.GetProfileVersion(), loadedStreak = 0 }
 	local token = run
-	State.X4BreakConvert = function()
+	State.X4BreakConvert = function(atHive)
 		if not run or run ~= token or not State.Active or not cfg.autofarm then return false end
+		local character, root = State.Character, State.Root
 		local data = Remotes.Cache()
 		if not safe(data) or not Available(token.field) then return false end
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
+
+if atHive and st == 4 and rem > 55 and (not pending or pending.name == "Field Dice") then
+			if character and root and not State.Context.Cancelled2 and not State.Context.Passive then
+				renew(token, character, root, data, at, st, rem, true)
+			end
+			return false
+		end
 		if pending ~= nil then return at < pending.at + CONFIRM_TIMEOUT end
 		if (token.loadedStreak or 0) > 0 and (not st or st < 3) and X4.Available(cfg, data, used, "Loaded Dice", at, sourceRetry) < math.huge then
 			return true
@@ -63176,7 +63185,13 @@ Manager.Add("x4", function()
 		status"Waiting for boost timer"
 return "farm"
 	end
-	local currentlyOnField = onField(field, root)
+	return renew(token, character, root, data, now, stacks, left, false)
+end)
+
+renew = function(token, character, root, data, now, stacks, left, atHive)
+	if not valid(token, character, root) then return true end
+	local field = token.field
+	local currentlyOnField = not atHive and onField(field, root)
 	if not currentlyOnField or stacks >= 3 then
 		token.loadedStreak = 0
 	end
@@ -63203,8 +63218,10 @@ if stacks == 0 then
 			left <= 55
 			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil, sourceRetry) == 0)
 		))
-	token.skipConvert = holdConvert
-	if holdConvert then State.Context.SkipConvert = true end
+	if not atHive then
+		token.skipConvert = holdConvert
+		if holdConvert then State.Context.SkipConvert = true end
+	end
 	if pending then
 		if X4.Confirmed(pending, data) then
 			if pending.name == "Loaded Dice" and currentlyOnField and stacks < 3 then
@@ -63234,12 +63251,12 @@ if stacks == 0 then
 	end
 	if now < blockedUntil then status(prefix .. "Waiting for result") return "farm" end
 	local machine = X4.Machines[field]
-	if machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
+	if not atHive and machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
 		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry, token.loadedStreak) then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
-	if (cfg.stacker or cfg.stacker_discard) and not holdConvert and not pending and not keepBias
+	if not atHive and (cfg.stacker or cfg.stacker_discard) and not holdConvert and not pending and not keepBias
 		and not State.Context.SkipConvert and not State.Context.Passive and not Remotes.IsPlayerFrozen() then
 		if cfg.stacker and Stickers.Stack() then
 			wake = workspace:GetServerTimeNow() + 0.4
@@ -63252,6 +63269,10 @@ if stacks == 0 then
 	end
 	if not valid(token, character, root) then return true end
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
+	if atHive and name ~= "Field Dice" then
+		status(prefix .. (if name then "Waiting for field" else reason))
+		return "farm"
+	end
 	if not name then
 		status(prefix .. (if currentlyOnField then reason else "Returning to field"))
 
@@ -63273,6 +63294,9 @@ local fresh = Remotes.Cache()
 	local tile = Remotes.GetBuffTile(field .. " Boost")
 	local at = workspace:GetServerTimeNow()
 	local level, remaining = X4.Read(tile, at)
+	if atHive and (level ~= 4 or remaining <= 55 or State.Context.Cancelled2 or State.Context.Passive) then
+		return "farm"
+	end
 	local stillOnField = onField(field, root)
 	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil, sourceRetry) ~= name
 		or not valid(token, character, root) or (not stillOnField and not canUseOffField) or pending or at < blockedUntil then
@@ -63283,8 +63307,10 @@ local fresh = Remotes.Cache()
 	local prevGlitterUntil = glitterUntil
 	local sendCooldown = if name == "Glitter" then 5 else X4.Sources[name].cooldown + 0.5
 	blockedUntil = at + sendCooldown
-	token.skipConvert = true
-	State.Context.SkipConvert = true
+	if not atHive then
+		token.skipConvert = true
+		State.Context.SkipConvert = true
+	end
 	if name == "Glitter" then glitterUntil = at + X4.Sources.Glitter.cooldown + 0.5 end
 	local ok, result = pcall(Remotes.Event.PlayerActivesCommand, { Name = name })
 	label("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", used["Loaded Dice"] or 0,
@@ -63294,7 +63320,7 @@ local fresh = Remotes.Cache()
 		sourceRetry[name] = at + 15
 		if name == "Glitter" then glitterUntil = prevGlitterUntil end
 		blockedUntil = at + 1.5
-		token.skipConvert = holdConvert
+		if not atHive then token.skipConvert = holdConvert end
 		log("Request failed for " .. name .. " — retrying in 15s")
 		if run == token then
 			status(prefix .. "Failed " .. name .. " (15s)")
@@ -63306,7 +63332,7 @@ local fresh = Remotes.Cache()
 		end
 	end
 	return "farm"
-end)
+end
 
 local function sync()
 	if cfg.x4_enabled then
@@ -72204,9 +72230,9 @@ convert_retry_at = os.clock() + 30
 		end
 
 if not same_profile() then return false end
-		if not rbc and State.X4BreakConvert and State.X4BreakConvert() then return false end
 		if Player.Honeycomb.Value ~= hive or not hive.Platform.Value then return true end
 		if not should_convert(nil, true) then break end
+		if not rbc and State.X4BreakConvert and State.X4BreakConvert(arrived) then return false end
 		if not Move(Player.SpawnPos.Value.Position, "Hive") then
 			return false
 		end
@@ -72369,7 +72395,12 @@ WaitWhile(function()
 		return not Context.Cancelled and not Context.Cancelled2
 	end, 5)
 
-return not Context.Cancelled and not Context.Cancelled2
+local owner = State.Task1
+	if not rbc and Manager.EnabledTasks.planters and owner
+		and (owner.Name == "x4" or owner.Name == "set_field") then
+		return false
+	end
+	return not Context.Cancelled and not Context.Cancelled2
 end, true, { "ComboField", "NoField", "SkipConvert" })
 
 Manager.EnabledTasks.convert = true

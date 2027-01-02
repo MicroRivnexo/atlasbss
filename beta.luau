@@ -14547,7 +14547,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #02463d5"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #0914e5f"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -57970,215 +57970,232 @@ local function aD(aE)
 	return aF == nil or (type(aF) == "table" and not aF.ActiveChallenge)
 end
 
-local function aE()
-	local aF = am.x4_field
+local aE
+local function aF()
+	local aG = am.x4_field
 	if not ad.Active or not am.autofarm then
 		aA"Waiting for Autofarm"
 return
 	end
-	if not af.FieldNames[aF] then
+	if not af.FieldNames[aG] then
 		if at then aC"Select an unlocked field"else aA"Select an unlocked field"end
 		return
 	end
-	if not aB(aF) then
+	if not aB(aG) then
 		if at then aC"Select a compatible source"else aA"Select a compatible source"end
 		return
 	end
-	local aG = workspace:GetServerTimeNow()
-	if as and aG >= as.at + an then as = nil end
+	local aH = workspace:GetServerTimeNow()
+	if as and aH >= as.at + an then as = nil end
 	if at then
-		if at.field ~= aF then
-			at.field = aF
+		if at.field ~= aG then
+			at.field = aG
 			at.emptySince = nil
 			at.hadBoost = nil
 			at.loadedStreak = 0
 			table.clear(ap)
-			au = aG + 0.5
-			ay("Target field -> " .. aF)
+			au = aH + 0.5
+			ay("Target field -> " .. aG)
 		end
 		return
 	end
-	at = { field = aF, profile = ac.GetProfileVersion(), loadedStreak = 0 }
-	local aH = at
-	ad.X4BreakConvert = function()
-		if not at or at ~= aH or not ad.Active or not am.autofarm then return false end
-		local aI = ae.Cache()
-		if not aD(aI) or not ag(aH.field) then return false end
-		local aJ = workspace:GetServerTimeNow()
-		local aK, aL = al.Read(ae.GetBuffTile(aH.field .. " Boost"), aJ)
-		if as ~= nil then return aJ < as.at + an end
-		if (aH.loadedStreak or 0) > 0 and (not aK or aK < 3) and al.Available(am, aI, ao, "Loaded Dice", aJ, aq) < math.huge then
-			return true
-		end
-		if not aK or aK <= 0 or not al.HasSource(am, aI, ao, aJ, aq) then return false end
-		return aL <= 55 or (aK == 3 and al.GlitterWait(am, aI, ao, aJ, aw, aq) == 0)
-	end
-	au = aG + 1
-	ab.Cancel("x4", true, ad.Task1, "Cancelled", true)
-	aA("Starting " .. aF)
-	ay("Started for " .. aF)
-end
+	at = { field = aG, profile = ac.GetProfileVersion(), loadedStreak = 0 }
+	local aI = at
+	ad.X4BreakConvert = function(aJ)
+		if not at or at ~= aI or not ad.Active or not am.autofarm then return false end
+		local aK, aL = ad.Character, ad.Root
+		local aM = ae.Cache()
+		if not aD(aM) or not ag(aI.field) then return false end
+		local aN = workspace:GetServerTimeNow()
+		local aO, aP = al.Read(ae.GetBuffTile(aI.field .. " Boost"), aN)
 
-local function aF(aG, aH, aI)
-	return at == aG and ad.Active and am.autofarm and not ad.Context.Cancelled
-		and aG.profile == ac.GetProfileVersion() and am.x4_field == aG.field
-		and ad.Character == aH and ad.Root == aI and ad.Humanoid.Health > 0
-end
-
-local function aG(aH, aI)
-	local aJ = ad.Field
-	if not aJ or ad.FieldName ~= aH or af.Find(aI.Position) ~= aH then return false end
-	local aK = aI.Position - aJ.Position
-	return math.abs(aK.X) <= aJ.Size.X / 2 and math.abs(aK.Z) <= aJ.Size.Z / 2 and math.abs(aK.Y) <= 10
-end
-
-local function aH(aI, aJ, aK, aL, aM, aN)
-	local aO = workspace.Toys:FindFirstChild(aL)
-	local aP = aO and aO:FindFirstChild"Platform"
-ap[aL] = aN + 60
-	if not aP or not aP:IsA"BasePart"or type(aM.ToyTimes) ~= "table" then return false end
-	if aj.GetCooldown(aL, aO, aM) > 0 then return false end
-	local function aQ()
-		local aR = ae.Cache()
-		local aS = workspace:GetServerTimeNow()
-		local aT, aU = al.Read(ae.GetBuffTile(aI.field .. " Boost"), aS)
-		if aT == 0 and aI.hadBoost and (not aI.emptySince or aS - aI.emptySince < 3) then
+if aJ and aO == 4 and aP > 55 and (not as or as.name == "Field Dice") then
+			if aK and aL and not ad.Context.Cancelled2 and not ad.Context.Passive then
+				aE(aI, aK, aL, aM, aN, aO, aP, true)
+			end
 			return false
 		end
-		return aD(aR) and aT ~= nil and al.CanTravel(am, aR, ao, aT, aU, aS, aw, aq, aI.loadedStreak)
-			and ag(aI.field) and am.x4_sources[aL] == true
-			and workspace.Toys:FindFirstChild(aL) == aO and aO:FindFirstChild"Platform"== aP
-			and aF(aI, aJ, aK)
+		if as ~= nil then return aN < as.at + an end
+		if (aI.loadedStreak or 0) > 0 and (not aO or aO < 3) and al.Available(am, aM, ao, "Loaded Dice", aN, aq) < math.huge then
+			return true
+		end
+		if not aO or aO <= 0 or not al.HasSource(am, aM, ao, aN, aq) then return false end
+		return aP <= 55 or (aO == 3 and al.GlitterWait(am, aM, ao, aN, aw, aq) == 0)
 	end
-	if not aQ() then return false end
-	aA("Trying " .. aL)
-	ay("Trying " .. aL)
-	local aR = aj.DoToy(aL, { Instance = aO, Position = aP.Position }, nil, aQ)
-	if aR then
+	au = aH + 1
+	ab.Cancel("x4", true, ad.Task1, "Cancelled", true)
+	aA("Starting " .. aG)
+	ay("Started for " .. aG)
+end
+
+local function aG(aH, aI, aJ)
+	return at == aH and ad.Active and am.autofarm and not ad.Context.Cancelled
+		and aH.profile == ac.GetProfileVersion() and am.x4_field == aH.field
+		and ad.Character == aI and ad.Root == aJ and ad.Humanoid.Health > 0
+end
+
+local function aH(aI, aJ)
+	local aK = ad.Field
+	if not aK or ad.FieldName ~= aI or af.Find(aJ.Position) ~= aI then return false end
+	local aL = aJ.Position - aK.Position
+	return math.abs(aL.X) <= aK.Size.X / 2 and math.abs(aL.Z) <= aK.Size.Z / 2 and math.abs(aL.Y) <= 10
+end
+
+local function aI(aJ, aK, aL, aM, aN, aO)
+	local aP = workspace.Toys:FindFirstChild(aM)
+	local aQ = aP and aP:FindFirstChild"Platform"
+ap[aM] = aO + 60
+	if not aQ or not aQ:IsA"BasePart"or type(aN.ToyTimes) ~= "table" then return false end
+	if aj.GetCooldown(aM, aP, aN) > 0 then return false end
+	local function aR()
+		local aS = ae.Cache()
+		local aT = workspace:GetServerTimeNow()
+		local aU, aV = al.Read(ae.GetBuffTile(aJ.field .. " Boost"), aT)
+		if aU == 0 and aJ.hadBoost and (not aJ.emptySince or aT - aJ.emptySince < 3) then
+			return false
+		end
+		return aD(aS) and aU ~= nil and al.CanTravel(am, aS, ao, aU, aV, aT, aw, aq, aJ.loadedStreak)
+			and ag(aJ.field) and am.x4_sources[aM] == true
+			and workspace.Toys:FindFirstChild(aM) == aP and aP:FindFirstChild"Platform"== aQ
+			and aG(aJ, aK, aL)
+	end
+	if not aR() then return false end
+	aA("Trying " .. aM)
+	ay("Trying " .. aM)
+	local aS = aj.DoToy(aM, { Instance = aP, Position = aQ.Position }, nil, aR)
+	if aS then
 		av = workspace:GetServerTimeNow() + 5
 	end
-	return aR
+	return aS
 end
 
 ab.Add("x4", function()
-	local aI, aJ, aK = at, ad.Character, ad.Root
-	if not aI or not aJ or not aK or not aF(aI, aJ, aK) then return true end
-	local aL = aI.field
-	local aM = workspace:GetServerTimeNow()
-	if aM < au then
-		local aN = ae.Cache()
-		if not aD(aN) then aA"Paused: RBC or missing data"return true end
-		if ad.FieldName ~= aL or ad.FarmingFieldName ~= aL then
-			if not ag(aL) then aA("Waiting for " .. aL) return true end
-			af.Set(aL, true)
+	local aJ, aK, aL = at, ad.Character, ad.Root
+	if not aJ or not aK or not aL or not aG(aJ, aK, aL) then return true end
+	local aM = aJ.field
+	local aN = workspace:GetServerTimeNow()
+	if aN < au then
+		local aO = ae.Cache()
+		if not aD(aO) then aA"Paused: RBC or missing data"return true end
+		if ad.FieldName ~= aM or ad.FarmingFieldName ~= aM then
+			if not ag(aM) then aA("Waiting for " .. aM) return true end
+			af.Set(aM, true)
 		end
-		if aI.skipConvert then ad.Context.SkipConvert = true end
+		if aJ.skipConvert then ad.Context.SkipConvert = true end
 		return "farm"
 	end
-	local aN = ae.Cache()
-	if not aD(aN) then aA"Paused: RBC or missing data"return true end
-	if not ag(aL) then aA("Waiting for " .. aL) return true end
-	if not aF(aI, aJ, aK) then return true end
-	if ad.FieldName ~= aL or ad.FarmingFieldName ~= aL then af.Set(aL, true) end
-	if ad.Console then ad.Console.Status(true, "x4 " .. aL) end
-	au = aM + 0.4
-	local aO, aP = al.Read(ae.GetBuffTile(aL .. " Boost"), aM)
-	if not aO then
+	local aO = ae.Cache()
+	if not aD(aO) then aA"Paused: RBC or missing data"return true end
+	if not ag(aM) then aA("Waiting for " .. aM) return true end
+	if not aG(aJ, aK, aL) then return true end
+	if ad.FieldName ~= aM or ad.FarmingFieldName ~= aM then af.Set(aM, true) end
+	if ad.Console then ad.Console.Status(true, "x4 " .. aM) end
+	au = aN + 0.4
+	local aP, aQ = al.Read(ae.GetBuffTile(aM .. " Boost"), aN)
+	if not aP then
 		if as then
-			if al.Confirmed(as, aN) then
-				local aQ = as.name
-				ar[aQ] = 0
-				aq[aQ] = nil
-				ay("Confirmed " .. aQ)
+			if al.Confirmed(as, aO) then
+				local aR = as.name
+				ar[aR] = 0
+				aq[aR] = nil
+				ay("Confirmed " .. aR)
 				as = nil
-				av = aM + (if aQ == "Field Dice" then 0.25 else 0.5)
-				aI.skipConvert = false
-			elseif aM - as.at >= an then
-				local aQ = as.name
-				local aR = (ar[aQ] or 0) + 1
-				ar[aQ] = aR
-				local aS = if aR >= 3 then 120 else math.min(60, 15 * 2 ^ (aR - 1))
-				aq[aQ] = aM + aS
-				av = math.max(av, aM + 15)
+				av = aN + (if aR == "Field Dice" then 0.25 else 0.5)
+				aJ.skipConvert = false
+			elseif aN - as.at >= an then
+				local aR = as.name
+				local aS = (ar[aR] or 0) + 1
+				ar[aR] = aS
+				local aT = if aS >= 3 then 120 else math.min(60, 15 * 2 ^ (aS - 1))
+				aq[aR] = aN + aT
+				av = math.max(av, aN + 15)
 				as = nil
-				aI.skipConvert = false
-				ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aQ, aR, aS))
-				aA("Unconfirmed " .. aQ .. " (" .. aS .. "s)")
+				aJ.skipConvert = false
+				ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aR, aS, aT))
+				aA("Unconfirmed " .. aR .. " (" .. aT .. "s)")
 				return "farm"
 			else
-				aI.skipConvert = true
+				aJ.skipConvert = true
 				ad.Context.SkipConvert = true
 			end
 		else
-			aI.skipConvert = false
+			aJ.skipConvert = false
 		end
 		aA"Waiting for boost timer"
 return "farm"
 	end
-	local aQ = aG(aL, aK)
-	if not aQ or aO >= 3 then
-		aI.loadedStreak = 0
+	return aE(aJ, aK, aL, aO, aN, aP, aQ, false)
+end)
+
+aE = function(aJ, aK, aL, aM, aN, aO, aP, aQ)
+	if not aG(aJ, aK, aL) then return true end
+	local aR = aJ.field
+	local aS = not aQ and aH(aR, aL)
+	if not aS or aO >= 3 then
+		aJ.loadedStreak = 0
 	end
-	local aR = if (aI.loadedStreak or 0) > 0 and aO < 3
-		then string.format("bias %d%% · ", math.min(100, (aI.loadedStreak + 1) * 25))
+	local aT = if (aJ.loadedStreak or 0) > 0 and aO < 3
+		then string.format("bias %d%% · ", math.min(100, (aJ.loadedStreak + 1) * 25))
 		else ""
-	local aS = string.format("x%d · %ds · %s", aO, math.ceil(aP), aR)
+	local aU = string.format("x%d · %ds · %s", aO, math.ceil(aP), aT)
 
 if aO == 0 then
-		aI.emptySince = aI.emptySince or aM
-		if aM - aI.emptySince < 3 then
-			if aI.hadBoost or as then aI.skipConvert = true ad.Context.SkipConvert = true end
-			aA("Checking " .. aL)
+		aJ.emptySince = aJ.emptySince or aN
+		if aN - aJ.emptySince < 3 then
+			if aJ.hadBoost or as then aJ.skipConvert = true ad.Context.SkipConvert = true end
+			aA("Checking " .. aR)
 			return "farm"
 		end
 	else
-		aI.emptySince = nil
-		aI.hadBoost = true
+		aJ.emptySince = nil
+		aJ.hadBoost = true
 	end
-	local aT = (aI.loadedStreak or 0) > 0 and aO < 3 and al.Available(am, aN, ao, "Loaded Dice", aM, aq) < math.huge
-	local aU = as ~= nil
-		or aT
-		or (aO > 0 and al.HasSource(am, aN, ao, aM, aq) and (
+	local aV = (aJ.loadedStreak or 0) > 0 and aO < 3 and al.Available(am, aM, ao, "Loaded Dice", aN, aq) < math.huge
+	local aW = as ~= nil
+		or aV
+		or (aO > 0 and al.HasSource(am, aM, ao, aN, aq) and (
 			aP <= 55
-			or (aO == 3 and al.GlitterWait(am, aN, ao, aM, aw, aq) == 0)
+			or (aO == 3 and al.GlitterWait(am, aM, ao, aN, aw, aq) == 0)
 		))
-	aI.skipConvert = aU
-	if aU then ad.Context.SkipConvert = true end
+	if not aQ then
+		aJ.skipConvert = aW
+		if aW then ad.Context.SkipConvert = true end
+	end
 	if as then
-		if al.Confirmed(as, aN) then
-			if as.name == "Loaded Dice" and aQ and aO < 3 then
-				aI.loadedStreak = math.min(3, (aI.loadedStreak or 0) + 1)
+		if al.Confirmed(as, aM) then
+			if as.name == "Loaded Dice" and aS and aO < 3 then
+				aJ.loadedStreak = math.min(3, (aJ.loadedStreak or 0) + 1)
 			end
 			ar[as.name] = 0
 			aq[as.name] = nil
-			local aV = as.name
-			ay("Confirmed " .. aV)
+			local aX = as.name
+			ay("Confirmed " .. aX)
 			as = nil
-			av = aM + (if aV == "Field Dice" then 0.25 else 0.5)
-		elseif aM - as.at >= an then
-			local aV = as.name
-			local aW = (ar[aV] or 0) + 1
-			ar[aV] = aW
-			local aX = if aW >= 3 then 120 else math.min(60, 15 * 2 ^ (aW - 1))
-			aq[aV] = aM + aX
-			av = math.max(av, aM + 15)
+			av = aN + (if aX == "Field Dice" then 0.25 else 0.5)
+		elseif aN - as.at >= an then
+			local aX = as.name
+			local aY = (ar[aX] or 0) + 1
+			ar[aX] = aY
+			local aZ = if aY >= 3 then 120 else math.min(60, 15 * 2 ^ (aY - 1))
+			aq[aX] = aN + aZ
+			av = math.max(av, aN + 15)
 			as = nil
-			ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aV, aW, aX))
-			aA(aS .. "Unconfirmed " .. aV .. " (" .. aX .. "s)")
+			ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aX, aY, aZ))
+			aA(aU .. "Unconfirmed " .. aX .. " (" .. aZ .. "s)")
 			return "farm"
 		else
-			aA(aS .. "Checking " .. as.name)
+			aA(aU .. "Checking " .. as.name)
 			return "farm"
 		end
 	end
-	if aM < av then aA(aS .. "Waiting for result") return "farm" end
-	local aV = al.Machines[aL]
-	if aV and am.x4_sources[aV] == true and (ap[aV] or 0) <= aM
-		and al.CanTravel(am, aN, ao, aO, aP, aM, aw, aq, aI.loadedStreak) then
-		if aH(aI, aJ, aK, aV, aN, aM) then return false end
+	if aN < av then aA(aU .. "Waiting for result") return "farm" end
+	local aX = al.Machines[aR]
+	if not aQ and aX and am.x4_sources[aX] == true and (ap[aX] or 0) <= aN
+		and al.CanTravel(am, aM, ao, aO, aP, aN, aw, aq, aJ.loadedStreak) then
+		if aI(aJ, aK, aL, aX, aM, aN) then return false end
 	end
-	if not aF(aI, aJ, aK) then return true end
-	if (am.stacker or am.stacker_discard) and not aU and not as and not aT
+	if not aG(aJ, aK, aL) then return true end
+	if not aQ and (am.stacker or am.stacker_discard) and not aW and not as and not aV
 		and not ad.Context.SkipConvert and not ad.Context.Passive and not ae.IsPlayerFrozen() then
 		if am.stacker and ak.Stack() then
 			au = workspace:GetServerTimeNow() + 0.4
@@ -58189,78 +58206,87 @@ if aO == 0 then
 			return "farm"
 		end
 	end
-	if not aF(aI, aJ, aK) then return true end
-	local aW, aX = al.Choose(am, aN, ao, aO, aP, aM, aw, aq)
-	if not aW then
-		aA(aS .. (if aQ then aX else "Returning to field"))
+	if not aG(aJ, aK, aL) then return true end
+	local aY, aZ = al.Choose(am, aM, ao, aO, aP, aN, aw, aq)
+	if aQ and aY ~= "Field Dice" then
+		aA(aU .. (if aY then "Waiting for field" else aZ))
+		return "farm"
+	end
+	if not aY then
+		aA(aU .. (if aS then aZ else "Returning to field"))
 
-if ab.EnabledTasks.planters and not aU and not ad.Context.SkipConvert
+if ab.EnabledTasks.planters and not aW and not ad.Context.SkipConvert
 			and not ad.Context.Passive and (aO == 0 or aP > 90) then
 			return "planters_then_farm"
 		end
 		return "farm"
 	end
 
-local aY = aW == "Field Dice" and (aI.loadedStreak or 0) == 0
-	if not aQ and not aY then
-		aA(aS .. "Returning to field")
+local a_ = aY == "Field Dice" and (aJ.loadedStreak or 0) == 0
+	if not aS and not a_ then
+		aA(aU .. "Returning to field")
 		return "farm"
 	end
 
-local aZ = ae.Cache()
-	if not aD(aZ) or not ag(aL) or ae.IsPlayerFrozen() then return "farm" end
-	local a_ = ae.GetBuffTile(aL .. " Boost")
-	local a0 = workspace:GetServerTimeNow()
-	local a1, a2 = al.Read(a_, a0)
-	local a3 = aG(aL, aK)
-	if not a1 or a1 ~= aO or al.Choose(am, aZ, ao, a1, a2, a0, aw, aq) ~= aW
-		or not aF(aI, aJ, aK) or (not a3 and not aY) or as or a0 < av then
+local a0 = ae.Cache()
+	if not aD(a0) or not ag(aR) or ae.IsPlayerFrozen() then return "farm" end
+	local a1 = ae.GetBuffTile(aR .. " Boost")
+	local a2 = workspace:GetServerTimeNow()
+	local a3, b = al.Read(a1, a2)
+	if aQ and (a3 ~= 4 or b <= 55 or ad.Context.Cancelled2 or ad.Context.Passive) then
 		return "farm"
 	end
-	as = { name = aW, at = a0, last = aZ.PlayerActiveTimes[aW] or 0, count = aZ.Eggs[al.Sources[aW].egg] }
-	ao[aW] = (ao[aW] or 0) + 1
-	local b = aw
-	local c = if aW == "Glitter" then 5 else al.Sources[aW].cooldown + 0.5
-	av = a0 + c
-	aI.skipConvert = true
-	ad.Context.SkipConvert = true
-	if aW == "Glitter" then aw = a0 + al.Sources.Glitter.cooldown + 0.5 end
-	local d, e = pcall(ae.Event.PlayerActivesCommand, { Name = aW })
+	local c = aH(aR, aL)
+	if not a3 or a3 ~= aO or al.Choose(am, a0, ao, a3, b, a2, aw, aq) ~= aY
+		or not aG(aJ, aK, aL) or (not c and not a_) or as or a2 < av then
+		return "farm"
+	end
+	as = { name = aY, at = a2, last = a0.PlayerActiveTimes[aY] or 0, count = a0.Eggs[al.Sources[aY].egg] }
+	ao[aY] = (ao[aY] or 0) + 1
+	local d = aw
+	local e = if aY == "Glitter" then 5 else al.Sources[aY].cooldown + 0.5
+	av = a2 + e
+	if not aQ then
+		aJ.skipConvert = true
+		ad.Context.SkipConvert = true
+	end
+	if aY == "Glitter" then aw = a2 + al.Sources.Glitter.cooldown + 0.5 end
+	local f, g = pcall(ae.Event.PlayerActivesCommand, { Name = aY })
 	az("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", ao["Loaded Dice"] or 0,
 		ao["Smooth Dice"] or 0, ao["Field Dice"] or 0, ao.Glitter or 0))
-	if not d or e == false then
+	if not f or g == false then
 		as = nil
-		aq[aW] = a0 + 15
-		if aW == "Glitter" then aw = b end
-		av = a0 + 1.5
-		aI.skipConvert = aU
-		ay("Request failed for " .. aW .. " — retrying in 15s")
-		if at == aI then
-			aA(aS .. "Failed " .. aW .. " (15s)")
+		aq[aY] = a2 + 15
+		if aY == "Glitter" then aw = d end
+		av = a2 + 1.5
+		if not aQ then aJ.skipConvert = aW end
+		ay("Request failed for " .. aY .. " — retrying in 15s")
+		if at == aJ then
+			aA(aU .. "Failed " .. aY .. " (15s)")
 		end
 	else
-		ay("Used " .. aW)
-		if at == aI then
-			aA(aS .. "Checking " .. aW)
+		ay("Used " .. aY)
+		if at == aJ then
+			aA(aU .. "Checking " .. aY)
 		end
 	end
 	return "farm"
-end)
+end
 
-local function aI()
+local function aJ()
 	if am.x4_enabled then
-		aE()
+		aF()
 	else
 		aC"x4 off"
 end
 end
 
-ac.OnChange("x4_enabled", aI)
+ac.OnChange("x4_enabled", aJ)
 ac.OnChange("x4_start", function()
 	if not am.x4_enabled then
 		ac.Set("x4_enabled", true)
 	else
-		aE()
+		aF()
 	end
 end)
 ac.OnChange("x4_stop", function()
@@ -58270,25 +58296,25 @@ ac.OnChange("x4_stop", function()
 		aC"x4 off"
 end
 end)
-ac.OnChange("autofarm", function(aJ)
-	if not aJ then
+ac.OnChange("autofarm", function(aK)
+	if not aK then
 		if at then aC("Waiting for Autofarm", true) end
 	elseif am.x4_enabled then
-		aE()
+		aF()
 	end
 end)
 ac.OnChange("x4_field", function()
 	if am.x4_enabled then
-		aE()
+		aF()
 	end
 end)
 ac.OnChange("x4_sources", function()
 	if am.x4_enabled then
-		aE()
+		aF()
 	end
 end)
-for aJ, aK in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
-	ac.OnChange(aK, function()
+for aK, aL in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
+	ac.OnChange(aL, function()
 		if at then
 			au = math.min(au, workspace:GetServerTimeNow() + 0.4)
 		end
@@ -58301,7 +58327,7 @@ ac.OnProfileChange(function()
 	table.clear(ar)
 end)
 
-aI()
+aJ()
 return true
 end a.ct=function()local ab=a.cache.ct if not ab then ab={c=aa()}a.cache.ct=ab end return ab.c end end do local function aa()a.b()
 
@@ -67121,9 +67147,9 @@ aw = os.clock() + 30
 		end
 
 if not a1() then return false end
-		if not aS and ap.X4BreakConvert and ap.X4BreakConvert() then return false end
 		if au.Honeycomb.Value ~= aT or not aT.Platform.Value then return true end
 		if not aQ(nil, true) then break end
+		if not aS and ap.X4BreakConvert and ap.X4BreakConvert(e) then return false end
 		if not an(au.SpawnPos.Value.Position, "Hive") then
 			return false
 		end
@@ -67286,7 +67312,12 @@ as(function()
 		return not aq.Cancelled and not aq.Cancelled2
 	end, 5)
 
-return not aq.Cancelled and not aq.Cancelled2
+local n = ap.Task1
+	if not aS and ac.EnabledTasks.planters and n
+		and (n.Name == "x4" or n.Name == "set_field") then
+		return false
+	end
+	return not aq.Cancelled and not aq.Cancelled2
 end, true, { "ComboField", "NoField", "SkipConvert" })
 
 ac.EnabledTasks.convert = true
