@@ -97,6 +97,42 @@ const function has_live_sticker(context: Types.Context): boolean
 	return false
 end
 
+const function loss_reason(
+	context: Types.Context,
+	data: Types.PuppyBallData,
+	root: BasePart,
+	humanoid: Humanoid
+): string
+	if State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0 then
+		return "char_changed"
+	end
+	const ball = data.Ball
+	if Bucket[ball] ~= data then
+		return if ball.Parent ~= workspace then "despawned" else "unwatched"
+	end
+	if not ball.Parent then
+		return "despawned"
+	end
+	if not data.Ready then
+		return "not_ready"
+	end
+	if os.clock() < (data.CooldownUntil or 0) then
+		return "cooldown"
+	end
+	const pos = ball.Position
+	const field = FindField(pos)
+	if field ~= State.FieldName then
+		return `out_of_field={tostring(field)}`
+	end
+	if not CheckRange(pos, context.Origin, context.Range) then
+		return "out_of_range"
+	end
+	if context.Avoid and Hit(context.Avoid, root.Position, pos) then
+		return "avoid"
+	end
+	return "unknown"
+end
+
 const function can_chase(context: Types.Context, data: Types.PuppyBallData): boolean
 	const ball = data.Ball
 	if not ball.Parent then
@@ -246,9 +282,10 @@ return function(context: Types.Context, focus_mode: boolean?): boolean
 			nearestd
 		)
 	)
+	const step_event = RunService.PreSimulation or RunService.PreRender or RunService.Heartbeat
 	while true do
 		-- Default character controls can overwrite a Heartbeat move before physics.
-		RunService.PreSimulation:Wait()
+		step_event:Wait()
 		const now = os.clock()
 		if Bucket[nearest.Ball] ~= nearest or context.Cancelled or context.Cancelled2
 			or State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0
@@ -348,6 +385,14 @@ return function(context: Types.Context, focus_mode: boolean?): boolean
 		elseif os.clock() - started_at >= max_chase then "timeout"
 		elseif focus_mode and has_live_sticker(context) then "sticker"
 		else "lost"
+	if reason == "lost" then
+		const detail = loss_reason(context, nearest, root, humanoid)
+		const ball_pos = nearest.Ball.Position
+		const d = if State.Root then ((ball_pos - State.Root.Position) * FLAT).Magnitude else -1
+		log_ball(string.format("Stop %s (lost: %s, dist=%.1f, field=%s)", nearest.Ball.Name, detail, d, tostring(State.FieldName)))
+		-- Only abort the farm pass when the chase was explicitly cancelled or the character died/changed.
+		return detail ~= "char_changed"
+	end
 	log_ball(string.format("Stop %s (%s)", nearest.Ball.Name, reason))
 	if reason == "timeout" and Bucket[nearest.Ball] == nearest then
 		nearest.Ready = false
