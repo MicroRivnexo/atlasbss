@@ -3,10 +3,47 @@ const Listeners = require("@s/core/listeners")
 const StateConfig = require("@s/core/config").State
 const State = require("@s/state")
 const FindField = require("@s/movement/field").Find
-const RunService = require("@s/services").RunService
+const Services = require("@s/services")
+const RunService = Services.RunService
+const Remotes = require("@s/remotes")
 
 const Items = require("@s/listeners/state").Items
 const Balls = Items.PuppyBall
+
+const GUIDANCE_MAX = 10
+const GUIDANCE_REFRESH_AT = 90
+
+const function should_focus_ball(ball: BasePart): boolean
+	if ball.Name ~= "ReindeerBall" or type(Remotes.GetBuffTile) ~= "function" then
+		return false
+	end
+	const ok, tile = pcall(Remotes.GetBuffTile, "Reindeer Guidance")
+	if not ok then
+		return false
+	end
+	if not tile then
+		return true
+	end
+	const stacks = tile.Combo
+	if type(stacks) ~= "number" or stacks ~= stacks or stacks < GUIDANCE_MAX then
+		return true
+	end
+	const start = tile.TimerStart
+	const dur = tile.TimerDur
+	if type(start) ~= "number" or type(dur) ~= "number" or dur <= 0 then
+		return false
+	end
+	return dur - (workspace:GetServerTimeNow() - start) <= GUIDANCE_REFRESH_AT
+end
+
+const function wake_tasks(ball: BasePart)
+	Manager.EnabledTasks.puppy_ball = true
+	Manager.EnabledTasks.puppy_ball_focus = true
+	Manager.CancelTask2("puppy_ball")
+	if should_focus_ball(ball) then
+		Manager.CancelTask2("puppy_ball_focus")
+	end
+end
 
 const FLAT = Vector3.new(1, 0, 1)
 const TOUCH_RANGE = 5.5
@@ -21,7 +58,7 @@ const ROLL_SLOWDOWN = 18
 const FETCH_RANGE = 45
 const FETCH_TIME = 20
 const REPLICATE_WAIT = 1.5
-const DEFAULT_COOLDOWN = 0.8
+const DEFAULT_COOLDOWN = 0.5
 
 const function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	const root = State.Root
@@ -74,8 +111,7 @@ const function watch(ball: BasePart)
 	}
 	Balls[ball] = data
 
-	Manager.EnabledTasks.puppy_ball = true
-	Manager.CancelTask2("puppy_ball")
+	wake_tasks(ball)
 	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
 	const initial_vel = (ball.AssemblyLinearVelocity or Vector3.zero) * FLAT
@@ -119,8 +155,7 @@ const function watch(ball: BasePart)
 				-- Bounced/hit back toward us: re-engage immediately.
 				data.Ready = true
 				data.CooldownUntil = 0
-				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2("puppy_ball")
+				wake_tasks(ball)
 			elseif
 				not moving_toward
 				and touched > 0
@@ -144,8 +179,7 @@ const function watch(ball: BasePart)
 			if now >= data.CooldownUntil or bounced_back then
 				data.Ready = true
 				data.CooldownUntil = 0
-				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2("puppy_ball")
+				wake_tasks(ball)
 			end
 		end
 
@@ -208,5 +242,6 @@ return function()
 		table.clear(Balls)
 		Items.FetchToken = nil
 		Manager.EnabledTasks.puppy_ball = nil
+		Manager.EnabledTasks.puppy_ball_focus = nil
 	end
 end
