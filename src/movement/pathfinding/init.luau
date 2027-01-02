@@ -45,6 +45,9 @@ local jump_enabled = false
 const function apply_links(links: Connections, enabled: boolean)
 	for from, edges in links do
 		const neighbors = Connections[from]
+		if not neighbors then
+			continue
+		end
 
 		for to, label in edges do
 			neighbors[to] = if enabled then label else nil

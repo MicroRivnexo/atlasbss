@@ -193,7 +193,7 @@ test("six hours of farming, misses, conversions and delayed replication",functio
 	w.cfg.x4_sources = { ["Loaded Dice"]=true, ["Field Dice"]=true, ["Smooth Dice"]=true, Glitter=true }
 	w.cfg.x4_loaded=25 w.cfg.x4_smooth=35 w.cfg.x4_normal=80 w.cfg.x4_glitter=8
 	w.send = function(name)
-		assert(not pending and w.now-last>=5 and (w.real==target or name=="Field Dice"))
+		assert(not pending and w.now-last>=1 and (w.real==target or name=="Field Dice"))
 		local info=w.x.Sources[name]
 		assert(w.cfg.x4_sources[name] and w.data.Eggs[info.egg]>0)
 		assert(not w.data.PlayerActiveTimes[name] or w.now-w.data.PlayerActiveTimes[name]>=info.cooldown)

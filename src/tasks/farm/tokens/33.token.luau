@@ -27,60 +27,68 @@ const function get_token(
 	const skip_overlap = context.NoFarm or context.Avoid
 		or not StateConfig.balloons and not StateConfig.marks
 
-	const buckets: { Types.TokenBucket } = {
+	const bucket_groups: { { Types.TokenBucket } } = {}
+	if not context.LootOnly then
+		-- Always prefer buff tokens (Focus, Baby Love, Melody, Precision, Boosts)
+		-- over ordinary bomb/ability tokens.
+		table.insert(bucket_groups, { field.BuffToken })
+	end
+
+	const fallback_buckets: { Types.TokenBucket } = {
 		if context.LootOnly then field.ItemToken else field.Token,
 	}
-
 	if context.LootTreats or StateConfig.honey_tokens then
-		table.insert(buckets, field.TreatToken)
+		table.insert(fallback_buckets, field.TreatToken)
 	end
+	table.insert(bucket_groups, fallback_buckets)
 
-	if not context.LootOnly then
-		table.insert(buckets, field.BuffToken)
-	end
+	for _, group in bucket_groups do
+		for _, bucket in group do
+			for i, entry in bucket do
+				const pos = if typeof(entry) == "Vector3" then entry else entry.Pos
 
-	for _, bucket in buckets do
-		for i, entry in bucket do
-			const pos = if typeof(entry) == "Vector3" then entry else entry.Pos
-
-			if not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
-				continue
-			end
-
-			const dx = pos.X - start_pos.X
-			const dz = pos.Z - start_pos.Z
-			const distance = dx * dx + dz * dz
-			const token = TokensIdMap[i]
-			const score = distance + (token and token.RetryCost or 0)
-
-			if
-				nearestd and score >= nearestd
-				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
-			then
-				continue
-			end
-
-			if skip_overlap or CheckOverlap(pos) then
-				if token then
-					if token.End <= now then
-						TokensIdMap[i] = nil
-						token.Bucket1[i] = nil
-						if token.Bucket2 then token.Bucket2[i] = nil end
-						continue
-					end
-					const dist = math.sqrt(distance)
-					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
-						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
-						continue
-					end
+				if not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
+					continue
 				end
 
-				id_bucket = bucket
-				id = i
-				nearest = pos
-				nearestd = score
+				const dx = pos.X - start_pos.X
+				const dz = pos.Z - start_pos.Z
+				const distance = dx * dx + dz * dz
+				const token = TokensIdMap[i]
+				const score = distance + (token and token.RetryCost or 0)
+
+				if
+					nearestd and score >= nearestd
+					or not CheckRange(pos, context.Origin, context.Range)
+					or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
+				then
+					continue
+				end
+
+				if skip_overlap or CheckOverlap(pos) then
+					if token then
+						if token.End <= now then
+							TokensIdMap[i] = nil
+							token.Bucket1[i] = nil
+							if token.Bucket2 then token.Bucket2[i] = nil end
+							continue
+						end
+						const dist = math.sqrt(distance)
+						if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+							or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
+							continue
+						end
+					end
+
+					id_bucket = bucket
+					id = i
+					nearest = pos
+					nearestd = score
+				end
 			end
+		end
+		if nearest then
+			break
 		end
 	end
 

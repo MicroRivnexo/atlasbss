@@ -210,9 +210,10 @@ Manager.Add("x4", function()
 			end
 			unconfirmed[pending.name] = 0
 			sourceRetry[pending.name] = nil
-			log("Confirmed " .. pending.name)
+			local confirmedName = pending.name
+			log("Confirmed " .. confirmedName)
 			pending = nil
-			blockedUntil = math.max(blockedUntil, now + 1)
+			blockedUntil = math.max(blockedUntil, now + (if confirmedName == "Field Dice" then 0.25 else 0.5))
 		elseif now - pending.at >= CONFIRM_TIMEOUT then
 			local failedName = pending.name
 			local count = (unconfirmed[failedName] or 0) + 1
@@ -274,7 +275,7 @@ Manager.Add("x4", function()
 	end
 	pending = { name = name, at = at, last = fresh.PlayerActiveTimes[name] or 0, count = fresh.Eggs[X4.Sources[name].egg] }
 	used[name] = (used[name] or 0) + 1
-	blockedUntil = at + 5
+	blockedUntil = at + X4.Sources[name].cooldown + 0.5
 	token.skipConvert = true
 	State.Context.SkipConvert = true
 	if name == "Glitter" then glitterUntil = at + X4.Sources.Glitter.cooldown + 0.5 end

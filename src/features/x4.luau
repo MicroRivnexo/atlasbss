@@ -85,9 +85,10 @@ local function choose(cfg, cache, used, stacks, left, now, glitterUntil, sourceR
 
 	-- Dice can miss. Do not chase an existing boost with weaker dice
 	-- outside the renewal window. Respect manually rolled dice too.
-	for name in sources do
+	local minGap = if stacks == 4 and left > 45 then 1.5 else 5
+	for name, info in sources do
 		local last = times[name]
-		if name ~= "Glitter" and last ~= nil and (not finite(last) or now - last < 5) then
+		if name ~= "Glitter" and last ~= nil and (not finite(last) or now - last < math.max(minGap, info.cooldown + 0.5)) then
 			return nil, "Dice cooldown"
 		end
 	end
