@@ -54294,7 +54294,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #a593acc"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #0fd5c9a"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -72365,13 +72365,13 @@ if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.
 if not same_profile() then return false end
 		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
 		if cur_phase.Value == "Idle" then
-			if os.clock() - last_hive_press >= 3.5 then
+			if os.clock() - last_hive_press >= 1.5 then
 				last_hive_press = os.clock()
 				Remotes.Button("Hives", nil, Player, cur_platform)
 
 WaitWhile(function()
 					return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
-				end, 2)
+				end, 1.5)
 
 if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
 					console.Error"Failed to press convert button"
@@ -72384,11 +72384,15 @@ end
 local collected_gift = false
 		if StateConfig.convert_festive_gift then
 			collected_gift = try_collect_festive_gift()
+			if collected_gift then
+
+last_hive_press = -math.huge
+			end
 		end
 
 WaitWhile(function()
 			return not Context.Cancelled and not Context.Cancelled2
-		end, if collected_gift then 0.12 else 1)
+		end, if collected_gift then 0.05 elseif cur_phase.Value == "Idle" then 0.25 else 1)
 	end
 
 WaitWhile(function()

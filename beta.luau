@@ -14547,7 +14547,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #a593acc"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #0fd5c9a"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -67282,13 +67282,13 @@ if aq.Cancelled or aq.Cancelled2 or not ae.autofarm or ap.Humanoid.Health <= 0 t
 if not a1() then return false end
 		if au.Honeycomb.Value ~= aT or aT.Platform.Value ~= o then return true end
 		if n.Value == "Idle" then
-			if os.clock() - m >= 3.5 then
+			if os.clock() - m >= 1.5 then
 				m = os.clock()
 				af.Button("Hives", nil, au, o)
 
 as(function()
 					return not aq.Cancelled and not aq.Cancelled2 and n.Value == "Idle"
-				end, 2)
+				end, 1.5)
 
 if not aq.Cancelled and not aq.Cancelled2 and n.Value == "Idle" then
 					d.Error"Failed to press convert button"
@@ -67301,11 +67301,15 @@ end
 local u = false
 		if ae.convert_festive_gift then
 			u = aP()
+			if u then
+
+m = -math.huge
+			end
 		end
 
 as(function()
 			return not aq.Cancelled and not aq.Cancelled2
-		end, if u then 0.12 else 1)
+		end, if u then 0.05 elseif n.Value == "Idle" then 0.25 else 1)
 	end
 
 as(function()
