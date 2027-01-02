@@ -1048,6 +1048,7 @@ type MarkCollectData__DARKLUA_TYPE_W = {
 type MarkData__DARKLUA_TYPE_X = {
 	read Position: Vector3,
 	read Radius: number,
+	RetryAt: number?,
 	Field: string?,
 	Model: Model?,
 }
@@ -1199,7 +1200,8 @@ type TargetEventData__DARKLUA_TYPE_af = {
 	read Player: Player?,
 	read Pos: Vector3,
 	read ID: number,
-	read FEID: number,
+	read FEID: number?,
+	read Dur: number?,
 	read Mark: boolean?,
 }
 
@@ -1207,12 +1209,16 @@ type TargetData__DARKLUA_TYPE_ag = {
 	read Field: string,
 	read Position: Vector3,
 	read End: number,
+	read Created: number?,
 	read Mark: boolean?,
 	Touched: boolean?,
+	Purple: boolean?,
+	RetryAt: number?,
 }
 
 type FlameEventData__DARKLUA_TYPE_ah = {
 	read A: string,
+	read FID: number?,
 	read PID: number,
 	read P: Vector3,
 	read T: number,
@@ -1221,6 +1227,8 @@ type FlameEventData__DARKLUA_TYPE_ah = {
 
 type FlameData__DARKLUA_TYPE_ai = {
 	read Position: Vector3,
+	FID: number?,
+	AimRetryAt: number?,
 	Active: boolean,
 	Dark: boolean?,
 	End: number,
@@ -1249,6 +1257,7 @@ CrabCoconut: { [Vector3]: CoconutData__DARKLUA_TYPE_ad? },
 	Coconut: { [Vector3]: CoconutData__DARKLUA_TYPE_ad? },
 
 Precise: { [number]: TargetData__DARKLUA_TYPE_ag? },
+	PreciseRevision: number?,
 	PreciseGroup: { [number]: number? },
 	PreciseCollected: { [(number | Instance | Vector3)]: boolean? },
 
@@ -1340,6 +1349,7 @@ type TokenSpawnData__DARKLUA_TYPE_ay = {
 	read ID: number,
 	read Pos: Vector3,
 	read Dur: number?,
+	read SpawnTime: number?,
 	read Icon: string,
 	read Rainbow: boolean?,
 }
@@ -1357,6 +1367,11 @@ type Token__DARKLUA_TYPE_aB = {
 	read End: number,
 	read Bucket1: TokenBucket__DARKLUA_TYPE_aC,
 	read Bucket2: TokenBucket__DARKLUA_TYPE_aC?,
+	Collected: boolean?,
+	RetryAt: number?,
+	Misses: number?,
+	RetryCost: number?,
+	Buff: string?,
 }
 
 type TokenBucket__DARKLUA_TYPE_aC = { [number]: Vector3? } | { [number]: BuffToken__DARKLUA_TYPE_aA? }
@@ -3233,10 +3248,14 @@ type TaskCancelKey__DARKLUA_TYPE_b4 = "Cancelled" | "Cancelled2"
 type Context__DARKLUA_TYPE_b5 = {
 	[(TaskSkipCondition__DARKLUA_TYPE_b3 | TaskCancelKey__DARKLUA_TYPE_b4)]: boolean?,
 	Avoid: AvoidMap__DARKLUA_TYPE_b2?,
+	PreciseDisks: AvoidMap__DARKLUA_TYPE_b2?,
 	Origin: Vector3?,
 	Range: number?,
 
 Priority: number?,
+	PickupUntil: number?,
+	MoveDelta: number?,
+	FiresChecked: boolean?,
 	XFlame: boolean?,
 
 Gumdrops: boolean?,
@@ -3251,6 +3270,7 @@ IgnorePrio: boolean?,
 
 Precise: {
 		ID: number,
+		Target: TargetData__DARKLUA_TYPE_ag?,
 		Action: string,
 		Pos: Vector3,
 	}?,
@@ -3290,6 +3310,8 @@ Desktop: boolean?,
 Task1: Task__DARKLUA_TYPE_g?,
 	Task2: Task__DARKLUA_TYPE_g?,
 	Status: string?,
+	FarmIdleUntil: number?,
+	FarmIdleField: string?,
 
 Field: BasePart?,
 	FieldPosition: Vector3?,
@@ -3301,6 +3323,7 @@ FarmingField: BasePart?,
 	SprinklersField: string?,
 
 StopDig: boolean?,
+	DigCooldown: number?,
 	Gyro: BodyGyro?,
 
 StarSawActiveUntil: number?,
@@ -3558,10 +3581,14 @@ type TaskCancelKey__DARKLUA_TYPE_cF = "Cancelled" | "Cancelled2"
 type Context__DARKLUA_TYPE_cG = {
 	[(TaskSkipCondition__DARKLUA_TYPE_cE | TaskCancelKey__DARKLUA_TYPE_cF)]: boolean?,
 	Avoid: AvoidMap__DARKLUA_TYPE_cD?,
+	PreciseDisks: AvoidMap__DARKLUA_TYPE_cD?,
 	Origin: Vector3?,
 	Range: number?,
 
 Priority: number?,
+	PickupUntil: number?,
+	MoveDelta: number?,
+	FiresChecked: boolean?,
 	XFlame: boolean?,
 
 Gumdrops: boolean?,
@@ -3576,6 +3603,7 @@ IgnorePrio: boolean?,
 
 Precise: {
 		ID: number,
+		Target: TargetData__DARKLUA_TYPE_ag?,
 		Action: string,
 		Pos: Vector3,
 	}?,
@@ -3615,6 +3643,8 @@ Desktop: boolean?,
 Task1: Task__DARKLUA_TYPE_g?,
 	Task2: Task__DARKLUA_TYPE_g?,
 	Status: string?,
+	FarmIdleUntil: number?,
+	FarmIdleField: string?,
 
 Field: BasePart?,
 	FieldPosition: Vector3?,
@@ -3626,6 +3656,7 @@ FarmingField: BasePart?,
 	SprinklersField: string?,
 
 StopDig: boolean?,
+	DigCooldown: number?,
 	Gyro: BodyGyro?,
 
 StarSawActiveUntil: number?,
@@ -3751,6 +3782,7 @@ type MarkCollectData__DARKLUA_TYPE_c0 = {
 type MarkData__DARKLUA_TYPE_c1 = {
 	read Position: Vector3,
 	read Radius: number,
+	RetryAt: number?,
 	Field: string?,
 	Model: Model?,
 }
@@ -3902,7 +3934,8 @@ type TargetEventData__DARKLUA_TYPE_dk = {
 	read Player: Player?,
 	read Pos: Vector3,
 	read ID: number,
-	read FEID: number,
+	read FEID: number?,
+	read Dur: number?,
 	read Mark: boolean?,
 }
 
@@ -3910,12 +3943,16 @@ type TargetData__DARKLUA_TYPE_dl = {
 	read Field: string,
 	read Position: Vector3,
 	read End: number,
+	read Created: number?,
 	read Mark: boolean?,
 	Touched: boolean?,
+	Purple: boolean?,
+	RetryAt: number?,
 }
 
 type FlameEventData__DARKLUA_TYPE_dm = {
 	read A: string,
+	read FID: number?,
 	read PID: number,
 	read P: Vector3,
 	read T: number,
@@ -3924,6 +3961,8 @@ type FlameEventData__DARKLUA_TYPE_dm = {
 
 type FlameData__DARKLUA_TYPE_dn = {
 	read Position: Vector3,
+	FID: number?,
+	AimRetryAt: number?,
 	Active: boolean,
 	Dark: boolean?,
 	End: number,
@@ -3952,6 +3991,7 @@ CrabCoconut: { [Vector3]: CoconutData__DARKLUA_TYPE_di? },
 	Coconut: { [Vector3]: CoconutData__DARKLUA_TYPE_di? },
 
 Precise: { [number]: TargetData__DARKLUA_TYPE_dl? },
+	PreciseRevision: number?,
 	PreciseGroup: { [number]: number? },
 	PreciseCollected: { [(number | Instance | Vector3)]: boolean? },
 
@@ -4031,6 +4071,7 @@ type TokenSpawnData__DARKLUA_TYPE_dB = {
 	read ID: number,
 	read Pos: Vector3,
 	read Dur: number?,
+	read SpawnTime: number?,
 	read Icon: string,
 	read Rainbow: boolean?,
 }
@@ -4048,6 +4089,11 @@ type Token__DARKLUA_TYPE_dE = {
 	read End: number,
 	read Bucket1: TokenBucket__DARKLUA_TYPE_dF,
 	read Bucket2: TokenBucket__DARKLUA_TYPE_dF?,
+	Collected: boolean?,
+	RetryAt: number?,
+	Misses: number?,
+	RetryCost: number?,
+	Buff: string?,
 }
 
 type TokenBucket__DARKLUA_TYPE_dF = { [number]: Vector3? } | { [number]: BuffToken__DARKLUA_TYPE_dD? }
@@ -5192,6 +5238,24 @@ end
 local function CancelTask2(name: string)
 	local t2 = State.Task2
 	local prio = Priorities[name]
+
+if t2 then
+		local beam = t2.Name == "precise" or t2.Name == "precisemaintain" or t2.Name == "xflamelineup"
+		local token = t2.Name == "token" or t2.Name == "prioritytoken" or t2.Name == "tokenlink"
+		if name == "preciseavoid" then
+			if beam or Context.NoFarm or Context.LootOnly then return end
+			if token then
+				if Context.PickupUntil and os.clock() < Context.PickupUntil then return end
+
+if prio and prio < (Context.Priority or t2.Priority) then Context.Cancelled2 = true end
+				return
+			end
+		end
+		if (name == "xflame" or name == "xflamelineup" or name == "flames")
+			and (beam or token or t2.Name == "overlap") then
+			return
+		end
+	end
 
 if t2 and prio and not Context.Avoid and prio < (Context.Priority or t2.Priority) then
 		Context.Cancelled2 = true
@@ -9159,13 +9223,104 @@ local DIRECTIONS: { [string]: Vector3? } = {
 }
 
 local GYRO_NAME = "AtlasFaceGyro"
-local GYRO_MAX_TORQUE = Vector3.new(0, 400000, 0)
+local GYRO_MAX_TORQUE = Vector3.new(0, 1000000, 0)
 local GYRO_ZERO_TORQUE = Vector3.zero
+local GYRO_P = 30000
+local GYRO_D = 400
+
+local FLAME_REACH_SQ = 484 local FLAME_FAR_SQ = 1225
+local DARK_REFRESH_RANGE_SQ = 676
+local DARK_REFRESH_TIME = 4.5
+local FLAME_HOLD_SECONDS = 0.52
+
+local aim: {
+	Root: BasePart,
+	Field: string,
+	Position: Vector3,
+	Flame: FlameData__DARKLUA_TYPE_ai,
+	ID: number?,
+	Dark: boolean?,
+	End: number,
+	Until: number,
+}?
+
+local function pick_flame(root: BasePart, field: string): Vector3?
+	local now = os.clock()
+	local origin = root.Position
+	local refresh = StateConfig.face_refresh
+	local hold = math.clamp((State.DigCooldown or 0.47) + 0.05, 0.15, FLAME_HOLD_SECONDS)
+	local last = aim
+	aim = nil
+
+local best_rank, best_end, best_distance ,best= math.huge, math.huge, math.huge
+	local healthy_dark = false
+	for pos, data in Flames do
+		local remaining = data.End - now
+		if not data.Active or remaining <= 0.25 or (data.Dark and not refresh) then
+			continue
+		end
+		local dx, dz = pos.X - origin.X, pos.Z - origin.Z
+		local d = dx * dx + dz * dz
+		if d > (if data.Dark then DARK_REFRESH_RANGE_SQ else FLAME_FAR_SQ) or GetField(pos, data, Flames, pos) ~= field then
+			continue
+		end
+		if data.Dark and remaining > DARK_REFRESH_TIME then
+			healthy_dark = true
+			continue
+		end
+		if d <= 1 then
+			continue
+		end
+
+local far = not data.Dark and d > FLAME_REACH_SQ
+		if last and last.Flame == data and last.ID == data.FID and last.Root == root and last.Field == field
+			and last.Position == pos and last.Dark == data.Dark and data.End <= last.End + 0.05 and not far then
+			if now < last.Until then
+				aim = last
+				return pos
+			end
+
+data.AimRetryAt = now + hold * 1.5
+		end
+
+local rank = if far then 6 elseif not data.Dark then 1 elseif remaining <= 1.75 then 0 else 2
+		if not far and data.AimRetryAt and data.AimRetryAt > now then
+			rank += 3
+		end
+		local deadline = if far then math.huge else data.End
+		if rank < best_rank or (rank == best_rank and (deadline < best_end or (deadline == best_end and d < best_distance))) then
+			best, best_rank, best_end, best_distance = pos, rank, deadline, d
+		end
+	end
+
+if not best then
+		State.StopDig = healthy_dark or nil
+		return nil
+	end
+	local flame = Flames[best]
+	if flame and best_rank < 6 then
+		aim = {
+			Root = root, Field = field, Position = best, Flame = flame,
+			ID = flame.FID, Dark = flame.Dark, End = flame.End, Until = now + hold,
+		}
+	end
+	return best
+end
+
+local rotated: Humanoid?
+local original_auto = true
+local swept_root: BasePart?
+local sweep_after = 0
 
 local function clear_stray_gyros(root: BasePart?, keep: BodyGyro?)
 	if not root or not root.Parent then
 		return
 	end
+	local now = os.clock()
+	if root == swept_root and now < sweep_after then
+		return
+	end
+	swept_root, sweep_after = root, now + 1
 	for _, child in root:GetChildren() do
 		if child:IsA"BodyGyro"and child.Name == GYRO_NAME and child ~= keep then
 			child:Destroy()
@@ -9174,10 +9329,11 @@ local function clear_stray_gyros(root: BasePart?, keep: BodyGyro?)
 end
 
 local function restore_autorotate()
-	local humanoid = State.Humanoid
+	local humanoid = rotated
+	rotated = nil
 	if humanoid and humanoid.Parent then
 		pcall(function()
-			humanoid.AutoRotate = true
+			humanoid.AutoRotate = original_auto
 		end)
 	end
 end
@@ -9194,16 +9350,32 @@ local function remove_gyro()
 	restore_autorotate()
 end
 
+local owns_shift = false
+local function release_shift()
+	if owns_shift then
+		owns_shift = false
+		if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then ShiftLock(false) end
+	end
+end
+
+local function farming(): boolean
+	if State.Active == false or StateConfig.autofarm == false then return false end
+	if State.Status == "farm" then return true end
+	return State.Status == nil and not State.Task1 and not State.Task2 and State.Active and StateConfig.autofarm
+		and StateConfig.face_fires and State.FarmIdleField == State.FieldName
+		and State.FarmIdleUntil ~= nil and os.clock() < State.FarmIdleUntil
+end
+
 local function face()
 	local was_locked = false
 	local shiftlock_cooldown = 0
-
-while RunService.Heartbeat:Wait() do
+	local warn_after = 0
+	while RunService.Heartbeat:Wait() do
 		local ok, err = pcall(function()
 			local root = State.Root
 			local humanoid = State.Humanoid
 			if
-				State.Status ~= "farm"
+				not farming()
 				or not root
 				or not root.Parent
 				or not humanoid
@@ -9211,11 +9383,10 @@ while RunService.Heartbeat:Wait() do
 				or humanoid.Health <= 0
 			then
 				was_locked = false
+				aim = nil
 				State.StopDig = nil
 				remove_gyro()
-				if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
-					ShiftLock(false)
-				end
+				release_shift()
 				return
 			end
 
@@ -9224,6 +9395,7 @@ State.StopDig = nil
 local locked = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
 			if was_locked and not locked then
 				shiftlock_cooldown = os.clock() + 2
+				owns_shift = false
 			end
 			was_locked = locked
 
@@ -9231,7 +9403,9 @@ local field = State.FieldName
 			local field_pos = State.FieldPosition
 
 if not field or not field_pos then
+				aim = nil
 				remove_gyro()
+				release_shift()
 				return
 			end
 
@@ -9310,66 +9484,9 @@ if distance > 36 and (not nearestd or distance > nearestd) then
 			end
 
 if StateConfig.face_fires then
-				local now = os.clock()
-				local refresh = StateConfig.face_refresh
-				local normal_near, normal_near_d
-				local normal_far, normal_far_d
-				local dark_expiring, dark_expiring_d
-				local healthy_dark = false
-
-for pos, data in Flames do
-					if not data.Active or GetField(pos, data, Flames, pos) ~= field then
-						continue
-					end
-
-local timeleft = data.End - now
-					if timeleft <= 0 then
-						continue
-					end
-
-local dx = pos.X - start_pos.X
-					local dz = pos.Z - start_pos.Z
-					local distance = dx * dx + dz * dz
-
-if not data.Dark then
-						if distance > 1 then
-							if distance <= 1225 then
-								if not normal_near_d or distance < normal_near_d then
-									normal_near = pos
-									normal_near_d = distance
-								end
-							elseif not normal_far_d or distance < normal_far_d then
-								normal_far = pos
-								normal_far_d = distance
-							end
-						end
-					elseif refresh and distance < 900 then
-						if timeleft <= 3 then
-							if distance > 1 and (not dark_expiring_d or distance < dark_expiring_d) then
-								dark_expiring = pos
-								dark_expiring_d = distance
-							end
-						else
-							healthy_dark = true
-						end
-					end
-				end
-
-local flame_target = normal_near or normal_far
-				if flame_target then
-
-nearest = flame_target
-					nearestd = normal_near_d or normal_far_d
-					State.StopDig = nil
-				elseif refresh then
-					if dark_expiring then
-						nearest = dark_expiring
-						nearestd = dark_expiring_d
-						State.StopDig = nil
-					else
-						State.StopDig = healthy_dark or nil
-					end
-				end
+				nearest = pick_flame(root, field) or nearest
+			else
+				aim = nil
 			end
 
 if not nearest and StateConfig.face_center then
@@ -9390,26 +9507,30 @@ if StateConfig.face_method == "BodyGyro" then
 				local gyro = State.Gyro
 				if not gyro or gyro.Parent ~= root then
 					remove_gyro()
-					if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
-						ShiftLock(false)
-					end
+					release_shift()
 					if
-						State.Status ~= "farm"
+						not farming()
 						or StateConfig.face_method ~= "BodyGyro"
 						or State.Root ~= root
+						or State.Humanoid ~= humanoid
+						or State.FieldName ~= field
 						or not root.Parent
 						or not humanoid.Parent
 						or humanoid.Health <= 0
 					then
 						return
 					end
-					gyro = Instance.new"BodyGyro"					gyro.Name = GYRO_NAME
-					gyro.P = 3000
-					gyro.D = 500
+					gyro = Instance.new"BodyGyro"
+gyro.Name = GYRO_NAME
+					gyro.P = GYRO_P
+					gyro.D = GYRO_D
 					gyro.MaxTorque = GYRO_ZERO_TORQUE
 					gyro.CFrame = root.CFrame
 					gyro.Parent = root
 					State.Gyro = gyro
+				else
+					gyro.P = GYRO_P
+					gyro.D = GYRO_D
 				end
 				clear_stray_gyros(root, gyro)
 				assert(gyro)
@@ -9420,15 +9541,19 @@ if nearest or StateConfig.face_direction then
 						else start_pos + (DIRECTIONS[StateConfig.face_direction_dir] or assert(DIRECTIONS.North))
 					local offset = target - start_pos
 					if offset.X * offset.X + offset.Z * offset.Z > 0.0625 then
+						if rotated ~= humanoid then
+							restore_autorotate()
+							rotated, original_auto = humanoid, humanoid.AutoRotate
+						end
 						humanoid.AutoRotate = false
 						gyro.MaxTorque = GYRO_MAX_TORQUE
 						gyro.CFrame = CFrame.lookAt(start_pos, target)
 					else
-						humanoid.AutoRotate = true
+						restore_autorotate()
 						gyro.MaxTorque = GYRO_ZERO_TORQUE
 					end
 				else
-					humanoid.AutoRotate = true
+					restore_autorotate()
 					gyro.MaxTorque = GYRO_ZERO_TORQUE
 				end
 			elseif (nearest or StateConfig.face_direction) and os.clock() >= shiftlock_cooldown then
@@ -9440,19 +9565,35 @@ if nearest or StateConfig.face_direction then
 					local target = root.Position
 					local camera_pos = target - direction * 12 + Vector3.new(0, 8, 0)
 
-ShiftLock(true)
+if not locked and not ShiftLock(true) then
+						shiftlock_cooldown = os.clock() + 1
+						return
+					end
+					if not locked then owns_shift = true end
+					if State.Root ~= root or State.Humanoid ~= humanoid or not farming()
+						or State.FieldName ~= field or StateConfig.face_method == "BodyGyro" then
+						release_shift()
+						return
+					end
 					local camera = workspace.CurrentCamera
 					if camera then
 						camera.CFrame = CFrame.lookAt(camera_pos, target)
 					end
 				end
+			elseif not nearest and not StateConfig.face_direction and owns_shift then
+				was_locked = false
+				release_shift()
 			end
 		end)
 
 if not ok then
+			aim = nil
+			State.StopDig = nil
 			remove_gyro()
+			release_shift()
 			local console = State.Console
-			if console and console.Warn then
+			if console and console.Warn and os.clock() >= warn_after then
+				warn_after = os.clock() + 5
 				pcall(console.Warn, "[Face] Error: " .. tostring(err))
 			end
 		end
@@ -9460,6 +9601,17 @@ if not ok then
 end
 
 return function(enabled: ConfigValue__DARKLUA_TYPE_c?)
+	if enabled == "Shift Lock" or enabled == "BodyGyro" then
+		aim = nil
+		State.StopDig = nil
+		remove_gyro()
+		if enabled == "BodyGyro" then release_shift() end
+		return
+	end
+	if not StateConfig.face_fires then
+		aim = nil
+		State.StopDig = nil
+	end
 	if enabled and not Tasks.Get"face"then
 		Tasks.Add("face", face)
 	elseif
@@ -9474,9 +9626,10 @@ return function(enabled: ConfigValue__DARKLUA_TYPE_c?)
 		and not StateConfig.face_fires
 	then
 		Tasks.Cancel"face"
-State.StopDig = false
+aim = nil
+		State.StopDig = false
 		remove_gyro()
-		ShiftLock(false)
+		release_shift()
 	end
 end
 end __DARKLUA_BUNDLE_MODULES.K=function()local v=__DARKLUA_BUNDLE_MODULES.cache.K if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.K=v end return v.c end end do local function __modImpl()
@@ -10455,6 +10608,7 @@ local StateHooks = __DARKLUA_BUNDLE_MODULES.x()local Hooks = StateHooks.List
 
 local Marks = StateHooks.Items.Mark
 local PreciseMarks = StateHooks.Items.PreciseMark
+local pending: { [number]: MarkSpawnData__DARKLUA_TYPE_V? } = {}
 
 local PRECISE_MARK_ID = "8173559749"
 local Events = __DARKLUA_BUNDLE_MODULES.d()
@@ -10465,12 +10619,14 @@ local original: (...unknown) -> ...unknown
 
 local function on_event(t: unknown, name: string, ...: unknown): ...unknown
 	if name == "Spawn" then
+		local data = t :: MarkSpawnData__DARKLUA_TYPE_V		local model = data.Model
+		local id = data.Id
+		pending[id] = data
+		Marks[id], PreciseMarks[id] = nil, nil
 		if not StateConfig.hide_marks then
 			original(t, name, ...)
 		end
-
-local data = t :: MarkSpawnData__DARKLUA_TYPE_V		local model = data.Model
-		local id = data.Id
+		if pending[id] ~= data then return end
 
 if data.Targets then
 			local mine = false
@@ -10482,6 +10638,7 @@ if data.Targets then
 			end
 
 if not mine then
+				pending[id] = nil
 				if StateConfig.hide_marks then
 					model:Destroy()
 				end
@@ -10490,29 +10647,32 @@ if not mine then
 		end
 
 local base = model:WaitForChild("Base", 1)
-		if not base or not base:IsA"Part"or not State.Active then
+		if pending[id] ~= data then return end
+		pending[id] = nil
+		if not base or not base:IsA"Part"or not State.Active or not (data.Radius > 0) then
 			if StateConfig.hide_marks then
 				model:Destroy()
 			end
 			return
 		end
 
-Marks[id] = {
+local mark: MarkData__DARKLUA_TYPE_X= {
 			Position = base.Position,
 			Radius = data.Radius,
 			Model = if StateConfig.hide_marks then nil else model,
 		}
+		Marks[id] = mark
 
 local function check_decal(timeout: number)
-			local sign = model:FindFirstChild"Sign"or model:WaitForChild("Sign", timeout)
-			local decal = if sign then (sign:FindFirstChild"FrontDecal"or sign:WaitForChild("FrontDecal", timeout)) else nil
+			local sign = model:WaitForChild("Sign", timeout)
+			local decal = if sign then sign:WaitForChild("FrontDecal", timeout) else nil
 			if
 				decal
 				and decal:IsA"Decal"
 and State.Active
-				and Marks[id]
+				and Marks[id] == mark
 				and type(decal.Texture) == "string"
-				and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID
+				and (string.match(decal.Texture, "[?&]id=(%d+)") or string.match(decal.Texture, "%d+")) == PRECISE_MARK_ID
 			then
 				PreciseMarks[id] = true
 			end
@@ -10522,28 +10682,29 @@ if StateConfig.hide_marks then
 			check_decal(1)
 			model:Destroy()
 		else
+			if model.Destroying then
+				model.Destroying:Once(function()
+					if Marks[id] == mark and mark.Model == model then
+						Marks[id], PreciseMarks[id] = nil, nil
+					end
+				end)
+			end
 			check_decal(0.1)
-			if not PreciseMarks[id] then
+			if Marks[id] == mark and not PreciseMarks[id] then
 				task.spawn(check_decal, 3)
 			end
-			model.Destroying:Once(function()
-				local current = Marks[id]
-				if current and current.Model == model then
-					Marks[id] = nil
-					PreciseMarks[id] = nil
-				end
-			end)
 		end
 	else
-		if name == "AnimDestroy" then
+		if name == "AnimDestroy" or name == "Destroy" then
 			local data = t :: MarkCollectData__DARKLUA_TYPE_W
 local id = data.Id
 
-Marks[id] = nil
+pending[id] = nil
+			Marks[id] = nil
 			PreciseMarks[id] = nil
 		end
 
-if name == "AnimDestroy" or not StateConfig.hide_marks then
+if name == "AnimDestroy" or name == "Destroy" or not StateConfig.hide_marks then
 			return original(t, name, ...)
 		end
 	end
@@ -10556,8 +10717,8 @@ return function()
 				if data then
 					local model = data.Model
 					if model then
-						model:Destroy()
 						data.Model = nil
+						model:Destroy()
 					end
 				end
 			end
@@ -10570,13 +10731,15 @@ if
 			and not StateConfig.hide_marks
 			and not StateConfig.smiley_marks
 			and not StateConfig.scorching
+			and not (StateConfig.precise and (StateConfig.precise_mark or StateConfig.precise_mark_stand))
 		then
 			if isfunctionhooked(func) then
 				pcall(restorefunction, func)
 			end
 			Hooks[func] = nil
 
-table.clear(Marks)
+table.clear(pending)
+			table.clear(Marks)
 			table.clear(PreciseMarks)
 		elseif not hooked then
 			original = hookfunction(func, newcclosure(on_event))
@@ -10638,23 +10801,7 @@ OnChange("face_refresh", function(value: ConfigValue__DARKLUA_TYPE_c?)
 			end
 		end)
 
-OnChange("face_method", function(value: ConfigValue__DARKLUA_TYPE_c?)
-			if value ~= "BodyGyro" then
-				local gyro = State.Gyro
-				if gyro then
-					State.Gyro = nil
-					pcall(function()
-						gyro:Destroy()
-					end)
-				end
-				local humanoid = State.Humanoid
-				if humanoid and humanoid.Parent then
-					pcall(function()
-						humanoid.AutoRotate = true
-					end)
-				end
-			end
-		end)
+OnChange("face_method", FaceToggle)
 
 OnChange("face_blooms", function(value: ConfigValue__DARKLUA_TYPE_c?)
 			BloomsToggle()
@@ -10701,21 +10848,21 @@ OnChange("clouds", CloudsToggle)
 	OnChange("leaves", FlowersToggle)
 
 local function overlap()
-		EnabledTasks.overlap = StateConfig.balloons or StateConfig.marks or nil
+		EnabledTasks.overlap = StateConfig.balloons or StateConfig.marks
+			or (StateConfig.precise and StateConfig.precise_mark_stand) or nil
 	end
+	overlap()
 
 OnChange("balloons", function()
 		BalloonsToggle()
 		overlap()
 	end)
 
-OnChange("marks", function()
-		MarksToggle()
-		overlap()
-	end)
-
-for _, name in { "hide_marks", "smiley_marks" } do
-		OnChange(name, MarksToggle)
+for _, name in { "marks", "hide_marks", "smiley_marks", "precise", "precise_mark", "precise_mark_stand" } do
+		OnChange(name, function()
+			MarksToggle()
+			overlap()
+		end)
 	end
 
 OnChange("scorching", function()
@@ -47451,6 +47598,87 @@ local CLOUD_BOOSTS = {
 	"Cloud Boost+",
 }
 
+local function approach(dx: number, dz: number, distance: number, speed: number): Vector3
+	local step = math.max(distance, speed * (Context.MoveDelta or 0.125), 0.001)
+	return Vector3.new(dx / step, 0, dz / step)
+end
+
+local function wait_step(): number
+	local dt = RunService.PreRender:Wait()
+
+Context.MoveDelta = math.clamp(math.max(dt, (Context.MoveDelta or 0) * 0.88), 8.333333333333334E-3, 0.2)
+	return dt
+end
+
+local function pickup(pos: Vector3, id: number, entry: Token__DARKLUA_TYPE_aB| TargetData__DARKLUA_TYPE_ag, beam: boolean, active: (() -> boolean)?): boolean
+	local root, humanoid = State.Root, State.Humanoid
+	local field = State.FieldName
+	local radius = if beam then 2.6 else 2.25
+	local started = os.clock()
+	local last_progress = started
+	local stalled_frames = 0
+	local best = math.huge
+	local arrived: number?
+local function finish(confirmed: boolean): boolean
+		Context.PickupUntil = nil
+		if State.Root == root and State.Humanoid == humanoid and humanoid.Health > 0 then
+			humanoid:Move(Vector3.zero, false)
+		end
+		return confirmed
+	end
+	while true do
+		local now = os.clock()
+		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
+			or humanoid.Health <= 0 or State.FieldName ~= field or (active and not active()) then
+			return finish(false)
+		end
+		if beam then
+			if Items.Precise[id] ~= entry then return finish(false) end
+			if (entry :: TargetData__DARKLUA_TYPE_ag).Touched then return finish(true) end
+		else
+			if (entry :: Token__DARKLUA_TYPE_aB).Collected then return finish(true) end
+			if Items.TokensIdMap[id] ~= entry then return finish(false) end
+		end
+		if now >= entry.End then return finish(false) end
+
+local delta = pos - root.Position
+		local distance = math.sqrt(delta.X * delta.X + delta.Z * delta.Z)
+		if distance < best - 0.25 then
+			best = distance
+			last_progress = now
+			stalled_frames = 0
+		else
+			stalled_frames += 1
+		end
+		if (now - last_progress > 0.75 and stalled_frames >= 3) or (arrived and now - arrived >= 0.16) then
+
+if beam then
+				entry.RetryAt = now + 0.12
+			else
+				local token = entry :: Token__DARKLUA_TYPE_aB
+token.Misses = (token.Misses or 0) + 1
+				token.RetryAt = now + math.min(2, 0.4 * token.Misses)
+
+token.RetryCost = (humanoid.WalkSpeed * math.min(1, 0.5 * token.Misses)) ^ 2
+			end
+			return finish(false)
+		end
+		if not beam and not Context.PickupUntil and distance <= radius + math.min(3, humanoid.WalkSpeed * 0.1) then
+
+Context.PickupUntil = now + 0.28
+		end
+
+if distance <= 0.75 then
+			arrived = arrived or now
+			humanoid:Move(Vector3.zero, false)
+		else
+
+humanoid:Move(approach(delta.X, delta.Z, distance, humanoid.WalkSpeed), false)
+		end
+		wait_step()
+	end
+end
+
 local function FarmParticle<K, V>(
 	target: Vector3 | BasePart,
 	range: number,
@@ -47462,6 +47690,17 @@ local function FarmParticle<K, V>(
 	cloud: boolean?,
 	target_active: (() -> boolean)?
 ): boolean
+	if bucket and type(id) == "number" and not moving and not cloud then
+		if collect and bucket == Items.Precise then
+			local entry = Items.Precise[id]
+			return if entry then pickup(target :: Vector3, id, entry, true, target_active) else false
+		elseif remove and Items.TokensIdMap then
+			local entry = Items.TokensIdMap[id]
+			if entry and (entry.Bucket1 == bucket or entry.Bucket2 == bucket) then
+				return pickup(target :: Vector3, id, entry, false, target_active)
+			end
+		end
+	end
 	local root = State.Root
 	local humanoid = State.Humanoid
 
@@ -47477,6 +47716,9 @@ local stuck, stuck_frames = 0, 0
 while true do
 		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
 			or humanoid.Health <= 0 or bucket and id and not bucket[id] or target_active and not target_active() then
+			if target_active and walking and State.Humanoid == humanoid and State.Root == root then
+				humanoid:Move(Vector3.zero, false)
+			end
 			return false
 		end
 
@@ -47491,11 +47733,13 @@ local dx = pos.X - player_pos.X
 if distance < best_dist_sq - 1 then
 			best_dist_sq = distance
 			last_progress = now_clk
-		elseif not cloud_started and now_clk - last_progress > 4 then
+		elseif not cloud_started and now_clk - last_progress > (if target_active then 0.75 else 4) then
+			if target_active then humanoid:Move(Vector3.zero, false) end
 			return false
 		end
 
 if distance < range_sq then
+			if target_active and walking then humanoid:Move(Vector3.zero, false) end
 			if cloud then
 				local now = workspace:GetServerTimeNow()
 				for _, v in CLOUD_BOOSTS do
@@ -47520,18 +47764,14 @@ if not (walking and distance > 9) then
 						continue
 					end
 				else
-					if collect and id then
-						Items.PreciseCollected[id] = true
-					elseif remove and bucket and id then
+					if remove and bucket and id then
 						bucket[id] = nil
 					end
 
 return true
 				end
 			else
-				if collect and id then
-					Items.PreciseCollected[id] = true
-				elseif remove and bucket and id then
+				if remove and bucket and id then
 					bucket[id] = nil
 				end
 
@@ -47542,14 +47782,19 @@ return true
 		end
 
 walking = true
-		humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
-		local dt = RunService.PreRender:Wait()
+		if target_active and humanoid.WalkSpeed and humanoid.WalkSpeed > 0 then
+			humanoid:Move(approach(dx, dz, math.sqrt(distance), humanoid.WalkSpeed), false)
+		else
+			humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+		end
+		local dt = wait_step()
 
 if os.clock() - start > 0.2 and (root.Position - last).Magnitude < 0.1 then
 			stuck += dt
 
 stuck_frames += 1
 			if stuck >= 0.65 and stuck_frames >= 6 then
+				if target_active then humanoid:Move(Vector3.zero, false) end
 				return false
 			end
 		else
@@ -53717,7 +53962,7 @@ __DARKLUA_BUNDLE_MODULES.bE(),
 __DARKLUA_BUNDLE_MODULES.bF() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bG=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #da0ff41"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #8affa2f"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ai()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -57057,12 +57302,10 @@ return { Update = update, Reachable = reachable }
 end __DARKLUA_BUNDLE_MODULES.b5=function()local v=__DARKLUA_BUNDLE_MODULES.cache.b5 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.b5=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
-__DARKLUA_BUNDLE_MODULES.f()
-local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
-local Player = __DARKLUA_BUNDLE_MODULES.a()
-.LocalPlayer
-
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local Player = Services.LocalPlayer
 local Context = State.Context
 
 local Field = __DARKLUA_BUNDLE_MODULES.j()
@@ -57092,8 +57335,12 @@ local Coconuts = Items.Coconut
 
 local Precise = Items.Precise
 local PreciseGroup = Items.PreciseGroup
-local active_precise_waves: { [number]: { Key: number, Started: number, Count: number, Closed: boolean } } = {}
+local PreciseCollected = Items.PreciseCollected
+local game_config = Services.ReplicatedStorage:FindFirstChild"Config"
+local beam_duration = if game_config then game_config:FindFirstChild"TargetPracticeBeamDur":: NumberValue? else nil
+local active_precise_waves: { [number]: { Key: number, Field: string, End: number, Count: number, HasMark: boolean } } = {}
 local precise_wave_seq = 0
+local next_wave_cleanup = 0
 
 local Fields = Items.Field
 local server_time = workspace.ServerTime
@@ -57159,7 +57406,8 @@ local function on_event(name: string, t: unknown): ...unknown
 			}
 
 EnabledTasks.showers = true
-			CancelTask2"showers"		end
+			CancelTask2"showers"
+end
 
 if is_hidden"Showers"then
 			return
@@ -57303,7 +57551,6 @@ if action == "Make" then
 				data.Player == Player
 				and (
 					StateConfig.precise
-					or StateConfig.precise_mark
 					or StateConfig.convert_precise_stand
 					or StateConfig.xflame
 				)
@@ -57311,33 +57558,46 @@ if action == "Make" then
 				local pos = data.Pos
 				local field = FindField(pos)
 
-if field then
+if field and data.ID ~= nil then
 					local id = data.ID
 					local now = clock()
-					local feid = data.FEID
-					local wave = active_precise_waves[feid]
-					if not wave or now - wave.Started > 6 or wave.Count >= 3 or wave.Closed then
+					if now >= next_wave_cleanup then
+						next_wave_cleanup = now + 6
+						for key, old in active_precise_waves do
+							if now >= old.End then active_precise_waves[key] = nil end
+						end
+					end
+					local duration = if beam_duration then beam_duration.Value else data.Dur
+					local deadline = now + (if duration and duration > 0 and duration <= 10 then duration elseif data.Mark then 3 else 2.5)
+					local feid = data.FEID or -1
+local wave = active_precise_waves[feid]
+					if not wave or wave.Field ~= field or now >= wave.End or wave.Count >= 3 or (wave.HasMark and data.Mark) then
 						precise_wave_seq += 1
-						wave = { Key = precise_wave_seq, Started = now, Count = 0, Closed = false }
+						wave = { Key = precise_wave_seq, Field = field, End = deadline, Count = 0, HasMark = false }
 						active_precise_waves[feid] = wave
 					end
 					wave.Count += 1
 					if data.Mark then
-						wave.Closed = true
+						wave.HasMark = true
 					end
 					PreciseGroup[id] = wave.Key
+					PreciseCollected[id] = nil
+					Items.PreciseRevision = (Items.PreciseRevision or 0) + 1
 
 Precise[id] = {
 						Field = field,
 						Position = pos,
-						End = now + (if data.Mark then 3.0 else 2.5),
+						Created = now,
+						End = deadline,
 						Mark = data.Mark,
 					}
 
 EnabledTasks.precise = true
 					EnabledTasks.preciseavoid = true
 					EnabledTasks.precisemaintain = true
-					if field == State.FieldName then
+					if field == State.FieldName and (StateConfig.precise or StateConfig.xflame or (StateConfig.convert_precise_stand
+						and Player.CoreStats.Capacity.Value > 0
+						and Player.CoreStats.Pollen.Value / Player.CoreStats.Capacity.Value * 100 >= StateConfig.convert_precise_stand_at)) then
 						CancelTask2"preciseavoid"
 end
 				end
@@ -57348,8 +57608,10 @@ if data.Player ~= Player or is_hidden"Precise Targets"then
 			end
 		elseif action == "Touch" then
 			local target = Precise[data.ID]
-			if target then
+			if target and not target.Touched and (not data.Player or data.Player == Player) then
 				target.Touched = true
+				PreciseCollected[data.ID] = true
+				Items.PreciseRevision = (Items.PreciseRevision or 0) + 1
 			end
 
 if is_hidden"Precise Targets"then
@@ -57357,9 +57619,8 @@ if is_hidden"Precise Targets"then
 			end
 		elseif action == "TurnPurple" then
 			local target = Precise[data.ID]
-			if target then
+			if target and (not data.Player or data.Player == Player) then
 				target.Purple = true
-				target.End = math.max(target.End, clock() + 2.5)
 			end
 
 if is_hidden"Precise Targets"then
@@ -57369,40 +57630,49 @@ if is_hidden"Precise Targets"then
 	elseif name == "LocalFlames" then
 		local data = t :: FlameEventData__DARKLUA_TYPE_ah
 
-if data.PID == Player.UserId and (StateConfig.flames or StateConfig.scorching or StateConfig.face_fires) then
+if data.A == "D" and data.FID ~= nil and (not data.PID or data.PID == Player.UserId) then
+
+for pos, flame in Flames do
+				if flame.FID == data.FID then
+					Flames[pos] = nil
+					break
+				end
+			end
+		elseif (data.A == "N" or data.A == nil) and data.PID == Player.UserId and data.P
+			and type(data.T) == "number" and data.T > 0 and (StateConfig.flames or StateConfig.scorching or StateConfig.face_fires) then
 			local id = data.P
 			local flame = Flames[id]
 			local end_time = clock() + math.min(data.T, 12)
+			local wake = not flame or not flame.Active or not EnabledTasks.flames
 
 if not flame then
 				Flames[id] = {
 					Active = true,
 					Position = id,
+					FID = data.FID,
 
 Dark = data.D,
 					End = end_time,
 				}
-
-if StateConfig.flames or StateConfig.scorching then
-					EnabledTasks.flames = true
-					if FindField(id) == State.FieldName then
-						if StateConfig.scorching then
-							CancelTask2"xflame"
-end
-						local flame_buff = if StateConfig.flames then GetBuffInfo"Flame Heat"else nil
-						local scorching = if StateConfig.scorching then select(2, GetBuffInfo"Scorching Star Aura") else nil
-						if
-							(flame_buff and workspace:GetServerTimeNow() - flame_buff > 4)
-							or (scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score))
-						then
-							CancelTask2"flames"
-end
-					end
-				end
 			else
 				flame.Active = true
+				flame.AimRetryAt = nil
+				flame.FID = data.FID
 				flame.Dark = data.D
 				flame.End = end_time
+			end
+
+if wake and (StateConfig.flames or StateConfig.scorching) then
+				EnabledTasks.flames = true
+				if FindField(id) == State.FieldName then
+					local scorching = if StateConfig.scorching then select(2, GetBuffInfo"Scorching Star Aura") else nil
+					if scorching and (StateConfig.scorching_score == 0 or scorching < StateConfig.scorching_score) then
+						CancelTask2"xflame"
+elseif StateConfig.flames then
+						local heat = GetBuffInfo"Flame Heat"
+if not heat or workspace:GetServerTimeNow() - heat > 4 then CancelTask2"flames"end
+					end
+				end
 			end
 		end
 
@@ -57544,6 +57814,15 @@ local buff_tokens: { read [string]: string? } = {
 local HONEY_ID = "1472135114"
 local TREAT_ID = "2028574353"
 local TOKEN_LINK_ID = "1629547638"
+local server_tick: NumberValue?
+local function remove_token(id: number, collected: boolean)
+	local token = TokensIdMap[id]
+	if not token then return end
+	if collected then token.Collected = true end
+	TokensIdMap[id] = nil
+	token.Bucket1[id] = nil
+	if token.Bucket2 then token.Bucket2[id] = nil end
+end
 
 local Events = __DARKLUA_BUNDLE_MODULES.d()
 .Events
@@ -57562,7 +57841,17 @@ if not dur or not pos or not id or not icon then
 local field = FindField(pos) or "None"
 		local field_bucket = Fields[field]
 
-if field_bucket then
+remove_token(id, false)
+
+local remaining = dur
+		if data.SpawnTime then
+			server_tick = server_tick or workspace:FindFirstChild"ServerTick":: NumberValue?
+			if server_tick then
+				remaining -= math.max(0, server_tick.Value - data.SpawnTime)
+			end
+		end
+
+if field_bucket and remaining > 0 then
 			local icon_id = asset_id(icon)
 			local bucket1: { [number]: any } = field_bucket.Token
 			local bucket2: { [number]: any }?
@@ -57601,9 +57890,10 @@ bucket1[id] = value
 			end
 
 TokensIdMap[id] = {
-				End = os.clock() + dur,
+				End = os.clock() + remaining,
 				Bucket1 = bucket1,
 				Bucket2 = bucket2,
+				Buff = if icon_id then buff_tokens[icon_id] else nil,
 			}
 		end
 
@@ -57611,18 +57901,9 @@ if not StateConfig.hide_tokens or StateConfig.hide_honey_tokens and asset_id(ico
 			return original(name, data)
 		end
 	elseif name == "Collect" then
-		local data = t :: TokenCollectData__DARKLUA_TYPE_az		local id = data.ID
-		local token = TokensIdMap[id]
-
-if token then
-			TokensIdMap[id] = nil
-			token.Bucket1[id] = nil
-
-local bucket2 = token.Bucket2
-			if bucket2 then
-				bucket2[id] = nil
-			end
-		end
+		local data = t :: TokenCollectData__DARKLUA_TYPE_az		remove_token(data.ID, true)
+	elseif name == "Destroy" and type(t) == "number" then
+		remove_token(t, false)
 	end
 
 if name ~= "Spawn" then
@@ -57635,7 +57916,8 @@ if func then
 	Hooks[func] = true
 end
 return true
-end __DARKLUA_BUNDLE_MODULES.b7=function()local v=__DARKLUA_BUNDLE_MODULES.cache.b7 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.b7=v end return v.c end end do local function __modImpl()local Items = __DARKLUA_BUNDLE_MODULES.x().Items
+end __DARKLUA_BUNDLE_MODULES.b7=function()local v=__DARKLUA_BUNDLE_MODULES.cache.b7 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.b7=v end return v.c end end do local function __modImpl()
+local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Listeners = __DARKLUA_BUNDLE_MODULES.e()
 local Tasks = __DARKLUA_BUNDLE_MODULES.G()
 
@@ -57953,12 +58235,14 @@ local ok, t = pcall(SecureCall, LocalCollect.GetCollectorCooldown, Mask)
 					end
 				end
 				local wait_t = if ok and type(t) == "number" then math.clamp(t, 0.1, 1.0) else 0.35
+				State.DigCooldown = if ok and type(t) == "number" then wait_t else nil
 				task.wait(wait_t)
 			end
 		end)
 	elseif not value then
 		Tasks.Cancel"autodig"
-pcall(function()
+State.DigCooldown = nil
+		pcall(function()
 			State.Humanoid:Move(Vector3.zero, false)
 			State.Humanoid:MoveTo(State.Root.Position)
 		end)
@@ -58294,10 +58578,18 @@ local ok, result = xpcall(data.FN, function(message)
 	end, Context)
 
 setthreadidentity(identity)
+
+if ok and State.Status == "farm" and StateConfig.face_fires and not Context.Cancelled and not Context.Cancelled2 then
+		State.FarmIdleUntil = os.clock() + 0.12
+		State.FarmIdleField = State.FieldName
+	else
+		State.FarmIdleUntil = nil
+	end
 	State.Status = nil
 
 if fallback then
 		State.Task2 = nil
+		Context.PickupUntil = nil
 		Context.Priority = parent_priority
 	end
 
@@ -71782,25 +72074,33 @@ end, true, { "NoField", "SkipAvoidMobs" })
 return nil
 end __DARKLUA_BUNDLE_MODULES.de=function()local v=__DARKLUA_BUNDLE_MODULES.cache.de if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.de=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-return function(items: AvoidMap__DARKLUA_TYPE_b2, start_position: Vector3, end_position: Vector3): boolean
+return function(items: AvoidMap__DARKLUA_TYPE_b2, start_position: Vector3, end_position: Vector3, disks: AvoidMap__DARKLUA_TYPE_b2?): boolean
 	local start_x, start_y, start_z = start_position.X, start_position.Y, start_position.Z
 	local dx = end_position.X - start_x
-	local dy = end_position.Y - start_y
+	local height = end_position.Y - start_y
 	local dz = end_position.Z - start_z
 
-local path_dist_sq = dx * dx + dy * dy + dz * dz
+local horizontal_sq = dx * dx + dz * dz
+	local length_sq = horizontal_sq + height * height
 
 for avoid, radius in items do
 		local center = if typeof(avoid) == "Vector3" then avoid else avoid.Position
 		local radius_sq = radius * radius
 
-local dx_avoid, dy_avoid, dz_avoid = center.X - start_x, center.Y - start_y, center.Z - start_z
+local disk = disks and disks[avoid]
+		local dy = if disk then 0 else height
+		local path_dist_sq = if disk then horizontal_sq else length_sq
+
+local dx_avoid, dy_avoid, dz_avoid = center.X - start_x, if disk then 0 else center.Y - start_y, center.Z - start_z
 
 local dx_end, dy_end, dz_end = dx_avoid - dx, dy_avoid - dy, dz_avoid - dz
 		if dx_end * dx_end + dy_end * dy_end + dz_end * dz_end < radius_sq then return true end
 
 local start_dist_sq = dx_avoid * dx_avoid + dy_avoid * dy_avoid + dz_avoid * dz_avoid
-		if start_dist_sq <= radius_sq then continue end
+		if start_dist_sq <= radius_sq then
+			if disk and dx_avoid * dx + dz_avoid * dz > 0 then return true end
+			continue
+		end
 
 local dot_product = dx_avoid * dx + dy_avoid * dy + dz_avoid * dz
 
@@ -72294,14 +72594,102 @@ end
 refresh()
 Config.OnChange("materials", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.dk=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dk if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dk=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dk=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dk if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dk=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+
+local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local Flames = __DARKLUA_BUNDLE_MODULES.x().Items.Flame
+local GetField = __DARKLUA_BUNDLE_MODULES.J()
+local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
+local Hit = __DARKLUA_BUNDLE_MODULES.df()
+local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
+
+local STEP = 3
+local RANGE = 15
+local STOP = 2
+local INNER = RANGE - STOP
+
+return function(context: Context__DARKLUA_TYPE_b5): boolean
+	if context.FiresChecked or context.SkipFlower then return true end
+	context.FiresChecked = true
+
+local field, center, size = State.FieldName, State.FieldPosition, State.FieldSize
+	local speed = State.Humanoid.WalkSpeed
+	if not field or not center or not size or speed <= 0 then return true end
+
+local origin = State.Root.Position
+	local now = os.clock()
+	local left, back = center.X - size.X / 2, center.Z - size.Z / 2
+	local nx, nz = math.floor(size.X / STEP), math.floor(size.Z / STEP)
+	local covered = 0
+	local fires = {}
+	for pos, data in Flames do
+		if not data.Active or data.End <= now or GetField(pos, data, Flames, pos) ~= field
+			or not CheckRange(pos, context.Origin, context.Range) then continue end
+		local dx, dz = pos.X - origin.X, pos.Z - origin.Z
+		local distance = math.sqrt(dx * dx + dz * dz)
+		if distance <= RANGE then
+			covered += 1
+		elseif data.End - now < (distance - RANGE) / speed + 0.1 then
+			continue
+		end
+		table.insert(fires, data)
+	end
+	if #fires == covered then return true end
+
+local counts: { [number]: number } = {}
+	for _, data in fires do
+		local pos = data.Position
+		local x0, z0 = pos.X - left, pos.Z - back
+		for i = math.max(0, math.ceil((x0 - INNER) / STEP)), math.min(nx, math.floor((x0 + INNER) / STEP)) do
+			local dx = i * STEP - x0
+			local width = math.sqrt(math.max(0, INNER * INNER - dx * dx))
+			for j = math.max(0, math.ceil((z0 - width) / STEP)), math.min(nz, math.floor((z0 + width) / STEP)) do
+				local index = i * (nz + 1) + j
+				counts[index] = (counts[index] or 0) + 1
+			end
+		end
+	end
+
+local best_count, best_dist ,best= covered, math.huge
+	for index, count in counts do
+		if count <= covered or count < best_count then continue end
+		local x = left + math.floor(index / (nz + 1)) * STEP
+		local z = back + index % (nz + 1) * STEP
+		local dx, dz = x - origin.X, z - origin.Z
+		local distance = dx * dx + dz * dz
+		if count == best_count and distance >= best_dist then continue end
+		local pos = Vector3.new(x, origin.Y, z)
+		if not CheckRange(pos, context.Origin, context.Range)
+			or (context.Avoid and Hit(context.Avoid, origin, pos, context.PreciseDisks)) then continue end
+		best, best_count, best_dist = pos, count, distance
+	end
+	if not best then return true end
+
+local target = best
+	local function active(): boolean
+		if State.FieldName ~= field or not (StateConfig.flames or StateConfig.scorching) then return false end
+		local clock = os.clock()
+		for _, data in fires do
+			local pos = data.Position
+			local dx, dz = target.X - pos.X, target.Z - pos.Z
+			if dx * dx + dz * dz <= INNER * INNER and Flames[pos] == data
+				and data.Active and data.End > clock then return true end
+		end
+		return false
+	end
+
+if not FarmParticle(target, STOP, nil, nil, nil, nil, nil, nil, active) then return false end
+	context.SkipFlower = true
+	return true
+end
+end __DARKLUA_BUNDLE_MODULES.dl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dl=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Bucket = Items.Flame
 
-local GetField = __DARKLUA_BUNDLE_MODULES.J()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
 local Hit = __DARKLUA_BUNDLE_MODULES.df()
 
@@ -72309,162 +72697,83 @@ local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffInfo
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
-
-local RANGE = 15
-local RANGE_SQ = RANGE * RANGE
+local CoreStats = __DARKLUA_BUNDLE_MODULES.a()
+.LocalPlayer.CoreStats
 
 Manager.Add("xflame", function(context)
 	local field = State.FieldName
-	local field_pos = State.FieldPosition
-	local field_size = State.FieldSize
-
-if not field or not field_pos or not field_size then
-		return false
-	end
-local _, scorching =GetBuffInfo"Scorching Star Aura"
-if not scorching or StateConfig.scorching_score ~= 0 and scorching > StateConfig.scorching_score then
+	if not field or not State.FieldPosition or not State.FieldSize then return false end
+local _, scorching =GetBuffInfo"Scorching Star Aura"	if not scorching or StateConfig.scorching_score ~= 0 and scorching > StateConfig.scorching_score then
 		return true
 	end
+	if StateConfig.xflame and Items.XFlame and Items.XFlame >= 18
+		and not context.Avoid and not context.Range and not context.Origin then
 
-local started, combo = GetBuffInfo"Precision"
-local maintain = started and StateConfig.precise and combo == 10 and workspace:GetServerTimeNow() - started > 40
+return true
+	end
 
-if maintain then
+local speed, start = State.Humanoid.WalkSpeed, State.Root.Position
+	if speed <= 0 then return true end
+	local now = os.clock()
+	local started, combo = GetBuffInfo"Precision"
+local maintain = StateConfig.precise and (not started or not combo or combo < 10 or workspace:GetServerTimeNow() - started >= 25)
 
-if Manager.EnabledTasks.precise then
-			local bucket = Items.Precise
-			local collected = Items.PreciseCollected
-
-if not next(bucket) then
-				Manager.EnabledTasks.preciseavoid = nil
-				Manager.EnabledTasks.precisemaintain = nil
-				Manager.EnabledTasks.precise = nil
-			else
-				local speed = State.Humanoid.WalkSpeed
-				local start_pos = State.Root.Position
-
-local id
-				local nearest, nearestd
-
-for i, instance in bucket do
-					if instance.Touched or instance.Field ~= field or collected[i] then
-						continue
-					end
-
-local pos = instance.Position
-					local dx = pos.X - start_pos.X
-					local dz = pos.Z - start_pos.Z
-					local distance = dx * dx + dz * dz
-
-local dist = math.sqrt(distance)
-					if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
-						continue
-					end
-
-if nearestd and distance >= nearestd or context.Avoid and Hit(context.Avoid, start_pos, pos) then
-						continue
-					end
-
-id = i
-					nearest = pos
-					nearestd = distance
-				end
-
-if nearest then
-					FarmParticle(nearest, 6, bucket, id, nil, true)
-					return false
-				end
-			end
+if Manager.EnabledTasks.precise and (StateConfig.precise or StateConfig.convert_precise_stand) then
+		local stand = StateConfig.convert_precise_stand and CoreStats.Capacity.Value > 0
+			and CoreStats.Pollen.Value / CoreStats.Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
+		local id, nearest, nearestd
+		for i, disk in Items.Precise do
+			if disk.Touched or Items.PreciseCollected[i] or disk.Field ~= field or disk.End <= now then continue end
+			if not maintain or stand then return true end
+			if disk.RetryAt and now < disk.RetryAt then continue end
+			local pos = disk.Position
+			local dx, dz = pos.X - start.X, pos.Z - start.Z
+			local dist = dx * dx + dz * dz
+			local height = start.Y - pos.Y
+			if height < -5 or height > 20 or disk.End - now < math.max(0, math.sqrt(dist) - 2.6) / speed + 0.14
+				or (nearestd and dist >= nearestd) or not CheckRange(pos, context.Origin, context.Range)
+				or (context.Avoid and Hit(context.Avoid, start, pos)) then continue end
+			id, nearest, nearestd = i, pos, dist
 		end
-
-local bucket = Items.Field[field]
-		if not bucket then
+		if nearest then
+			FarmParticle(nearest, 2.6, Items.Precise, id, nil, true, nil, nil, function()
+				return StateConfig.precise and State.Humanoid.WalkSpeed > 0
+			end)
 			return false
 		end
+	end
 
-local bucket_buff = bucket.BuffToken
-		local start_pos = State.Root.Position
-
-local id
-		local nearest, nearestd
-
-for i, data in bucket_buff do
-			local pos = data.Pos
-			if data.Name ~= "Precision" or not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
-				continue
+local tokens = Items.Field[field]
+	if maintain and tokens and not context.IgnorePrio and not context.IgnorePrioBuff and not context.LootOnly then
+		local id, nearest, nearestd, bucket
+		for _, list in { tokens.BuffToken, tokens.PriorityToken } do
+			for i, value in list do
+				local token = Items.TokensIdMap[i]
+				if not token or token.Buff ~= "Precision" or token.End <= now
+					or (token.RetryAt and now < token.RetryAt) then continue end
+				local pos = if typeof(value) == "Vector3" then value else value.Pos
+				local dx, dz = pos.X - start.X, pos.Z - start.Z
+				local dist = dx * dx + dz * dz
+				local score = dist + (token.RetryCost or 0)
+				if (nearestd and score >= nearestd) or (not context.IgnoreHeight and math.abs(pos.Y - start.Y) > 6)
+					or token.End - now < math.max(0, math.sqrt(dist) - 2.25) / speed + 0.25
+					or not CheckRange(pos, context.Origin, context.Range)
+					or (context.Avoid and Hit(context.Avoid, start, pos)) then continue end
+				id, nearest, nearestd, bucket = i, pos, score, list
 			end
-
-local dx = pos.X - start_pos.X
-			local dz = pos.Z - start_pos.Z
-			local distance = dx * dx + dz * dz
-
-if nearestd and distance >= nearestd or context.Avoid and Hit(context.Avoid, start_pos, pos) then
-				continue
-			end
-
-id = i
-			nearest = pos
-			nearestd = distance
 		end
 
-if nearest and not FarmParticle(nearest, 4, bucket_buff, id, true) then
-			return true
+if nearest then
+			FarmParticle(nearest, 2.25, bucket, id, true)
+			return false
 		end
 	end
 
-local allowed = {}
-
-for pos, data in Bucket do
-
-if GetField(pos, data, Bucket, pos) ~= field
-			or not CheckRange(pos, context.Origin, context.Range)
-		then
-			continue
-		end
-
-allowed[pos] = true
-	end
-
-local start_pos = State.Root.Position
-	local start_pos_y = start_pos.Y
-
-local half_x = field_size.X * 0.5
-	local half_z = field_size.Z * 0.5
-
-local best_count = 0
-	local best_pos, best_dist
-
-for x = field_pos.X - half_x, field_pos.X + half_x, 3 do
-		for z = field_pos.Z - half_z, field_pos.Z + half_z, 3 do
-			local count = 0
-			local dist = 0
-
-for pos in allowed do
-				local dx = pos.X - x
-				local dz = pos.Z - z
-				local distance = dx * dx + dz * dz
-
-if distance <= RANGE_SQ then
-					count += 1
-					dist += distance
-				end
-			end
-
-if
-				(count > best_count or best_dist and count == best_count and count > 0 and dist < best_dist)
-				and not (context.Avoid and Hit(context.Avoid, start_pos, Vector3.new(x, start_pos_y, z)))
-			then
-				best_dist = dist
-				best_count = count
-				best_pos = Vector3.new(x, 0, z)
-			end
-		end
-	end
-
-return if best_pos then FarmParticle(best_pos, 5) else true
+if not next(Bucket) then return true end
+	return __DARKLUA_BUNDLE_MODULES.dl()(context)
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dl=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dl if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dl=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dm=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -72477,8 +72786,8 @@ local Hit = __DARKLUA_BUNDLE_MODULES.df()
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
 local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffInfo
-local WaitWhile = __DARKLUA_BUNDLE_MODULES.a()
-.WaitWhile
+local CoreStats = __DARKLUA_BUNDLE_MODULES.a()
+.LocalPlayer.CoreStats
 
 Manager.Add("xflamelineup", function(context)
 	local field = State.FieldName
@@ -72504,7 +72813,7 @@ local range = if xflame >= 22 then 30 else 40
 context.Origin = field_pos
 	context.XFlame = true
 
-if not Manager.EnabledTasks.precise then
+if not StateConfig.precise or not Manager.EnabledTasks.precise then
 		return true
 	end
 
@@ -72512,17 +72821,27 @@ if not next(Bucket) then
 		Manager.EnabledTasks.preciseavoid = nil
 		Manager.EnabledTasks.precisemaintain = nil
 		Manager.EnabledTasks.precise = nil
-		return false
+		return true
+	end
+
+if StateConfig.convert_precise_stand and CoreStats.Capacity.Value > 0
+		and CoreStats.Pollen.Value / CoreStats.Capacity.Value * 100 >= StateConfig.convert_precise_stand_at then
+		return true
+	end
+	local started, combo = GetBuffInfo"Precision"	if StateConfig.precise_mark and started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25 then
+		return true
 	end
 
 local speed = State.Humanoid.WalkSpeed
 	local start_pos = State.Root.Position
+	local now = os.clock()
 
 local id
 	local nearest, nearestd
 
 for i, instance in Bucket do
-		if instance.Touched or instance.Field ~= field or Items.PreciseCollected[i] then
+		if instance.Touched or instance.Field ~= field or Items.PreciseCollected[i]
+			or (instance.RetryAt and now < instance.RetryAt) then
 			continue
 		end
 
@@ -72533,7 +72852,8 @@ local pos = instance.Position
 
 local travel = Vector3.new(pos.X - start_pos.X, 0, pos.Z - start_pos.Z).Magnitude
 
-if speed <= 0 or instance.End <= os.clock() or (travel > 6 and instance.End - os.clock() - 0.35 < (travel - 6) / speed) then
+local height = start_pos.Y - pos.Y
+		if speed <= 0 or height < -5 or height > 20 or instance.End - now < math.max(0, travel - 2.6) / speed + 0.14 then
 			continue
 		end
 
@@ -72550,18 +72870,17 @@ id = i
 		nearestd = distance
 	end
 
-if not nearest or not FarmParticle(nearest, 6, Bucket, id, nil, true) then
-		return true
+if nearest then
+		if not FarmParticle(nearest, 2.6, Bucket, id, nil, true, nil, nil, function()
+			return StateConfig.xflame and StateConfig.precise and State.Humanoid.WalkSpeed > 0
+		end) then return false end
+		context.SkipFlower = true
 	end
-
-WaitWhile(function()
-		return not context.Cancelled and not context.Cancelled2 and id ~= nil and Bucket[id] ~= nil
-	end, 4)
 
 return true
 end, true, { "Avoid", "NoFarm", "Range", "Origin" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dm=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dm if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dm=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dn=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
@@ -72581,12 +72900,29 @@ local CoreStats = Services.LocalPlayer.CoreStats
 local Capacity = CoreStats.Capacity
 local Pollen = CoreStats.Pollen
 
+local GetField = __DARKLUA_BUNDLE_MODULES.J()
+
+local function mark_count(field: string): number
+	local count = 0
+	for id in Items.PreciseMark do
+		local mark = Items.Mark[id]
+		if not mark or (mark.Model and mark.Model.Parent == nil) then
+			Items.PreciseMark[id] = nil
+			Items.Mark[id] = nil
+		elseif GetField(mark.Position, mark, Items.Mark, id) == field then
+			count += 1
+		end
+	end
+	return count
+end
+
 Manager.Add("preciseavoid", function(context)
+	context.Precise = nil
 	if not next(Bucket) then
 		Manager.EnabledTasks.preciseavoid = nil
 		Manager.EnabledTasks.precisemaintain = nil
 		Manager.EnabledTasks.precise = nil
-		return false
+		return true
 	end
 
 local field = State.FieldName
@@ -72595,143 +72931,107 @@ local field = State.FieldName
 local convert = StateConfig.convert_precise_stand
 		and Capacity.Value > 0
 		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
+	if not StateConfig.precise and not convert then return true end
 
-if not StateConfig.precise and not convert then
-		return true
-	end
-
-local started, combo = GetBuffInfo"Precision"
-
-local scorching_collect_all = if StateConfig.scorching then GetBuffInfo"Scorching Star Aura"else nil
-
-if scorching_collect_all then
-		local count = 0
-		for id in Items.PreciseMark do
-			local mark = Items.Mark[id]
-			if not mark or (mark.Model and mark.Model.Parent == nil) then
-				Items.PreciseMark[id] = nil
-				if mark and mark.Model and mark.Model.Parent == nil then
-					Items.Mark[id] = nil
-				end
-				continue
-			end
-			count += 1
-		end
-
-if count < 3 then
-			scorching_collect_all = false
-		end
-	end
-
-local collectmark = started
-		and not scorching_collect_all
-		and StateConfig.precise_mark
-		and combo ~= nil
-		and combo >= 10
-		and workspace:GetServerTimeNow() - started < 25
+local now = os.clock()
+	local started, combo = GetBuffInfo"Precision"	local collectmark = StateConfig.precise and StateConfig.precise_mark
+		and started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25
+		and not (StateConfig.scorching and GetBuffInfo"Scorching Star Aura"and mark_count(field) >= 3)
 
 local speed = State.Humanoid.WalkSpeed
+	if speed <= 0 then return true end
 	local start_pos = State.Root.Position
-	local mark_positions: { Vector3 } = {}
+	local function travel_time(pos: Vector3, deadline: number): number?
+		local dx, dz = pos.X - start_pos.X, pos.Z - start_pos.Z
+		local travel = math.max(0, math.sqrt(dx * dx + dz * dz) - 2.6) / speed
+		local height = start_pos.Y - pos.Y
+		if height < -5 or height > 20 or deadline - now < travel + 0.14
+			or not CheckRange(pos, context.Origin, context.Range) then return nil end
+		return travel
+	end
 
-if collectmark then
-		for _, target in Bucket do
-			if target and target.Field == field and (target.Mark or target.Purple) and target.End > os.clock() then
-				table.insert(mark_positions, target.Position)
+local awaiting_mark = false
+
+local waves: { [number]: { Count: number, Touched: boolean, Mark: Vector3?, Unreachable: boolean? } } = {}
+	if collectmark then
+		for i, target in Bucket do
+			if target.Field ~= field or target.End <= now then continue end
+			local key = Group[i] or i
+			local wave = waves[key]
+			if not wave then
+				wave = { Count = 0, Touched = false }
+				waves[key] = wave
 			end
+			wave.Count += 1
+			if target.Mark then
+				if travel_time(target.Position, target.End) then
+					wave.Mark = target.Position
+				else
+					wave.Unreachable = true
+				end
+			elseif target.Touched or Collected[i] then
+				wave.Touched = true
+			end
+		end
+		for i, target in Bucket do
+			if target.Field ~= field or target.End <= now or target.Mark or target.Touched or Collected[i] then continue end
+			local wave = waves[Group[i] or i]
+			if not wave or wave.Touched or wave.Unreachable then continue end
+
+if not wave.Mark and (wave.Count >= 3 or not target.Created or now - target.Created >= 0.35) then continue end
+			local pos = target.Position
+			if not wave.Mark and CheckRange(pos, context.Origin, context.Range) then awaiting_mark = true end
+			local radius = 5.25
+			if wave.Mark then
+				local dx, dz = pos.X - wave.Mark.X, pos.Z - wave.Mark.Z
+				radius = math.clamp(math.sqrt(dx * dx + dz * dz) - 1.5, 4.25, 5.25)
+			end
+			local avoid = context.Avoid or {}
+			context.Avoid = avoid
+			local disks = context.PreciseDisks or {}
+			context.PreciseDisks = disks
+			local center, size = State.FieldPosition, State.FieldSize
+			local plane = if center and size then math.floor(center.Y - size.Y * 0.5 + 1) else pos.Y
+			local disk = if pos.Y == plane then pos else Vector3.new(pos.X, plane, pos.Z)
+			disks[disk] = radius
+			avoid[disk] = math.max(avoid[disk] or 0, radius)
 		end
 	end
 
-local id, nearest_action
-	local nearest, nearestd
+local best, best_score
+	for i, target in Bucket do
+		if target.Field ~= field or target.End <= now
+			or (target.RetryAt and now < target.RetryAt) then continue end
+		local wave = waves[Group[i] or i]
+		local purple = wave and wave.Mark and not wave.Touched and target.Mark
+		if wave and not wave.Touched and not wave.Unreachable and not target.Mark and (wave.Mark
+			or (wave.Count < 3 and target.Created and now - target.Created < 0.35)) then continue end
 
-for i, instance in Bucket do
-		if instance.Touched or instance.Field ~= field or Collected[i] then
-			continue
+local pos = target.Position
+		if target.Touched or Collected[i] then
+
+local dx, dz = pos.X - start_pos.X, pos.Z - start_pos.Z
+			if not purple or not target.Touched or dx * dx + dz * dz > 18.0625 then continue end
 		end
+		local travel = travel_time(pos, target.End)
+		if not travel or (not purple and context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)) then continue end
 
-local action = "Collect"
-		if collectmark then
-			action = nil
-			local group = Group[i]
-			local touched_normal = false
-
-if group ~= nil then
-				for instance2, group2 in Group do
-					if group == group2 then
-						local target = Bucket[instance2]
-						if target and not target.Mark and target.Touched then
-							touched_normal = true
-							break
-						end
-					end
-				end
-			end
-
-if touched_normal then
-				action = "Collect"
-			elseif instance.Mark or instance.Purple then
-				action = "Purple"
-			else
-
-local radius = 6
-				for _, mark_pos in mark_positions do
-					local mdx = instance.Position.X - mark_pos.X
-					local mdz = instance.Position.Z - mark_pos.Z
-					local clearance = math.sqrt(mdx * mdx + mdz * mdz) - 2.5
-					if clearance < radius then
-						radius = math.max(0, clearance)
-					end
-				end
-				if radius >= 2 then
-					local avoid = context.Avoid or {}
-					context.Avoid = avoid
-					avoid[instance.Position] = math.max(avoid[instance.Position] or 0, radius)
-				end
-			end
-		end
-
-if action then
-			local pos = instance.Position
-			local dx = pos.X - start_pos.X
-			local dz = pos.Z - start_pos.Z
-			local distance = dx * dx + dz * dz
-
-local dist = math.sqrt(distance)
-			if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
-				continue
-			end
-
-local is_purple = action == "Purple"
-			local had_purple = nearest_action == "Purple"
-			if
-				(had_purple and not is_purple)
-				or (is_purple == had_purple and nearestd and distance >= nearestd)
-				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
-				or not is_purple and context.Avoid and Hit(context.Avoid, start_pos, pos)
-			then
-				continue
-			end
-
-id = i
-			nearest = pos
-			nearestd = distance
-			nearest_action = action
+local score = (if target.Touched then -1 elseif purple then 0 else 10) + travel + math.min(3, target.End - now) * 0.2
+		if not best_score or score < best_score or (score == best_score and best and i < best.ID) then
+			best_score = score
+			best = { ID = i, Target = target, Action = if purple then "Purple" else "Collect", Pos = pos }
 		end
 	end
-
-if id and nearest_action and nearest then
-		context.Precise = {
-			ID = id,
-			Action = nearest_action,
-			Pos = nearest,
-		}
+	context.Precise = best
+	if not best and awaiting_mark then
+		State.Humanoid:Move(Vector3.zero, false)
+		return false
 	end
-
-return true
+	return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dn=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dn if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dn=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dp=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dp if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dp=v end return v.c end end do local function __modImpl()
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffInfo
@@ -72742,7 +73042,7 @@ Manager.Add("precisemaintain", function(context)
 	end
 
 local started, combo = GetBuffInfo"Precision"
-	if started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25 then
+	if context.Precise.Action ~= "Purple" and started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25 then
 		return true
 	end
 
@@ -72756,7 +73056,7 @@ for _, entry in Manager.Fallback do
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dp=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dp if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dp=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dq=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dq if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dq=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Farm = __DARKLUA_BUNDLE_MODULES.dg()
@@ -72899,12 +73199,12 @@ if not Farm(context, bucket, best_pos, range_sq, background) then
 
 return true
 end
-end __DARKLUA_BUNDLE_MODULES.dq=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dq if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dq=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dr=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Bucket = __DARKLUA_BUNDLE_MODULES.x().Items.Shower
-local Route = __DARKLUA_BUNDLE_MODULES.dq()
+local Route = __DARKLUA_BUNDLE_MODULES.dr()
 
 Manager.Add("showers", function(context, background: boolean?)
 	if not next(Bucket) then
@@ -72918,7 +73218,7 @@ local field = State.FieldName
 return Route(context, Bucket, field, 1.75, 25, true, background)
 end, true, { "NoFarm", "NoWait" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dr=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.ds=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ds if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ds=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local SPACING = 3
 local BOUNDARY_DIST_SQUARED = (SPACING * 2) ^ 2
@@ -73082,9 +73382,9 @@ if dx * dx + dy * dy + dz * dz < BOUNDARY_DIST_SQUARED then
 
 return waypoints, connections
 end
-end __DARKLUA_BUNDLE_MODULES.ds=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ds if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ds=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dt=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dt if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dt=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local GenerateMesh = __DARKLUA_BUNDLE_MODULES.ds()
+local GenerateMesh = __DARKLUA_BUNDLE_MODULES.dt()
 
 local cached: CachedMesh__DARKLUA_TYPE_eW?
 
@@ -73150,7 +73450,7 @@ local mesh: CachedMesh__DARKLUA_TYPE_eW = {
 cached = mesh
 	return mesh
 end
-end __DARKLUA_BUNDLE_MODULES.dt=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dt if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dt=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.du=function()local v=__DARKLUA_BUNDLE_MODULES.cache.du if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.du=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -73162,157 +73462,141 @@ local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Bucket = Items.Precise
 local Collected = Items.PreciseCollected
 
-local GetMesh = __DARKLUA_BUNDLE_MODULES.dt()
+local GetMesh = __DARKLUA_BUNDLE_MODULES.du()
 local GetPath = __DARKLUA_BUNDLE_MODULES.aK().GetPath
-local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
-.GetBuffInfo
+local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
 
 local Services = __DARKLUA_BUNDLE_MODULES.a()
 local RunService = Services.RunService
-local WaitWhile = Services.WaitWhile
 
 local CoreStats = Services.LocalPlayer.CoreStats
 local Capacity = CoreStats.Capacity
 local Pollen = CoreStats.Pollen
 
+local function converting(): boolean
+	return StateConfig.convert_precise_stand and Capacity.Value > 0
+		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
+end
+
 Manager.Add("precise", function(context)
 	local data = context.Precise
-	if not data then
+	if not data then return true end
+
+context.Precise = nil
+
+local id, pos = data.ID, data.Pos
+	local target = Bucket[id]
+	local root, field, humanoid = State.Root, State.FieldName, State.Humanoid
+	if not target or (data.Target and target ~= data.Target) or target.Position ~= pos then return true end
+	local purple = data.Action == "Purple"
+	if target.Touched or Collected[id] then
+		local delta = pos - root.Position
+		if not purple or not target.Touched or delta.X * delta.X + delta.Z * delta.Z > 18.0625 then return true end
+	end
+	local group = Items.PreciseGroup and Items.PreciseGroup[id]
+	local planned = os.clock()
+	local revision = Items.PreciseRevision
+	local segment = pos
+	local function active(): boolean
+		if context.Cancelled or context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid or State.FieldName ~= field
+			or target.Field ~= field or humanoid.WalkSpeed <= 0 or Bucket[id] ~= target or os.clock() >= target.End
+			or not (StateConfig.precise or converting()) or (purple and not StateConfig.precise_mark) then return false end
+		if purple and revision ~= Items.PreciseRevision then
+			revision = Items.PreciseRevision
+
+for i, other in Bucket do
+				if i == id or other.Mark or other.Field ~= field or other.End <= os.clock() then continue end
+				if other.Touched then
+					if group and Items.PreciseGroup[i] == group then return false end
+				elseif other.Created and other.Created > planned then
+					local disk = { [other.Position] = 4.5 }
+					if Hit(disk, root.Position, segment, disk)
+						or (segment ~= pos and Hit(disk, segment, pos, disk)) then return false end
+				end
+			end
+		end
 		return true
 	end
+	if not active() then return true end
 
-local convert = StateConfig.convert_precise_stand
-		and Capacity.Value > 0
-		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
+if purple and not target.Touched and context.Avoid and Hit(context.Avoid, root.Position, pos, context.PreciseDisks) then
+		local field_pos, field_size = State.FieldPosition, State.FieldSize
+		if not field_pos or not field_size then return true end
 
-local id = data.ID
-	local nearest = data.Pos
-
-if data.Action == "Purple" then
-		local field_pos = State.FieldPosition
-		local field_size = State.FieldSize
-
-if not field_pos or not field_size then
+local obstacles = table.clone(context.Avoid)
+		if context.PreciseDisks then
+			for disk, radius in context.PreciseDisks do
+				obstacles[disk] = math.max(obstacles[disk] or 0, radius + 0.75)
+			end
+		end
+		local mesh = GetMesh(field_pos, field_size, obstacles)
+		local path = GetPath(root.Position, pos, nil, nil, mesh.Waypoints, mesh.Connections)
+		if not active() then return false end
+		if not path then
+			target.RetryAt = os.clock() + 0.18
 			return true
 		end
 
-local mesh = GetMesh(field_pos, field_size, context.Avoid)
-		local waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
-
-if not waypoints and context.Avoid then
-
-local safe_avoid = {}
-			for apos, rad in context.Avoid do
-				if typeof(apos) == "Vector3" then
-					local adx = apos.X - nearest.X
-					local adz = apos.Z - nearest.Z
-					if adx * adx + adz * adz > 36 then
-						safe_avoid[apos] = rad
-					end
-				else
-					safe_avoid[apos] = rad
+local index = 0
+		while Hit(context.Avoid, root.Position, pos, context.PreciseDisks) do
+			local next_index
+			for j = #path - 1, index + 1, -1 do
+				local bend = path[j].Position
+				if CheckRange(bend, context.Origin, context.Range)
+					and not Hit(context.Avoid, root.Position, bend, context.PreciseDisks) then
+					next_index = j
+					break
 				end
 			end
-			mesh = GetMesh(field_pos, field_size, safe_avoid)
-			waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+			if not next_index then
+				target.RetryAt = os.clock() + 0.18
+				return true
+			end
+			index = next_index
+			segment = path[index].Position
+			if not FarmParticle(segment, 0.5, Bucket, id, nil, nil, nil, nil, active) then return false end
+			segment = pos
 		end
-
-if context.Cancelled or context.Cancelled2 then
-			return false
-		elseif not waypoints then
-			local console = assert(State.Console)
-			console.Warn"No path to precise found"
-			Collected[id] = true
-			return false
-		else
-			for _, point in waypoints do
-				if not FarmParticle(point.Position, 4, Bucket, id) then
-					return false
-				end
-			end
-
-convert = StateConfig.convert_precise_stand
-				and Capacity.Value > 0
-				and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
-
-Collected[id] = true
-
-if StateConfig.precise_mark or convert or (StateConfig.convert_precise_stand and not GetBuffInfo"Scorching Star Aura") then
-				context.Priority = Manager.Priorities.preciseavoid
-				local end_time = os.clock() + 4
-
-while not context.Cancelled and not context.Cancelled2 and Bucket[id] and os.clock() < end_time do
-					RunService.Heartbeat:Wait()
-				end
-			end
-
-return true
-		end
-	elseif convert then
-
-local field = State.FieldName
-		if not field then return false end
-
-local root = State.Root
-		local speed = State.Humanoid.WalkSpeed
-		local end_time = os.clock() + 4
-
-while nearest and os.clock() < end_time and RunService.Heartbeat:Wait() do
-			if not FarmParticle(nearest, 6, Bucket, id, nil, true) then
-				return false
-			end
-
-local valid, amount = 0, 0
-			local id2, nearest2, nearestd2
-
-for i, instance in Bucket do
-				amount += 1
-
-if
-					not instance.Touched
-					and instance.Field == field
-					and not Collected[i]
-					and not (context.Avoid and Hit(context.Avoid, root.Position, instance.Position))
-				then
-					local dx = instance.Position.X - root.Position.X
-					local dz = instance.Position.Z - root.Position.Z
-					local distance = dx * dx + dz * dz
-
-local dist = math.sqrt(distance)
-					if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
-						continue
-					end
-
-valid += 1
-					if not nearestd2 or distance < nearestd2 then
-						nearest2 = instance.Position
-						nearestd2 = distance
-						id2 = i
-					end
-				end
-			end
-
-if amount > 2 and valid == 0 then
-				context.Priority = Manager.Priorities.preciseavoid
-
-WaitWhile(function()
-					return not context.Cancelled and not context.Cancelled2 and id ~= nil and Bucket[id] ~= nil
-				end, 4)
-
-return true
-			else
-				nearest = nearest2
-				id = id2
-			end
-		end
-	elseif not FarmParticle(nearest, 6, Bucket, id, nil, true) then
-		return true
 	end
 
-return true
+if not active() or not CheckRange(pos, context.Origin, context.Range)
+		or (context.Avoid and Hit(context.Avoid, root.Position, pos, context.PreciseDisks)) then return true end
+	if not FarmParticle(pos, 2.6, Bucket, id, nil, true, nil, nil, active) then return false end
+	context.SkipFlower = true
+
+if not purple then
+
+local count = 0
+		for i, other in Bucket do
+			if other.Field ~= field or other.End <= os.clock() then continue end
+			if group and Items.PreciseGroup[i] == group and other.Touched then count += 1 end
+			if i ~= id and not other.Touched and not Collected[i]
+				and (not other.RetryAt or os.clock() >= other.RetryAt)
+				and CheckRange(other.Position, context.Origin, context.Range) then
+				return false
+			end
+		end
+		if count < 3 then return true end
+
+if not converting() then return false end
+	end
+
+context.Priority = Manager.Priorities.preciseavoid
+	while active() and (purple or converting()) do
+		local delta = pos - root.Position
+		local distance = delta.X * delta.X + delta.Z * delta.Z
+		if distance > 27.5625 then break end
+		if distance > 10.5625 then
+			if context.Avoid and Hit(context.Avoid, root.Position, pos, context.PreciseDisks) then break end
+			if not FarmParticle(pos, 2, Bucket, id, nil, nil, nil, nil, active) then return false end
+		end
+		humanoid:Move(Vector3.zero, false)
+		RunService.Heartbeat:Wait()
+	end
+	return false
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.du=function()local v=__DARKLUA_BUNDLE_MODULES.cache.du if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.du=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -73471,7 +73755,7 @@ while
 return not context.Cancelled and not context.Cancelled2
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dw=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -73573,7 +73857,7 @@ while
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dw=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dx=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().Values
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -73643,7 +73927,7 @@ if nearest and id then
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dx=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dy=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local QuestTasks = __DARKLUA_BUNDLE_MODULES.y()
@@ -73739,13 +74023,13 @@ while
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dy=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dz=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local Bucket = __DARKLUA_BUNDLE_MODULES.x().Items.Coconut
 
-local Route = __DARKLUA_BUNDLE_MODULES.dq()
+local Route = __DARKLUA_BUNDLE_MODULES.dr()
 
 local Services = __DARKLUA_BUNDLE_MODULES.a()
 local CoreStats = Services.LocalPlayer.CoreStats
@@ -73780,7 +74064,7 @@ return Route(
 	)
 end, true, { "NoFarm", "NoWait" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dz=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dA=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -73868,7 +74152,7 @@ if nearest and id then
 return not context.Cancelled and not context.Cancelled2
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dA=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dB=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -73906,17 +74190,18 @@ for i, pos in bucket do
 local dx = pos.X - start_pos.X
 		local dz = pos.Z - start_pos.Z
 		local distance = dx * dx + dz * dz
+		local token = TokensIdMap[i]
+		local score = distance + (token and token.RetryCost or 0)
 
 if
-			nearestd and distance >= nearestd
+			nearestd and score >= nearestd
 			or not CheckRange(pos, context.Origin, context.Range)
-			or context.Avoid and Hit(context.Avoid, start_pos, pos)
+			or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 		then
 			continue
 		end
 
-local token = TokensIdMap[i]
-		if token then
+if token then
 			if token.End <= now then
 				TokensIdMap[i] = nil
 				token.Bucket1[i] = nil
@@ -73924,18 +74209,19 @@ local token = TokensIdMap[i]
 				continue
 			end
 			local dist = math.sqrt(distance)
-			if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+			if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+				or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 				continue
 			end
 		end
 
 id = i
 		nearest = pos
-		nearestd = distance
+		nearestd = score
 	end
 
 if nearest and id then
-		if not FarmParticle(nearest, 4, bucket, id, true) then
+		if not FarmParticle(nearest, 2.25, bucket, id, true) then
 			return false
 		end
 		context.SkipFlower = true
@@ -73946,9 +74232,10 @@ end, true, { "IgnoreTokenLink" })
 
 Manager.EnabledTasks.tokenlink = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dB=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dC=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
@@ -73987,17 +74274,18 @@ if not context.IgnorePrio then
 local dx = pos.X - start_pos.X
 			local dz = pos.Z - start_pos.Z
 			local distance = dx * dx + dz * dz
+			local token = TokensIdMap[i]
+			local score = distance + (token and token.RetryCost or 0)
 
 if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-local token = TokensIdMap[i]
-			if token then
+if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
 					token.Bucket1[i] = nil
@@ -74005,7 +74293,8 @@ local token = TokensIdMap[i]
 					continue
 				end
 				local dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
@@ -74013,7 +74302,7 @@ local token = TokensIdMap[i]
 id_bucket = bucket_sticker
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 
 local loot_only = context.LootOnly
@@ -74032,17 +74321,18 @@ if not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
 local dx = pos.X - start_pos.X
 			local dz = pos.Z - start_pos.Z
 			local distance = dx * dx + dz * dz
+			local token = TokensIdMap[i]
+			local score = distance + (token and token.RetryCost or 0)
 
 if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-local token = TokensIdMap[i]
-			if token then
+if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
 					token.Bucket1[i] = nil
@@ -74050,7 +74340,8 @@ local token = TokensIdMap[i]
 					continue
 				end
 				local dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
@@ -74058,7 +74349,7 @@ local token = TokensIdMap[i]
 id_bucket = bucket_prio
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 	end
 
@@ -74078,8 +74369,10 @@ for i, data in bucket_buff do
 local dx = pos.X - start_pos.X
 			local dz = pos.Z - start_pos.Z
 			local distance = dx * dx + dz * dz
+			local token = TokensIdMap[i]
+			local score = distance + (token and token.RetryCost or 0)
 
-if prio_dist and distance >= prio_dist then
+if prio_dist and score >= prio_dist then
 				continue
 			end
 
@@ -74091,18 +74384,19 @@ local tile = GetBuffTile(data.Name)
 				time_left_p = time_left / tile.TimerDur
 			end
 
-if
-				time_left > 4
+local need_precision = data.Name == "Precision" and StateConfig.precise
+				and (not tile or not tile.Combo or tile.Combo < 10 or time_left <= 35)
+			if
+				(time_left > 4 and not need_precision)
 				or nearest_time and time_left_p > nearest_time
-				or nearest_time and time_left_p == nearest_time and buff_dist and distance >= buff_dist
+				or nearest_time and time_left_p == nearest_time and buff_dist and score >= buff_dist
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
-local token = TokensIdMap[i]
-			if token then
+if token then
 				if token.End <= now then
 					TokensIdMap[i] = nil
 					token.Bucket1[i] = nil
@@ -74110,23 +74404,24 @@ local token = TokensIdMap[i]
 					continue
 				end
 				local dist = math.sqrt(distance)
-				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+				if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+					or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 					continue
 				end
 			end
 
 nearest_time = time_left_p
-			buff_dist = distance
+			buff_dist = score
 
 id_bucket = bucket_buff
 			id = i
 			nearest = pos
-			nearestd = distance
+			nearestd = score
 		end
 	end
 
 if nearest and id then
-		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+		if not FarmParticle(nearest, 2.25, id_bucket, id, true) then
 			return false
 		end
 		context.SkipFlower = true
@@ -74137,7 +74432,7 @@ end, true)
 
 Manager.EnabledTasks.prioritytoken = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dC=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dD=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Bucket = __DARKLUA_BUNDLE_MODULES.x().Items.Cloud
@@ -74202,7 +74497,7 @@ id = i
 return if nearest and id then FarmParticle(nearest, 8, Bucket, id, nil, nil, true, true) else true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dD=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dE=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74291,7 +74586,7 @@ if nearest then
 return true
 end, true, { "Avoid", "NoFarm", "Range", "Origin", "Passive" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dE=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dF=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74344,7 +74639,7 @@ id = i
 return if nearest and id then FarmParticle(nearest, 2, Bucket, id, true, nil, true) else true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dF=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dG=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74421,22 +74716,73 @@ if nearest and id then
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dG=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dH=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local GetField = __DARKLUA_BUNDLE_MODULES.J()
+local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
+.GetBuffInfo
+local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
+local Hit = __DARKLUA_BUNDLE_MODULES.df()
+local Items = __DARKLUA_BUNDLE_MODULES.x().Items
+local Marks = Items.Mark
+
+return function(context: Context__DARKLUA_TYPE_b5, field: string): boolean
+	if not StateConfig.precise or not StateConfig.precise_mark_stand or context.SkipFlower
+		or context.LootOnly or context.XFlame or not next(Items.PreciseMark)
+		or GetBuffInfo"Scorching Star Aura"or State.Humanoid.WalkSpeed <= 0 then return true end
+
+local start, now = State.Root.Position, os.clock()
+	local id, chosen, limit, best
+	for i in Items.PreciseMark do
+		local mark = Marks[i]
+		if not mark or (mark.Model and not mark.Model.Parent) then
+			Marks[i], Items.PreciseMark[i] = nil, nil
+			continue
+		end
+		local pos = mark.Position
+		if (mark.RetryAt and now < mark.RetryAt) or GetField(pos, mark, Marks, i) ~= field
+			or (context.Avoid and Hit(context.Avoid, start, pos, context.PreciseDisks)) then continue end
+		local radius = mark.Radius - 1
+		if context.Range and context.Origin then
+			local dx, dz = pos.X - context.Origin.X, pos.Z - context.Origin.Z
+			radius = math.min(radius, context.Range - math.sqrt(dx * dx + dz * dz))
+		end
+		if radius <= 0 then continue end
+		local dx, dz = pos.X - start.X, pos.Z - start.Z
+		local travel = math.sqrt(dx * dx + dz * dz) - radius
+		if not best or travel < best then
+			id, chosen, limit, best = i, mark, radius, travel
+		end
+	end
+	if not chosen or not id or not limit then return true end
+
+local mark, key = chosen, id
+	local function active(): boolean
+		return State.FieldName == field and StateConfig.precise and StateConfig.precise_mark_stand
+			and Marks[key] == mark and Items.PreciseMark[key] == true and (not mark.Model or mark.Model.Parent ~= nil)
+			and not GetBuffInfo"Scorching Star Aura"	end
+	if best and best > 0 then
+		if not FarmParticle(mark.Position, math.max(0.25, limit - 1), Marks, key, nil, nil, nil, nil, active) then
+			if not context.Cancelled and not context.Cancelled2 and active() then mark.RetryAt = os.clock() + 1 end
+			return false
+		end
+	end
+	context.Origin, context.Range = mark.Position, limit
+	context.SkipFlower = true
+	return true
+end
+end __DARKLUA_BUNDLE_MODULES.dI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dI=v end return v.c end end do local function __modImpl()
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Bucket = __DARKLUA_BUNDLE_MODULES.x().Items.Flame
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 
-local GetField = __DARKLUA_BUNDLE_MODULES.J()
-local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
-local Hit = __DARKLUA_BUNDLE_MODULES.df()
-
+local FarmFires = __DARKLUA_BUNDLE_MODULES.dl()
+local StandInMark = __DARKLUA_BUNDLE_MODULES.dI()
 local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffInfo
-local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
-
-local RANGE = 15
-local RANGE_SQ = RANGE * RANGE
 
 Manager.Add("flames", function(context)
 	if not next(Bucket) then
@@ -74444,85 +74790,24 @@ Manager.Add("flames", function(context)
 		return true
 	end
 
-local field = State.FieldName
-	local field_pos = State.FieldPosition
-	local field_size = State.FieldSize
-
-if not field or not field_pos or not field_size then
-		return false
-	end
-
-local flame = if StateConfig.flames then GetBuffInfo"Flame Heat"else nil
-	local _, scorching
-
-if StateConfig.scorching then
-		_, scorching = GetBuffInfo"Scorching Star Aura"	end
-
-if
-		(not flame or workspace:GetServerTimeNow() - flame <= 4)
-		and (not scorching or StateConfig.scorching_score ~= 0 and scorching >= StateConfig.scorching_score)
-	then
+if context.FiresChecked or context.SkipFlower then return true end
+	local flame = if StateConfig.flames then GetBuffInfo"Flame Heat"else nil
+	local need_heat = StateConfig.flames and (not flame or workspace:GetServerTimeNow() - flame > 4)
+	local scorching = if StateConfig.scorching then select(2, GetBuffInfo"Scorching Star Aura") else nil
+	if not need_heat and (not scorching or StateConfig.scorching_score ~= 0 and scorching >= StateConfig.scorching_score) then
 		return true
 	end
 
-local allowed = {}
-
-for pos, data in Bucket do
-
-if GetField(pos, data, Bucket, pos) ~= field
-			or not CheckRange(pos, context.Origin, context.Range)
-		then
-			continue
-		end
-
-allowed[pos] = true
-	end
-
-local start_pos = State.Root.Position
-	local start_pos_y = start_pos.Y
-
-local half_x = field_size.X * 0.5
-	local half_z = field_size.Z * 0.5
-
-local best_count = 0
-	local best_pos, best_dist
-
-for x = field_pos.X - half_x, field_pos.X + half_x, 3 do
-		for z = field_pos.Z - half_z, field_pos.Z + half_z, 3 do
-			local count = 0
-			local dist = 0
-
-for pos in allowed do
-				local dx = pos.X - x
-				local dz = pos.Z - z
-				local distance = dx * dx + dz * dz
-
-if distance <= RANGE_SQ then
-					count += 1
-					dist += distance
-				end
-			end
-
-if
-				(count > best_count or best_dist and count == best_count and count > 0 and dist < best_dist)
-				and not (context.Avoid and Hit(context.Avoid, start_pos, Vector3.new(x, start_pos_y, z)))
-			then
-				best_dist = dist
-				best_count = count
-				best_pos = Vector3.new(x, 0, z)
-			end
-		end
-	end
-
-return if best_pos then FarmParticle(best_pos, 5) else true
+if need_heat and State.FieldName and not StandInMark(context, State.FieldName) then return false end
+	return FarmFires(context)
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dH=v end return v.c end end do local function __modImpl()
-local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dJ=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local GetField = __DARKLUA_BUNDLE_MODULES.J()
+local StandInMark = __DARKLUA_BUNDLE_MODULES.dI()
 
 local Items = __DARKLUA_BUNDLE_MODULES.x().Items
 local Balloons = Items.Balloon
@@ -74532,6 +74817,7 @@ local BALLOON_RADIUS = 10
 local CHECK_INTERVAL = 0.25
 
 local active_zones: { Zone__DARKLUA_TYPE_eX }?
+local active_field: string?
 local next_check = 0
 
 local function get_min_dist_sq(origin: Vector3, group: { Zone__DARKLUA_TYPE_eX }): number
@@ -74721,31 +75007,26 @@ if dx * dx + dz * dz < zone.radius_sq then
 return false
 end
 
-Manager.Add("overlap", function(): boolean
-	local now = os.clock()
-	if now < next_check then
-		return true
-	end
-
-next_check = now + CHECK_INTERVAL
+Manager.Add("overlap", function(context): boolean
 	local field = State.FieldName
-
-if not field then
-		return false
+	if not field then return false end
+	local now = os.clock()
+	if now >= next_check or field ~= active_field then
+		next_check = now + CHECK_INTERVAL
+		active_field = field
+		active_zones = find_best_overlap(collect_zones(field))
 	end
-
-active_zones = find_best_overlap(collect_zones(field))
-	return true
+	return StandInMark(context, field)
 end, true, { "NoFarm" })
 
 return CheckOverlap
-end __DARKLUA_BUNDLE_MODULES.dI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dI=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dK=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dI()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dK()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
 local Hit = __DARKLUA_BUNDLE_MODULES.df()
@@ -74791,17 +75072,18 @@ if not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
 local dx = pos.X - start_pos.X
 			local dz = pos.Z - start_pos.Z
 			local distance = dx * dx + dz * dz
+			local token = TokensIdMap[i]
+			local score = distance + (token and token.RetryCost or 0)
 
 if
-				nearestd and distance >= nearestd
+				nearestd and score >= nearestd
 				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 			then
 				continue
 			end
 
 if skip_overlap or CheckOverlap(pos) then
-				local token = TokensIdMap[i]
 				if token then
 					if token.End <= now then
 						TokensIdMap[i] = nil
@@ -74810,7 +75092,8 @@ if skip_overlap or CheckOverlap(pos) then
 						continue
 					end
 					local dist = math.sqrt(distance)
-					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 						continue
 					end
 				end
@@ -74818,7 +75101,7 @@ if skip_overlap or CheckOverlap(pos) then
 id_bucket = bucket
 				id = i
 				nearest = pos
-				nearestd = distance
+				nearestd = score
 			end
 		end
 	end
@@ -74850,17 +75133,18 @@ for _, bucket in buckets2 do
 local dx = pos.X - start_pos.X
 				local dz = pos.Z - start_pos.Z
 				local distance = dx * dx + dz * dz
+				local token = TokensIdMap[i]
+				local score = distance + (token and token.RetryCost or 0)
 
 if
-					nearestd and distance >= nearestd
+					nearestd and score >= nearestd
 					or not CheckRange(pos, context.Origin, context.Range)
-					or context.Avoid and Hit(context.Avoid, start_pos, pos)
+					or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
 				then
 					continue
 				end
 
-local token = TokensIdMap[i]
-				if token then
+if token then
 					if token.End <= now then
 						TokensIdMap[i] = nil
 						token.Bucket1[i] = nil
@@ -74868,7 +75152,8 @@ local token = TokensIdMap[i]
 						continue
 					end
 					local dist = math.sqrt(distance)
-					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
 						continue
 					end
 				end
@@ -74876,7 +75161,7 @@ local token = TokensIdMap[i]
 id_bucket = bucket
 				id = i
 				nearest = pos
-				nearestd = distance
+				nearestd = score
 			end
 		end
 	end
@@ -74914,7 +75199,7 @@ id_bucket, id, nearest, nearestd = get_token(context, field, nearestd, start_pos
 	end
 
 if nearest and id then
-		if not FarmParticle(nearest, 4, id_bucket, id, true) then
+		if not FarmParticle(nearest, 2.25, id_bucket, id, true) then
 			return false
 		end
 		context.SkipFlower = true
@@ -74925,7 +75210,7 @@ end, true)
 
 Manager.EnabledTasks.token = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dJ=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dL=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74936,7 +75221,7 @@ local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
 local RunService = __DARKLUA_BUNDLE_MODULES.a()
 .RunService
 
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dI()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dK()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
 
 local GetField = __DARKLUA_BUNDLE_MODULES.J()
@@ -75006,15 +75291,15 @@ context.SkipFlower = true
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dK=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dM=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dI()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dK()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b4()
 local WaitWhile = __DARKLUA_BUNDLE_MODULES.a()
 .WaitWhile
 
-local GetMesh = __DARKLUA_BUNDLE_MODULES.dt()
+local GetMesh = __DARKLUA_BUNDLE_MODULES.du()
 local GetPath = __DARKLUA_BUNDLE_MODULES.aK().GetPath
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aL().FarmParticle
 
@@ -75103,7 +75388,7 @@ end, true, { "SkipFlower" })
 
 Manager.EnabledTasks.flower = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dL=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b9()
+end __DARKLUA_BUNDLE_MODULES.dN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dN=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b9()
 __DARKLUA_BUNDLE_MODULES.ca()
 __DARKLUA_BUNDLE_MODULES.cb()
 __DARKLUA_BUNDLE_MODULES.ck()
@@ -75152,12 +75437,11 @@ __DARKLUA_BUNDLE_MODULES.dh()
 __DARKLUA_BUNDLE_MODULES.di()
 __DARKLUA_BUNDLE_MODULES.dj()
 __DARKLUA_BUNDLE_MODULES.dk()
-__DARKLUA_BUNDLE_MODULES.dl()
 __DARKLUA_BUNDLE_MODULES.dm()
 __DARKLUA_BUNDLE_MODULES.dn()
 __DARKLUA_BUNDLE_MODULES.dp()
-__DARKLUA_BUNDLE_MODULES.dr()
-__DARKLUA_BUNDLE_MODULES.du()
+__DARKLUA_BUNDLE_MODULES.dq()
+__DARKLUA_BUNDLE_MODULES.ds()
 __DARKLUA_BUNDLE_MODULES.dv()
 __DARKLUA_BUNDLE_MODULES.dw()
 __DARKLUA_BUNDLE_MODULES.dx()
@@ -75171,13 +75455,14 @@ __DARKLUA_BUNDLE_MODULES.dE()
 __DARKLUA_BUNDLE_MODULES.dF()
 __DARKLUA_BUNDLE_MODULES.dG()
 __DARKLUA_BUNDLE_MODULES.dH()
-__DARKLUA_BUNDLE_MODULES.dI()
 __DARKLUA_BUNDLE_MODULES.dJ()
 __DARKLUA_BUNDLE_MODULES.dK()
 __DARKLUA_BUNDLE_MODULES.dL()
+__DARKLUA_BUNDLE_MODULES.dM()
+__DARKLUA_BUNDLE_MODULES.dN()
 
 return true
-end __DARKLUA_BUNDLE_MODULES.dM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dM=v end return v.c end end end
+end __DARKLUA_BUNDLE_MODULES.dO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dO=v end return v.c end end end
 
 while not game:IsLoaded() do
 	task.wait()
@@ -75242,7 +75527,7 @@ local ClaimHive = __DARKLUA_BUNDLE_MODULES.bY()
 started_hooks = true
 __DARKLUA_BUNDLE_MODULES.b8()
 	started_tasks = true
-__DARKLUA_BUNDLE_MODULES.dM()
+__DARKLUA_BUNDLE_MODULES.dO()
 __DARKLUA_BUNDLE_MODULES.ce().Start()
 end)
 
