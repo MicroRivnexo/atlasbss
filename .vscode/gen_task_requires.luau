@@ -5,7 +5,7 @@ local fs = require("@lune/fs")
 local OUTPUT_PATH = "src/tasks/setup.luau"
 local EXCLUDED_DIRS = { old = true, utils = true }
 
-type TaskModule = { order: number, path: string }
+type TaskModule = { order: number, suffix: string, path: string }
 
 local function collect(dir: string, modules: { TaskModule })
 	for _, entry in fs.readDir(`src/{dir}`) do
@@ -15,9 +15,10 @@ local function collect(dir: string, modules: { TaskModule })
 				collect(path, modules)
 			end
 		else
-			local order = tonumber(entry:match("^(%d+)%..+%.luau$"))
+			local num, suffix = entry:match("^(%d+)([a-z]*)%..+%.luau$")
+			local order = if num then tonumber(num) else nil
 			if order then
-				table.insert(modules, { order = order, path = path:sub(1, -6) })
+				table.insert(modules, { order = order, suffix = suffix or "", path = path:sub(1, -6) })
 			end
 		end
 	end
@@ -28,16 +29,19 @@ for _, group in { "tabs", "main", "farm" } do
 	local modules: { TaskModule } = {}
 	collect(`tasks/{group}`, modules)
 	table.sort(modules, function(a, b)
-		if a.order == b.order then
-			return a.path < b.path
+		if a.order ~= b.order then
+			return a.order < b.order
 		end
-		return a.order < b.order
+		if a.suffix ~= b.suffix then
+			return a.suffix < b.suffix
+		end
+		return a.path < b.path
 	end)
 
 	table.insert(lines, `\n-- {group}`)
 	for i, module in modules do
 		local previous = modules[i - 1]
-		if previous and previous.order == module.order then
+		if previous and previous.order == module.order and previous.suffix == module.suffix then
 			error(`Duplicate task order: {previous.path}, {module.path}`)
 		end
 		table.insert(lines, string.format("require(%q)", `@s/{module.path}`))

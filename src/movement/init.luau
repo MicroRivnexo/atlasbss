@@ -273,7 +273,7 @@ const function pickup(pos: Vector3, id: number, entry: Types.Token | Types.Targe
 		else
 			stalled_frames += 1
 		end
-		if (now - last_progress > (if beam then 0.75 else 0.45) and stalled_frames >= 3) or (arrived and now - arrived >= (if beam then 0.16 else 0.05)) then
+		if (now - last_progress > 0.75 and stalled_frames >= 3) or (arrived and now - arrived >= 0.16) then
 			-- A missing acknowledgement must not stall the queue or erase the item.
 			if beam then
 				entry.RetryAt = now + 0.12
@@ -289,7 +289,7 @@ const function pickup(pos: Vector3, id: number, entry: Types.Token | Types.Targe
 		end
 		if not beam and not Context.PickupUntil and distance <= radius + math.min(3, humanoid.WalkSpeed * 0.1) then
 			-- Let a token complete its last step and acknowledge before changing direction.
-			Context.PickupUntil = now + 0.14
+			Context.PickupUntil = now + 0.28
 		end
 		-- Aim at the center when no acknowledgement has arrived yet.
 		-- The approach radius is only an ETA, not proof of collection.

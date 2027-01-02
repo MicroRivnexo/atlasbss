@@ -144,7 +144,12 @@ return function(
 			context.Priority = priority
 		end
 
-		if not Farm(context, bucket, best_pos, range_sq, background) then
+		const should_yield = if not priority
+			then function()
+				return ShouldYieldTokens(context, field)
+			end
+			else nil
+		if not Farm(context, bucket, best_pos, range_sq, background, should_yield) then
 			return false
 		end
 	end

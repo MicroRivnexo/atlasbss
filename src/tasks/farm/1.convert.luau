@@ -444,7 +444,40 @@ const function try_collect_festive_gift(): boolean
 	end
 
 	festive_skip[best] = now + 2
-	return Move(best.Position, "Festive Gift")
+	if not Move(best.Position, "Festive Gift") then
+		return false
+	end
+
+	-- Move() succeeds within 9 studs, while token pickup requires < 5 studs.
+	const root = State.Root
+	const humanoid = State.Humanoid
+	if root and humanoid and humanoid.Health > 0 then
+		local moved = false
+		const deadline = os.clock() + 0.6
+		while
+			best.Parent
+			and best.Transparency < 0.7
+			and not Context.Cancelled
+			and not Context.Cancelled2
+			and StateConfig.autofarm
+			and humanoid.Health > 0
+			and os.clock() < deadline
+		do
+			const dx = best.Position.X - root.Position.X
+			const dz = best.Position.Z - root.Position.Z
+			const dist = math.sqrt(dx * dx + dz * dz)
+			if dist < 3.5 then
+				break
+			end
+			moved = true
+			humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+			RunService.Heartbeat:Wait()
+		end
+		if moved and State.Root == root and State.Humanoid == humanoid and humanoid.Health > 0 then
+			humanoid:Move(Vector3.zero, false)
+		end
+	end
+	return true
 end
 
 const function should_convert(instant: boolean?, converting: boolean?): ("honey" | "balloon" | "wreath" | "restart")?

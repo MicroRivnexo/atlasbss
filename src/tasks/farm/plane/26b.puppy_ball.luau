@@ -15,11 +15,17 @@ const MAX_LEAD_TIME = 0.65
 const BASE_PASS_THROUGH = 4.5
 const MAX_PING_OVERSHOOT = 6
 const SWEEP_LOCK_DIST = 5
-const MIN_KICK_CONFIRM_TIME = 0.04
 const MAX_CHASE_TIME = 2.6
 const STUCK_PUSH_TIME = 0.25
 const JUMP_COOLDOWN = 0.45
 const CHASE_COOLDOWN = 0.8
+
+const function log_ball(msg: string)
+	const console = State.Console
+	if console and console.Log then
+		pcall(console.Log, "[PuppyBall] " .. msg)
+	end
+end
 
 const function get_ping(): number
 	if LocalPlayer and type(LocalPlayer.GetNetworkPing) == "function" then
@@ -64,19 +70,45 @@ const function intercept_direction(
 
 	local target = ball_pos
 	if ball_speed > 2 and dist > 1.5 then
-		const lead = math.clamp(dist / speed + ping * 0.5, 0.05, MAX_LEAD_TIME)
-		target = ball_pos + flat_vel * lead
+		const closing = -flat_vel:Dot(flat_to_ball) / dist
+		if closing > 0 then
+			-- Ball is approaching: solve exact intercept time and never aim behind ourselves.
+			const a = ball_speed * ball_speed - speed * speed
+			const b = 2 * flat_to_ball:Dot(flat_vel)
+			const c = dist * dist
+			local lead: number? = nil
+			if math.abs(a) < 0.01 then
+				if b < 0 then
+					lead = -c / b
+				end
+			else
+				const disc = b * b - 4 * a * c
+				if disc >= 0 then
+					const s = math.sqrt(disc)
+					const t1 = (-b - s) / (2 * a)
+					const t2 = (-b + s) / (2 * a)
+					if t1 > 0 then
+						lead = t1
+					elseif t2 > 0 then
+						lead = t2
+					end
+				end
+			end
+			if lead then
+				target = ball_pos + flat_vel * math.clamp(lead, 0, MAX_LEAD_TIME)
+				if (target - root_pos):Dot(flat_to_ball) < 0 then
+					target = ball_pos
+				end
+			end
+		else
+			-- Moving sideways or away: lead ahead using travel time + ping compensation.
+			const lead = math.clamp(dist / speed + ping * 0.5, 0.05, MAX_LEAD_TIME)
+			target = ball_pos + flat_vel * lead
+		end
 	end
 
 	const offset = (target - root_pos) * FLAT
-	const offset_mag = offset.Magnitude
-	if offset_mag > 0.35 then
-		const pass_through = BASE_PASS_THROUGH + math.clamp(ping * speed * 0.5, 0, MAX_PING_OVERSHOOT)
-		const through = target + offset.Unit * pass_through
-		const to_through = (through - root_pos) * FLAT
-		if to_through.Magnitude > 0.1 then
-			return to_through.Unit, dist
-		end
+	if offset.Magnitude > 0.35 then
 		return offset.Unit, dist
 	end
 	if flat_to_ball.Magnitude > 0.1 then
@@ -137,6 +169,7 @@ Manager.Add("puppy_ball", function(context)
 
 	local kicked = false
 	local swept_done = false
+	log_ball(string.format("Chasing %s (dist=%.1f)", nearest.Ball.Name, nearestd))
 	while
 		Bucket[nearest.Ball] == nearest
 		and not context.Cancelled
@@ -145,8 +178,12 @@ Manager.Add("puppy_ball", function(context)
 		and os.clock() - started_at < MAX_CHASE_TIME
 	do
 		const now = os.clock()
-		if nearest.KickCount > start_kicks and now - started_at >= MIN_KICK_CONFIRM_TIME then
+		if nearest.KickCount > start_kicks then
 			kicked = true
+			break
+		end
+		if sweep_dir and now >= sweep_until then
+			swept_done = true
 			break
 		end
 		if not can_chase(context, nearest) then
@@ -158,6 +195,7 @@ Manager.Add("puppy_ball", function(context)
 		const root_pos = root.Position
 		const ball_vel = ball.AssemblyLinearVelocity or Vector3.zero
 		const ping = get_ping()
+		const speed = math.max(humanoid.WalkSpeed, 16)
 
 		local dir, dist = intercept_direction(
 			root_pos,
@@ -170,18 +208,26 @@ Manager.Add("puppy_ball", function(context)
 
 		-- Once close to the ball, lock a straight pass-through sweep scaled by ping
 		-- (matches Atlas 1.0's run-through + short 0.8s cooldown instead of stalling).
-		if dist <= SWEEP_LOCK_DIST then
-			close_since = close_since or now
-			if not sweep_dir then
-				sweep_dir = if dir.Magnitude > 0.1 then dir else last_dir
-				sweep_until = now + 0.25 + ping
-			end
-			if now < sweep_until then
-				dir = sweep_dir
+		if sweep_dir then
+			dir = sweep_dir
+			if dist <= SWEEP_LOCK_DIST then
+				close_since = close_since or now
+				if
+					(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
+					and now - last_jump >= JUMP_COOLDOWN
+				then
+					last_jump = now
+					humanoid.Jump = true
+				end
 			else
-				swept_done = true
-				break
+				close_since = nil
 			end
+		elseif dist <= SWEEP_LOCK_DIST then
+			close_since = close_since or now
+			const pass_through = BASE_PASS_THROUGH + math.clamp(ping * speed * 0.5, 0, MAX_PING_OVERSHOOT)
+			sweep_dir = if dir.Magnitude > 0.1 then dir else last_dir
+			sweep_until = now + math.clamp(pass_through / speed, 0.18, 0.55) + ping * 0.5
+			dir = sweep_dir
 
 			if
 				(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
@@ -192,11 +238,6 @@ Manager.Add("puppy_ball", function(context)
 			end
 		else
 			close_since = nil
-			if now >= sweep_until then
-				sweep_dir = nil
-			elseif sweep_dir then
-				dir = sweep_dir
-			end
 			if ball_pos.Y - root_pos.Y > 1.8 and dist < 8 and now - last_jump >= JUMP_COOLDOWN then
 				last_jump = now
 				humanoid.Jump = true
@@ -217,11 +258,10 @@ Manager.Add("puppy_ball", function(context)
 			nearest.Ready = false
 			nearest.CooldownUntil = os.clock() + CHASE_COOLDOWN
 		end
+		log_ball(string.format("Done %s (kicked=%s, swept=%s)", nearest.Ball.Name, tostring(kicked), tostring(swept_done)))
 		return true
 	end
-	if context.Cancelled or context.Cancelled2 or humanoid.Health <= 0 then
-		humanoid:Move(Vector3.zero, false)
-	end
+	humanoid:Move(Vector3.zero, false)
 	return false
 end, true, { "NoFarm" })
 return nil

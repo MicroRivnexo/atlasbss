@@ -70,6 +70,8 @@ Manager.Add("combo", function(context, background: boolean?)
 		return true
 	end
 
-	return Farm(context, Bucket, nearest, 64, background)
+	return Farm(context, Bucket, nearest, 64, background, function()
+		return ShouldYieldTokens(context, field)
+	end)
 end, true, { "NoFarm", "NoWait" })
 return nil

@@ -87,6 +87,12 @@ const buff_tokens: { read [string]: string? } = {
 const HONEY_ID = "1472135114"
 const TREAT_ID = "2028574353"
 const TOKEN_LINK_ID = "1629547638"
+const HIVE_GIFT_IDS: { [string]: boolean } = {
+	["1874564120"] = true, -- Festive Gift
+	["2652424740"] = true, -- Festive Blessing
+	["2652364563"] = true, -- Beesmas Cheer
+	["6299503651"] = true, -- Festive Nymph Blessing
+}
 local server_tick: NumberValue? = nil
 
 const function remove_token(id: number, collected: boolean)
@@ -127,8 +133,8 @@ const function on_event(name: string, t: unknown): ...unknown
 			end
 		end
 
+		const icon_id = asset_id(icon)
 		if field_bucket and remaining > 0 then
-			const icon_id = asset_id(icon)
 			if icon_id and token_names[icon_id] == "Fetch" then
 				Items.FetchToken = { Pos = pos, Time = os.clock() }
 			end
@@ -176,7 +182,11 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 		end
 
-		if not StateConfig.hide_tokens or StateConfig.hide_honey_tokens and asset_id(icon) ~= HONEY_ID then
+		if
+			not StateConfig.hide_tokens
+			or (StateConfig.hide_honey_tokens and icon_id ~= HONEY_ID)
+			or (StateConfig.convert_festive_gift and icon_id and HIVE_GIFT_IDS[icon_id])
+		then
 			return original(name, data)
 		end
 	elseif name == "Collect" then

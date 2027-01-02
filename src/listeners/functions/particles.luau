@@ -16,6 +16,7 @@ const Hooks = StateHooks.List
 const Items = StateHooks.Items
 
 const Puffshrooms = require("@s/features/puffshrooms")
+const ShouldYieldTokens = require("@s/tasks/farm/falling/should_yield_tokens")
 const EnabledTasks = Manager.EnabledTasks
 const CancelTask1 = Manager.CancelTask1
 const CancelTask2 = Manager.CancelTask2
@@ -111,7 +112,10 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.showers = true
-			CancelTask2("showers")
+			const field = State.FieldName or FindField(data.Pos)
+			if not (field and ShouldYieldTokens(Context, field)) then
+				CancelTask2("showers")
+			end
 		end
 
 		if is_hidden("Showers") then
@@ -224,7 +228,10 @@ const function on_event(name: string, t: unknown): ...unknown
 						EnabledTasks.combococonutfield = true
 						CancelTask1("combococonutfield")
 					else
-						CancelTask2("combo")
+						const field = State.FieldName or FindField(data.Pos)
+						if not (field and ShouldYieldTokens(Context, field)) then
+							CancelTask2("combo")
+						end
 					end
 				elseif StateConfig.coconuts or StateConfig.convert_coconut_stand then
 					Coconuts[data.Pos] = {
@@ -233,7 +240,14 @@ const function on_event(name: string, t: unknown): ...unknown
 					}
 
 					EnabledTasks.coconuts = true
-					CancelTask2("coconuts")
+					const cap = Player.CoreStats.Capacity.Value
+					const convert_coconut = StateConfig.convert_coconut_stand
+						and cap > 0
+						and Player.CoreStats.Pollen.Value / cap * 100 >= StateConfig.convert_coconut_stand_at
+					const field = State.FieldName or FindField(data.Pos)
+					if convert_coconut or not (field and ShouldYieldTokens(Context, field)) then
+						CancelTask2("coconuts")
+					end
 				end
 			end
 		end

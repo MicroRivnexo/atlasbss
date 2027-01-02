@@ -7,7 +7,8 @@ return function<V>(
 	bucket: { read [Vector3]: V? },
 	target: Vector3,
 	range_sq: number,
-	disable_movement: boolean?
+	disable_movement: boolean?,
+	should_yield: (() -> boolean)?
 ): boolean
 	const root, humanoid = State.Root, State.Humanoid
 	local last = root.Position
@@ -18,6 +19,9 @@ return function<V>(
 	while true do
 		if context.Cancelled or context.Cancelled2 or not bucket[target] then
 			return false
+		end
+		if should_yield and should_yield() then
+			return true
 		end
 
 		const position = root.Position
@@ -47,6 +51,9 @@ return function<V>(
 	end
 
 	while not context.Cancelled and not context.Cancelled2 and bucket[target] do
+		if should_yield and should_yield() then
+			return true
+		end
 		if disable_movement then
 			humanoid:Move(Vector3.zero, false)
 			RunService.PreRender:Wait()

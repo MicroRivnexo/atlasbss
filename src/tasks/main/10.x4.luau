@@ -98,7 +98,7 @@ local function start()
 		if not safe(data) or not Available(token.field) then return false end
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
-		if pending ~= nil then return true end
+		if pending ~= nil then return at < pending.at + CONFIRM_TIMEOUT end
 		if (token.loadedStreak or 0) > 0 and (not st or st < 3) and X4.Available(cfg, data, used, "Loaded Dice", at, sourceRetry) < math.huge then
 			return true
 		end
@@ -158,6 +158,8 @@ Manager.Add("x4", function()
 	local field = token.field
 	local now = workspace:GetServerTimeNow()
 	if now < wake then
+		local data = Remotes.Cache()
+		if not safe(data) then status("Paused: RBC or missing data") return true end
 		if State.FieldName ~= field or State.FarmingFieldName ~= field then
 			if not Available(field) then status("Waiting for " .. field) return true end
 			Field.Set(field, true)
@@ -174,7 +176,34 @@ Manager.Add("x4", function()
 	wake = now + 0.4
 	local stacks, left = X4.Read(Remotes.GetBuffTile(field .. " Boost"), now)
 	if not stacks then
-		if pending then token.skipConvert = true State.Context.SkipConvert = true end
+		if pending then
+			if X4.Confirmed(pending, data) then
+				local confirmedName = pending.name
+				unconfirmed[confirmedName] = 0
+				sourceRetry[confirmedName] = nil
+				log("Confirmed " .. confirmedName)
+				pending = nil
+				blockedUntil = now + (if confirmedName == "Field Dice" then 0.25 else 0.5)
+				token.skipConvert = false
+			elseif now - pending.at >= CONFIRM_TIMEOUT then
+				local failedName = pending.name
+				local count = (unconfirmed[failedName] or 0) + 1
+				unconfirmed[failedName] = count
+				local waitSec = if count >= 3 then 120 else math.min(60, 15 * 2 ^ (count - 1))
+				sourceRetry[failedName] = now + waitSec
+				blockedUntil = math.max(blockedUntil, now + 15)
+				pending = nil
+				token.skipConvert = false
+				log(string.format("No confirmation for %s (attempt %d) — cooling down %ds", failedName, count, waitSec))
+				status("Unconfirmed " .. failedName .. " (" .. waitSec .. "s)")
+				return "farm"
+			else
+				token.skipConvert = true
+				State.Context.SkipConvert = true
+			end
+		else
+			token.skipConvert = false
+		end
 		status("Waiting for boost timer")
 		return "farm"
 	end
@@ -217,7 +246,7 @@ Manager.Add("x4", function()
 			local confirmedName = pending.name
 			log("Confirmed " .. confirmedName)
 			pending = nil
-			blockedUntil = math.max(blockedUntil, now + (if confirmedName == "Field Dice" then 0.25 else 0.5))
+			blockedUntil = now + (if confirmedName == "Field Dice" then 0.25 else 0.5)
 		elseif now - pending.at >= CONFIRM_TIMEOUT then
 			local failedName = pending.name
 			local count = (unconfirmed[failedName] or 0) + 1
@@ -279,7 +308,9 @@ Manager.Add("x4", function()
 	end
 	pending = { name = name, at = at, last = fresh.PlayerActiveTimes[name] or 0, count = fresh.Eggs[X4.Sources[name].egg] }
 	used[name] = (used[name] or 0) + 1
-	blockedUntil = at + X4.Sources[name].cooldown + 0.5
+	local prevGlitterUntil = glitterUntil
+	local sendCooldown = if name == "Glitter" then 5 else X4.Sources[name].cooldown + 0.5
+	blockedUntil = at + sendCooldown
 	token.skipConvert = true
 	State.Context.SkipConvert = true
 	if name == "Glitter" then glitterUntil = at + X4.Sources.Glitter.cooldown + 0.5 end
@@ -289,7 +320,9 @@ Manager.Add("x4", function()
 	if not ok or result == false then
 		pending = nil
 		sourceRetry[name] = at + 15
-		blockedUntil = math.max(blockedUntil, at + 15)
+		if name == "Glitter" then glitterUntil = prevGlitterUntil end
+		blockedUntil = at + 1.5
+		token.skipConvert = holdConvert
 		log("Request failed for " .. name .. " — retrying in 15s")
 		if run == token then
 			status(prefix .. "Failed " .. name .. " (15s)")

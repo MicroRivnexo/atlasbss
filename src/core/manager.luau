@@ -140,6 +140,10 @@ const function CancelTask2(name: string)
 			and (beam or token or t2.Name == "overlap") then
 			return
 		end
+		if (name == "showers" or name == "coconuts" or name == "combo")
+			and token and Context.PickupUntil and os.clock() < Context.PickupUntil then
+			return
+		end
 	end
 
 	if t2 and prio and not Context.Avoid and prio < (Context.Priority or t2.Priority) then

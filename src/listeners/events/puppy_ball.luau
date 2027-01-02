@@ -10,13 +10,17 @@ const Balls = Items.PuppyBall
 
 const FLAT = Vector3.new(1, 0, 1)
 const TOUCH_RANGE = 5.5
+const MAX_TOUCH_HEIGHT = 7.5
+const LATE_TOUCH_WINDOW = 0.25
+const LATE_TOUCH_RANGE = 12
+const KICK_DEBOUNCE = 0.35
 const KICK_GAIN = 2
 const HIT_CHANGE = 7
 const TRAIL_RATE = 8
 const ROLL_SLOWDOWN = 18
 const FETCH_RANGE = 45
 const FETCH_TIME = 20
-const REPLICATE_WAIT = 0.6
+const REPLICATE_WAIT = 1.5
 const DEFAULT_COOLDOWN = 0.8
 
 const function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
@@ -57,6 +61,9 @@ const function log_ball(msg: string)
 end
 
 const function watch(ball: BasePart)
+	if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or not ball.Parent or Balls[ball] then
+		return
+	end
 	const data = {
 		Ball = ball,
 		Ready = true,
@@ -71,14 +78,15 @@ const function watch(ball: BasePart)
 	Manager.CancelTask2("puppy_ball")
 	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
-	local peak = 0
+	const initial_vel = (ball.AssemblyLinearVelocity or Vector3.zero) * FLAT
+	local peak = initial_vel.Magnitude
 	local touched = 0
-	local trail = Vector3.zero
-	local prev_vel = Vector3.zero
+	local trail = initial_vel
+	local prev_vel = initial_vel
 
-	while Balls[ball] == data and ball.Parent ~= nil and Listeners.Get("puppy_ball1") do
+	while Balls[ball] == data and ball.Parent ~= nil and StateConfig.puppy_ball and Listeners.Get("puppy_ball1") do
 		const dt = RunService.Heartbeat:Wait()
-		if Balls[ball] ~= data or not ball.Parent then
+		if Balls[ball] ~= data or not ball.Parent or not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") then
 			break
 		end
 
@@ -93,7 +101,8 @@ const function watch(ball: BasePart)
 		const root = State.Root
 		const offset = if root then (ball.Position - root.Position) * FLAT else Vector3.zero
 		const dist = offset.Magnitude
-		if root and dist < TOUCH_RANGE then
+		const dy = if root then math.abs(ball.Position.Y - root.Position.Y) else math.huge
+		if root and dist < TOUCH_RANGE and dy <= MAX_TOUCH_HEIGHT then
 			touched = now
 			data.LastTouchedAt = now
 		end
@@ -106,13 +115,18 @@ const function watch(ball: BasePart)
 		if kicked_event then
 			peak = speed
 			const moving_toward = is_toward_player(ball.Position, velocity)
-			if moving_toward and dist >= TOUCH_RANGE then
+			if moving_toward and dist >= TOUCH_RANGE and now > data.LastKickAt then
 				-- Bounced/hit back toward us: re-engage immediately.
 				data.Ready = true
 				data.CooldownUntil = 0
 				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
-			elseif not moving_toward and touched == now then
+			elseif
+				not moving_toward
+				and touched > 0
+				and (touched == now or (now - touched <= LATE_TOUCH_WINDOW and dist < LATE_TOUCH_RANGE))
+				and now - data.LastKickAt >= KICK_DEBOUNCE
+			then
 				-- Confirmed our kick launched the ball away from us.
 				data.KickCount += 1
 				data.LastKickAt = now
@@ -126,7 +140,7 @@ const function watch(ball: BasePart)
 		-- Atlas 1.0-style safety: always re-engage once the short cooldown expires
 		-- (or earlier if the ball is heading back toward us / stopped far away).
 		if not data.Ready then
-			const bounced_back = speed > 2 and is_toward_player(ball.Position, velocity) and dist >= TOUCH_RANGE
+			const bounced_back = speed > 2 and is_toward_player(ball.Position, velocity) and dist >= TOUCH_RANGE and now > data.LastKickAt
 			if now >= data.CooldownUntil or bounced_back then
 				data.Ready = true
 				data.CooldownUntil = 0
@@ -144,7 +158,7 @@ const function watch(ball: BasePart)
 end
 
 const function try_attach(instance: Instance)
-	if not is_puppy_ball(instance) or Balls[instance] then
+	if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or not is_puppy_ball(instance) or Balls[instance] then
 		return
 	end
 	if is_own(instance) then
@@ -154,9 +168,9 @@ const function try_attach(instance: Instance)
 
 	-- Roblox can fire ChildAdded before the server-replicated Position leaves (0, 0, 0).
 	const deadline = os.clock() + REPLICATE_WAIT
-	while instance.Parent ~= nil and os.clock() < deadline and Listeners.Get("puppy_ball1") do
+	while instance.Parent ~= nil and os.clock() < deadline and StateConfig.puppy_ball and Listeners.Get("puppy_ball1") do
 		RunService.Heartbeat:Wait()
-		if Balls[instance] then
+		if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or Balls[instance] then
 			return
 		end
 		if is_own(instance) then
