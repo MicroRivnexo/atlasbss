@@ -53962,7 +53962,7 @@ __DARKLUA_BUNDLE_MODULES.bE(),
 __DARKLUA_BUNDLE_MODULES.bF() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bG=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #7871dd6"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #de269d1"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ai()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -61776,6 +61776,512 @@ return {
 	GetCooldown = GetCooldown,
 }
 end __DARKLUA_BUNDLE_MODULES.cq=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cq if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cq=v end return v.c end end do local function __modImpl()
+local State = __DARKLUA_BUNDLE_MODULES.f()
+local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
+local Config = __DARKLUA_BUNDLE_MODULES.h()
+
+local ReplicatedStorage = game:GetService"ReplicatedStorage"
+local SecureCall = __DARKLUA_BUNDLE_MODULES.c()
+local Remotes = __DARKLUA_BUNDLE_MODULES.d()
+local Movement = __DARKLUA_BUNDLE_MODULES.aL()
+
+local STACK_COOLDOWN = 60
+local DISCARD_COOLDOWN = 10
+
+local next_stack = 0
+local next_discard = 0
+local discard_revision = 0
+local stack_revision = 0
+
+local function bump_discard_revision()
+	discard_revision += 1
+end
+
+local function bump_stack_revision()
+	stack_revision += 1
+end
+
+Config.OnChange("autofarm", function()
+	bump_discard_revision()
+	bump_stack_revision()
+end)
+Config.OnChange("stacker_discard", bump_discard_revision)
+Config.OnChange("discard_stickers", bump_discard_revision)
+Config.OnChange("stacker", bump_stack_revision)
+Config.OnChange("stacker_tickets", bump_stack_revision)
+Config.OnChange("stacker_stickers", bump_stack_revision)
+
+local function ResetTimers()
+	next_stack = 0
+	next_discard = 0
+	bump_discard_revision()
+	bump_stack_revision()
+end
+
+local function is_protected(name: string): boolean
+	return string.find(name, "Star Sign", 1, true) ~= nil or string.find(name, "Cub Skin", 1, true) ~= nil
+end
+
+local function has_any_selected(map: { [string]: boolean? }): boolean
+	for _, enabled in map do
+		if enabled then
+			return true
+		end
+	end
+	return false
+end
+
+local function get_sticker_stack_module(): any
+	return require(ReplicatedStorage.StickerStack) :: any
+end
+
+local function move_to_stacker(): boolean
+	local toy = workspace.Toys:FindFirstChild"Sticker Stack"
+local platform = if toy then toy:FindFirstChild"Platform"else nil
+	if not toy or not platform or not platform:IsA"BasePart"then
+		return false
+	end
+
+return Movement.Move(platform.Position, "Sticker Stack")
+end
+
+local function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, string?)
+	local tile = if Remotes.GetBuffTile then Remotes.GetBuffTile"Sticker Stack"else nil
+	if tile ~= nil then
+		local now = workspace:GetServerTimeNow()
+		local start = tile.TimerStart
+		local dur = tile.TimerDur
+		if
+			type(start) == "number"
+			and start == start
+			and type(dur) == "number"
+			and dur == dur
+			and dur > 0
+			and now >= start
+			and now - start >= dur
+		then
+
+else
+			return true, "Sticker Stack buff already active"
+		end
+	elseif Remotes.GetBuffInfo and Remotes.GetBuffInfo"Sticker Stack"~= nil then
+		return true, "Sticker Stack buff already active"
+	end
+
+if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
+		local cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
+		if not cd_ok or type(off_cd) ~= "boolean" then
+			return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
+		end
+		if not off_cd then
+			return true, "Sticker Stack is on cooldown"
+		end
+	end
+
+return false, nil
+end
+
+local function sticker_identity(sticker: any): string?
+	if (type(sticker) ~= "table" and type(sticker) ~= "userdata") or type(sticker.GetIDString) ~= "function" then
+		return nil
+	end
+	local ok, id = pcall(SecureCall, sticker.GetIDString, ReplicatedStorage.StickerStack, sticker)
+	if not ok or type(id) ~= "string" or id == "" then
+		return nil
+	end
+	local creation = if type(sticker.CreationID) == "number" then tostring(sticker.CreationID) else ""
+	local random = if type(sticker.RandomID) == "number" then tostring(sticker.RandomID) else ""
+	return `{id}:{creation}:{random}`
+end
+
+local function find_matching_sticker(files: { any }, target: any): any?
+	if table.find(files, target) then
+		return target
+	end
+	local target_id = sticker_identity(target)
+	if not target_id then
+		return nil
+	end
+	for _, candidate in files do
+		if sticker_identity(candidate) == target_id then
+			return candidate
+		end
+	end
+	return nil
+end
+
+local function can_continue_stack(
+	rev: number,
+	profile: string,
+	ctx: any,
+	is_tickets: boolean,
+	sticker_map_ref: { [string]: boolean? }?,
+	sticker_name: string?,
+	stack_mod: any?
+): boolean
+	if
+		not State.Active
+		or not StateConfig.autofarm
+		or not StateConfig.stacker
+		or ctx.Cancelled
+		or stack_revision ~= rev
+		or State.ActiveConfig ~= profile
+		or State.Humanoid.Health <= 0
+		or State.Bees < 15
+	then
+		return false
+	end
+
+local fresh_data = Remotes.Cache() :: any
+	local stack_active = is_sticker_stack_active(fresh_data, stack_mod)
+	if stack_active then
+		return false
+	end
+	if is_tickets then
+		return StateConfig.stacker_tickets == true
+			and type(fresh_data.Eggs) == "table"
+			and (fresh_data.Eggs.Ticket or 0) >= 25
+	end
+
+return sticker_map_ref ~= nil
+		and StateConfig.stacker_stickers == sticker_map_ref
+		and sticker_name ~= nil
+		and sticker_map_ref[sticker_name] == true
+		and not is_protected(sticker_name)
+end
+
+local function is_sticker_discardable(sticker: any): (boolean, string?)
+	if type(sticker) ~= "table" and type(sticker) ~= "userdata" then
+		return false, "invalid sticker object"
+	end
+
+if type(sticker.GetCosmeticType) == "function" then
+		local ok, cosmetic = pcall(SecureCall, sticker.GetCosmeticType, ReplicatedStorage.StickerStack, sticker)
+		if not ok then
+			return false, `failed to read cosmetic type: {tostring(cosmetic)}`
+		end
+		if type(cosmetic) ~= "string" or cosmetic == "" then
+			return false, "invalid cosmetic type"
+		end
+		if is_protected(cosmetic) then
+			return false, "protected cosmetic"
+		end
+	end
+
+if type(sticker.IsPlaced) == "function" then
+		local ok, placed = pcall(SecureCall, sticker.IsPlaced, ReplicatedStorage.StickerStack, sticker)
+		if not ok or type(placed) ~= "boolean" then
+			return false, "could not verify placement state"
+		end
+		if placed then
+			return false, "placed"
+		end
+		if sticker.CanvasID ~= nil and sticker.CanvasID ~= 0 then
+			return false, "conflicting placement data"
+		end
+		return true, nil
+	elseif sticker.CanvasID ~= nil then
+		if sticker.CanvasID ~= 0 then
+			return false, "placed or invalid CanvasID"
+		end
+		return true, nil
+	end
+
+return false, "unknown placement state"
+end
+
+local function Stack(): boolean
+	if
+		not State.Active
+		or not StateConfig.autofarm
+		or not StateConfig.stacker
+		or State.Context.Cancelled
+		or State.Humanoid.Health <= 0
+		or State.Bees < 15
+		or os.clock() < next_stack
+	then
+		return false
+	end
+
+local data = Remotes.Cache() :: any
+	local console = assert(State.Console)
+	local mod_ok, stack_mod = pcall(get_sticker_stack_module)
+	local safe_mod = if mod_ok and stack_mod then stack_mod else nil
+
+local stack_active, stack_reason = is_sticker_stack_active(data, safe_mod)
+	if stack_active then
+		if stack_reason and stack_reason ~= "Sticker Stack buff already active" then
+			console.Warn("Sticker Stacker skipped:", stack_reason)
+		end
+		return false
+	end
+
+next_stack = os.clock() + STACK_COOLDOWN
+	local rev = stack_revision
+	local profile = State.ActiveConfig
+	local ctx = State.Context
+	local sticker_map_ref = StateConfig.stacker_stickers
+
+if type(sticker_map_ref) == "table" and has_any_selected(sticker_map_ref) then
+		local files_ok = false
+		local files: any
+if safe_mod then
+			files_ok, files = pcall(SecureCall, safe_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
+		end
+		if not safe_mod or not files_ok or type(files) ~= "table" then
+			console.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
+return false
+		end
+
+local had_uncertain = false
+		for _, file in files do
+			if
+				not State.Active
+				or not StateConfig.autofarm
+				or not StateConfig.stacker
+				or ctx.Cancelled
+				or stack_revision ~= rev
+				or State.ActiveConfig ~= profile
+			then
+				return false
+			end
+			if type(file) ~= "table" and type(file) ~= "userdata" then
+				had_uncertain = true
+				continue
+			end
+			if type(file.GetTypeName) ~= "function" then
+				had_uncertain = true
+				continue
+			end
+			local name_ok, type_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
+			if not name_ok or type(type_name) ~= "string" then
+				had_uncertain = true
+				continue
+			end
+			if not is_protected(type_name) and sticker_map_ref[type_name] then
+				local discardable, skip_reason = is_sticker_discardable(file)
+				if discardable then
+					if not move_to_stacker() then
+						console.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+					end
+					if not can_continue_stack(rev, profile, ctx, false, sticker_map_ref, type_name, safe_mod) then
+						console.Warn("Sticker Stacker aborted after move:", type_name)
+						return false
+					end
+					local re_name_ok, fresh_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
+					if not re_name_ok or fresh_name ~= type_name then
+						console.Warn"Sticker Stacker aborted: sticker type changed after move"
+return false
+					end
+					local re_ok, re_reason = is_sticker_discardable(file)
+					if not re_ok then
+						console.Warn("Sticker Stacker aborted before activate:", type_name, tostring(re_reason))
+						return false
+					end
+					local re_files_ok, fresh_files = pcall(
+						SecureCall,
+						safe_mod.GetDonatableStickerFiles,
+						ReplicatedStorage.StickerStack,
+						Remotes.Cache() :: any
+					)
+					local fresh_file = if re_files_ok and type(fresh_files) == "table"
+						then find_matching_sticker(fresh_files, file)
+						else nil
+					if not fresh_file then
+						console.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", type_name)
+						return false
+					end
+					if fresh_file ~= file then
+						local match_name_ok, match_name = pcall(SecureCall, fresh_file.GetTypeName, ReplicatedStorage.StickerStack, fresh_file)
+						local match_ok, match_reason = is_sticker_discardable(fresh_file)
+						if not match_name_ok or match_name ~= type_name or not match_ok then
+							console.Warn("Sticker Stacker aborted: matched sticker invalid:", type_name, tostring(match_reason))
+							return false
+						end
+					end
+					console.Status(nil, `Activating Sticker Stacker ({type_name})`)
+					console.Log(`Activating Sticker Stacker ({type_name})`)
+					local act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, fresh_file)
+					if not act_ok or act_res == false then
+						console.Warn("Sticker Stacker activate failed:", type_name, tostring(act_res))
+						return false
+					end
+					return true
+				elseif skip_reason ~= "placed" and skip_reason ~= "protected cosmetic" then
+					had_uncertain = true
+				end
+			end
+		end
+
+if had_uncertain then
+			console.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
+return false
+		end
+	end
+
+if can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
+		if not move_to_stacker() then
+			console.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+		end
+		if not can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
+			console.Warn"Sticker Stacker aborted after move: Tickets"
+return false
+		end
+		console.Status(nil, "Activating Sticker Stacker (Tickets)")
+		console.Log"Activating Sticker Stacker (Tickets)"
+local act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, "Tickets")
+		if not act_ok or act_res == false then
+			console.Warn("Sticker Stacker activate failed: Tickets", tostring(act_res))
+			return false
+		end
+		return true
+	end
+
+return false
+end
+
+local function can_continue_discard(
+	rev: number,
+	profile: string,
+	ctx: any,
+	map_ref: { [string]: boolean? },
+	snapshot: { [string]: boolean? },
+	name: string?
+): boolean
+	if
+		not State.Active
+		or not StateConfig.autofarm
+		or not StateConfig.stacker_discard
+		or State.Humanoid.Health <= 0
+		or State.Context ~= ctx
+		or ctx.Cancelled
+		or discard_revision ~= rev
+		or State.ActiveConfig ~= profile
+		or StateConfig.discard_stickers ~= map_ref
+	then
+		return false
+	end
+	if name ~= nil then
+		return not is_protected(name) and snapshot[name] == true and map_ref[name] == true
+	end
+	return true
+end
+
+local function Discard(): boolean
+	if not State.Active or not StateConfig.autofarm or not StateConfig.stacker_discard or State.Context.Cancelled or os.clock() < next_discard then
+		return false
+	end
+
+local map_ref = StateConfig.discard_stickers
+	if type(map_ref) ~= "table" or not has_any_selected(map_ref) then
+		local notify = State.Notify
+		if notify then
+			notify("Auto Delete Stickers", "No stickers selected")
+		end
+		Config.Set("stacker_discard", false)
+		return false
+	end
+
+next_discard = os.clock() + DISCARD_COOLDOWN
+	local stickers = (Remotes.Cache() :: any).Stickers
+	if not stickers then
+		return false
+	end
+
+local rev = discard_revision
+	local profile = State.ActiveConfig
+	local ctx = State.Context
+	local snapshot = table.clone(map_ref)
+	local console = assert(State.Console)
+	local discarded = false
+
+local sources = {
+		{ Label = "sticker", Key = "Book", List = stickers.Book },
+		{ Label = "inbox sticker", Key = "Inbox", List = stickers.Inbox },
+	}
+	local visited: { [any]: boolean? } = {}
+
+for _, source in sources do
+		if type(source.List) ~= "table" then
+			continue
+		end
+		local list_snapshot = table.clone(source.List)
+		for _, sticker in list_snapshot do
+			if visited[sticker] then
+				continue
+			end
+			visited[sticker] = true
+
+if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
+				return discarded
+			end
+
+if type(sticker) ~= "table" and type(sticker) ~= "userdata" then
+				continue
+			end
+			if type(sticker.GetTypeName) ~= "function" then
+				continue
+			end
+
+local ok, name = pcall(SecureCall, sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
+			if not ok then
+				console.Warn("Sticker discard aborted: failed to read sticker type:", name)
+				return discarded
+			end
+
+if type(name) ~= "string" then
+				continue
+			end
+
+if not can_continue_discard(rev, profile, ctx, map_ref, snapshot, name) then
+				if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
+					return discarded
+				end
+				continue
+			end
+
+local discardable, skip_reason = is_sticker_discardable(sticker)
+			if not discardable then
+				if skip_reason and skip_reason ~= "placed" and skip_reason ~= "protected cosmetic" then
+					console.Warn("Sticker discard skipped:", name, skip_reason)
+				end
+				continue
+			end
+
+if not can_continue_discard(rev, profile, ctx, map_ref, snapshot, name) then
+				if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
+					return discarded
+				end
+				continue
+			end
+
+local fresh = (Remotes.Cache() :: any).Stickers
+			local list = fresh and fresh[source.Key]
+			if type(list) ~= "table" or not table.find(list, sticker) then
+				continue
+			end
+			console.Log(`Discarding {source.Label}:`, name)
+			Remotes.Event.StickerDiscard(sticker)
+			discarded = true
+			task.wait(0.25)
+
+if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
+				return discarded
+			end
+		end
+	end
+
+return discarded
+end
+
+return {
+	Stack = Stack,
+	Discard = Discard,
+	ResetTimers = ResetTimers,
+}
+end __DARKLUA_BUNDLE_MODULES.cr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cr=v end return v.c end end do local function __modImpl()
 
 local sources = {
 	["Loaded Dice"] = { egg = "LoadedDice", limit = "x4_loaded", max = 100, cooldown = 3 },
@@ -61906,7 +62412,7 @@ return {
 	HasSource = hasSource,
 	Available = available,
 }
-end __DARKLUA_BUNDLE_MODULES.cr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cr=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cs=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cs if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cs=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -61914,7 +62420,8 @@ local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local Available = __DARKLUA_BUNDLE_MODULES.cn()
 local Toys = __DARKLUA_BUNDLE_MODULES.cq()
-local X4 = __DARKLUA_BUNDLE_MODULES.cr()
+local Stickers = __DARKLUA_BUNDLE_MODULES.cr()
+local X4 = __DARKLUA_BUNDLE_MODULES.cs()
 local cfg = Config.State
 local CONFIRM_TIMEOUT = 20
 local used, retry, sourceRetry, unconfirmed = {}, {}, {}, {}
@@ -62144,17 +62651,38 @@ if stacks == 0 then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
-	if not currentlyOnField then status(prefix .. "Returning to field") return "farm" end
+	if (cfg.stacker or cfg.stacker_discard) and not holdConvert and not pending and not keepBias
+		and not State.Context.SkipConvert and not State.Context.Passive and not Remotes.IsPlayerFrozen() then
+		if cfg.stacker and Stickers.Stack() then
+			wake = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+		if cfg.stacker_discard and Stickers.Discard() then
+			wake = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+	end
+	if not valid(token, character, root) then return true end
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
-	if not name then status(prefix .. reason) return "farm" end
+	if not name then
+		status(prefix .. (if currentlyOnField then reason else "Returning to field"))
+		return "farm"
+	end
+
+local canUseOffField = name == "Field Dice" and (token.loadedStreak or 0) == 0
+	if not currentlyOnField and not canUseOffField then
+		status(prefix .. "Returning to field")
+		return "farm"
+	end
 
 local fresh = Remotes.Cache()
 	if not safe(fresh) or not Available(field) or Remotes.IsPlayerFrozen() then return "farm" end
 	local tile = Remotes.GetBuffTile(field .. " Boost")
 	local at = workspace:GetServerTimeNow()
 	local level, remaining = X4.Read(tile, at)
+	local stillOnField = onField(field, root)
 	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil, sourceRetry) ~= name
-		or not valid(token, character, root) or not onField(field, root) or pending or at < blockedUntil then
+		or not valid(token, character, root) or (not stillOnField and not canUseOffField) or pending or at < blockedUntil then
 		return "farm"
 	end
 	pending = { name = name, at = at, last = fresh.PlayerActiveTimes[name] or 0, count = fresh.Eggs[X4.Sources[name].egg] }
@@ -62239,7 +62767,7 @@ end)
 
 sync()
 return true
-end __DARKLUA_BUNDLE_MODULES.cs=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cs if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cs=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.ct=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ct if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ct=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -63416,7 +63944,7 @@ Config.OnChange("anomalies_sunflower", refresh)
 Config.OnChange("anomalies_rose", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.ct=function()local v=__DARKLUA_BUNDLE_MODULES.cache.ct if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ct=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cu=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cu if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cu=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -63905,7 +64433,7 @@ refresh()
 Config.OnChange("crab", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cu=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cu if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cu=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cv=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -64331,7 +64859,7 @@ if
 return true
 end)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cv=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cw=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -64512,7 +65040,7 @@ if field then
 return true
 end)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cw=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.cx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cx=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
@@ -64540,7 +65068,7 @@ end)
 
 Manager.EnabledTasks.interrupt = StateConfig.scorching or StateConfig.pop_star or StateConfig.gummy_star or nil
 return nil
-end __DARKLUA_BUNDLE_MODULES.cx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cx=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cy=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -64680,7 +65208,7 @@ end
 Config.OnChange("combo", refresh)
 Config.OnChange("combo_field", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cy=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cz=v end return v.c end end do local function __modImpl()
 
 local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eO }? } = {
 	Blue = {
@@ -64707,7 +65235,7 @@ local presets: { [string]: { NectarPreset__DARKLUA_TYPE_eO }? } = {
 }
 
 return presets
-end __DARKLUA_BUNDLE_MODULES.cz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cz=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cA=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Field = __DARKLUA_BUNDLE_MODULES.j()
 local GetPlanters = __DARKLUA_BUNDLE_MODULES.d()
@@ -64849,7 +65377,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.cA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cA=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cB=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Values = __DARKLUA_BUNDLE_MODULES.h().Values
 
@@ -64991,7 +65519,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.cB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cB=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cC=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Values = __DARKLUA_BUNDLE_MODULES.h().Values
 
@@ -65091,7 +65619,7 @@ return {
 	Harvest = Harvest,
 	Plant = Plant,
 }
-end __DARKLUA_BUNDLE_MODULES.cC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cC=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cD=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -65109,12 +65637,12 @@ local Quests = __DARKLUA_BUNDLE_MODULES.y()
 local QuestPlanters = __DARKLUA_BUNDLE_MODULES.ci()
 
 local Nectars = __DARKLUA_BUNDLE_MODULES.bw()
-local NectarPresets = __DARKLUA_BUNDLE_MODULES.cz()
+local NectarPresets = __DARKLUA_BUNDLE_MODULES.cA()
 
 local methods: { [string]: Method__DARKLUA_TYPE_eQ? } = {
-	Nectar = __DARKLUA_BUNDLE_MODULES.cA(),
-	Cycles = __DARKLUA_BUNDLE_MODULES.cB(),
-	Manual = __DARKLUA_BUNDLE_MODULES.cC(),
+	Nectar = __DARKLUA_BUNDLE_MODULES.cB(),
+	Cycles = __DARKLUA_BUNDLE_MODULES.cC(),
+	Manual = __DARKLUA_BUNDLE_MODULES.cD(),
 }
 
 local CHECK_INTERVAL = 1
@@ -65241,7 +65769,7 @@ end
 
 refresh()
 return nil
-end __DARKLUA_BUNDLE_MODULES.cD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cD=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cE=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 
@@ -65417,7 +65945,7 @@ Config.OnChange("quest_claim", refresh)
 Config.OnProfileChange(refresh)
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cE=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cF=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -65497,7 +66025,7 @@ refresh()
 Config.OnChange("vicious", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cF=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cG=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -65689,7 +66217,7 @@ refresh()
 Config.OnChange("mondo", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cG=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cH=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -65930,7 +66458,7 @@ refresh()
 Config.OnChange("king_beetle", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cH=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cI=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -66391,7 +66919,7 @@ refresh()
 Config.OnChange("tunnel_bear", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cI=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cJ=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Remotes = __DARKLUA_BUNDLE_MODULES.d()
@@ -66431,7 +66959,7 @@ local ready = math.max(bears // 1, 1)
 	local next_bear = FormatTime((ready + 1 - bears) * cooldown.Value)
 	notify(NAME, `Gingerbread Bears ready: {ready}\nNext one in {next_bear}`)
 end
-end __DARKLUA_BUNDLE_MODULES.cJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cJ=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cK=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -66709,10 +67237,10 @@ Config.OnChange("windshrine_item", function(value, _, loaded)
 	recheck()
 end)
 
-Config.OnChange("check_gingerbread_house", __DARKLUA_BUNDLE_MODULES.cJ())
+Config.OnChange("check_gingerbread_house", __DARKLUA_BUNDLE_MODULES.cK())
 
 return nil
-end __DARKLUA_BUNDLE_MODULES.cK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cK=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cL=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -66853,7 +67381,7 @@ refresh()
 Config.OnChange("windy", refresh)
 Config.OnChange("vials_donate", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cL=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.cM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cM=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local _=__DARKLUA_BUNDLE_MODULES.h()
 .State
 
@@ -66959,7 +67487,7 @@ return {
 	Equip = Equip,
 
 }
-end __DARKLUA_BUNDLE_MODULES.cM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cM=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cN=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -66967,7 +67495,7 @@ local State = __DARKLUA_BUNDLE_MODULES.f()
 local Cache = __DARKLUA_BUNDLE_MODULES.d()
 .Cache
 local Toys = __DARKLUA_BUNDLE_MODULES.cq()
-local Equip = __DARKLUA_BUNDLE_MODULES.cM().Equip
+local Equip = __DARKLUA_BUNDLE_MODULES.cN().Equip
 local GummyLeave = __DARKLUA_BUNDLE_MODULES.aL().GummyLeave
 
 local NAME = "Honey Wreath"
@@ -67021,7 +67549,7 @@ end, nil, { "Passive" })
 return {
 	Ready = Ready,
 }
-end __DARKLUA_BUNDLE_MODULES.cN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cN=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cO=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -67615,7 +68143,7 @@ refresh()
 Config.OnChange("ant", refresh)
 Config.OnChange("autofarm", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cO=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cP=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Context = State.Context
@@ -67743,7 +68271,7 @@ end
 refresh()
 Config.OnChange("roboparty", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cP=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.cQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cQ=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -67902,519 +68430,13 @@ refresh()
 Config.OnChange("badges", refresh)
 Config.OnChange("badges_claim", refresh)
 return nil
-end __DARKLUA_BUNDLE_MODULES.cQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cQ=v end return v.c end end do local function __modImpl()
-local State = __DARKLUA_BUNDLE_MODULES.f()
-local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
-local Config = __DARKLUA_BUNDLE_MODULES.h()
-
-local ReplicatedStorage = game:GetService"ReplicatedStorage"
-local SecureCall = __DARKLUA_BUNDLE_MODULES.c()
-local Remotes = __DARKLUA_BUNDLE_MODULES.d()
-local Movement = __DARKLUA_BUNDLE_MODULES.aL()
-
-local STACK_COOLDOWN = 60
-local DISCARD_COOLDOWN = 10
-
-local next_stack = 0
-local next_discard = 0
-local discard_revision = 0
-local stack_revision = 0
-
-local function bump_discard_revision()
-	discard_revision += 1
-end
-
-local function bump_stack_revision()
-	stack_revision += 1
-end
-
-Config.OnChange("autofarm", function()
-	bump_discard_revision()
-	bump_stack_revision()
-end)
-Config.OnChange("stacker_discard", bump_discard_revision)
-Config.OnChange("discard_stickers", bump_discard_revision)
-Config.OnChange("stacker", bump_stack_revision)
-Config.OnChange("stacker_tickets", bump_stack_revision)
-Config.OnChange("stacker_stickers", bump_stack_revision)
-
-local function ResetTimers()
-	next_stack = 0
-	next_discard = 0
-	bump_discard_revision()
-	bump_stack_revision()
-end
-
-local function is_protected(name: string): boolean
-	return string.find(name, "Star Sign", 1, true) ~= nil or string.find(name, "Cub Skin", 1, true) ~= nil
-end
-
-local function has_any_selected(map: { [string]: boolean? }): boolean
-	for _, enabled in map do
-		if enabled then
-			return true
-		end
-	end
-	return false
-end
-
-local function get_sticker_stack_module(): any
-	return require(ReplicatedStorage.StickerStack) :: any
-end
-
-local function move_to_stacker(): boolean
-	local toy = workspace.Toys:FindFirstChild"Sticker Stack"
-local platform = if toy then toy:FindFirstChild"Platform"else nil
-	if not toy or not platform or not platform:IsA"BasePart"then
-		return false
-	end
-
-return Movement.Move(platform.Position, "Sticker Stack")
-end
-
-local function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, string?)
-	local tile = if Remotes.GetBuffTile then Remotes.GetBuffTile"Sticker Stack"else nil
-	if tile ~= nil then
-		local now = workspace:GetServerTimeNow()
-		local start = tile.TimerStart
-		local dur = tile.TimerDur
-		if
-			type(start) == "number"
-			and start == start
-			and type(dur) == "number"
-			and dur == dur
-			and dur > 0
-			and now >= start
-			and now - start >= dur
-		then
-
-else
-			return true, "Sticker Stack buff already active"
-		end
-	elseif Remotes.GetBuffInfo and Remotes.GetBuffInfo"Sticker Stack"~= nil then
-		return true, "Sticker Stack buff already active"
-	end
-
-if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
-		local cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
-		if not cd_ok or type(off_cd) ~= "boolean" then
-			return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
-		end
-		if not off_cd then
-			return true, "Sticker Stack is on cooldown"
-		end
-	end
-
-return false, nil
-end
-
-local function sticker_identity(sticker: any): string?
-	if (type(sticker) ~= "table" and type(sticker) ~= "userdata") or type(sticker.GetIDString) ~= "function" then
-		return nil
-	end
-	local ok, id = pcall(SecureCall, sticker.GetIDString, ReplicatedStorage.StickerStack, sticker)
-	if not ok or type(id) ~= "string" or id == "" then
-		return nil
-	end
-	local creation = if type(sticker.CreationID) == "number" then tostring(sticker.CreationID) else ""
-	local random = if type(sticker.RandomID) == "number" then tostring(sticker.RandomID) else ""
-	return `{id}:{creation}:{random}`
-end
-
-local function find_matching_sticker(files: { any }, target: any): any?
-	if table.find(files, target) then
-		return target
-	end
-	local target_id = sticker_identity(target)
-	if not target_id then
-		return nil
-	end
-	for _, candidate in files do
-		if sticker_identity(candidate) == target_id then
-			return candidate
-		end
-	end
-	return nil
-end
-
-local function can_continue_stack(
-	rev: number,
-	profile: string,
-	ctx: any,
-	is_tickets: boolean,
-	sticker_map_ref: { [string]: boolean? }?,
-	sticker_name: string?,
-	stack_mod: any?
-): boolean
-	if
-		not State.Active
-		or not StateConfig.autofarm
-		or not StateConfig.stacker
-		or ctx.Cancelled
-		or stack_revision ~= rev
-		or State.ActiveConfig ~= profile
-		or State.Humanoid.Health <= 0
-		or State.Bees < 15
-	then
-		return false
-	end
-
-local fresh_data = Remotes.Cache() :: any
-	local stack_active = is_sticker_stack_active(fresh_data, stack_mod)
-	if stack_active then
-		return false
-	end
-	if is_tickets then
-		return StateConfig.stacker_tickets == true
-			and type(fresh_data.Eggs) == "table"
-			and (fresh_data.Eggs.Ticket or 0) >= 25
-	end
-
-return sticker_map_ref ~= nil
-		and StateConfig.stacker_stickers == sticker_map_ref
-		and sticker_name ~= nil
-		and sticker_map_ref[sticker_name] == true
-		and not is_protected(sticker_name)
-end
-
-local function is_sticker_discardable(sticker: any): (boolean, string?)
-	if type(sticker) ~= "table" and type(sticker) ~= "userdata" then
-		return false, "invalid sticker object"
-	end
-
-if type(sticker.GetCosmeticType) == "function" then
-		local ok, cosmetic = pcall(SecureCall, sticker.GetCosmeticType, ReplicatedStorage.StickerStack, sticker)
-		if not ok then
-			return false, `failed to read cosmetic type: {tostring(cosmetic)}`
-		end
-		if type(cosmetic) ~= "string" or cosmetic == "" then
-			return false, "invalid cosmetic type"
-		end
-		if is_protected(cosmetic) then
-			return false, "protected cosmetic"
-		end
-	end
-
-if type(sticker.IsPlaced) == "function" then
-		local ok, placed = pcall(SecureCall, sticker.IsPlaced, ReplicatedStorage.StickerStack, sticker)
-		if not ok or type(placed) ~= "boolean" then
-			return false, "could not verify placement state"
-		end
-		if placed then
-			return false, "placed"
-		end
-		if sticker.CanvasID ~= nil and sticker.CanvasID ~= 0 then
-			return false, "conflicting placement data"
-		end
-		return true, nil
-	elseif sticker.CanvasID ~= nil then
-		if sticker.CanvasID ~= 0 then
-			return false, "placed or invalid CanvasID"
-		end
-		return true, nil
-	end
-
-return false, "unknown placement state"
-end
-
-local function Stack(): boolean
-	if
-		not State.Active
-		or not StateConfig.autofarm
-		or not StateConfig.stacker
-		or State.Context.Cancelled
-		or State.Humanoid.Health <= 0
-		or State.Bees < 15
-		or os.clock() < next_stack
-	then
-		return false
-	end
-
-local data = Remotes.Cache() :: any
-	local console = assert(State.Console)
-	local mod_ok, stack_mod = pcall(get_sticker_stack_module)
-	local safe_mod = if mod_ok and stack_mod then stack_mod else nil
-
-local stack_active, stack_reason = is_sticker_stack_active(data, safe_mod)
-	if stack_active then
-		if stack_reason and stack_reason ~= "Sticker Stack buff already active" then
-			console.Warn("Sticker Stacker skipped:", stack_reason)
-		end
-		return false
-	end
-
-next_stack = os.clock() + STACK_COOLDOWN
-	local rev = stack_revision
-	local profile = State.ActiveConfig
-	local ctx = State.Context
-	local sticker_map_ref = StateConfig.stacker_stickers
-
-if type(sticker_map_ref) == "table" and has_any_selected(sticker_map_ref) then
-		local files_ok = false
-		local files: any
-if safe_mod then
-			files_ok, files = pcall(SecureCall, safe_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
-		end
-		if not safe_mod or not files_ok or type(files) ~= "table" then
-			console.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
-return false
-		end
-
-local had_uncertain = false
-		for _, file in files do
-			if
-				not State.Active
-				or not StateConfig.autofarm
-				or not StateConfig.stacker
-				or ctx.Cancelled
-				or stack_revision ~= rev
-				or State.ActiveConfig ~= profile
-			then
-				return false
-			end
-			if type(file) ~= "table" and type(file) ~= "userdata" then
-				had_uncertain = true
-				continue
-			end
-			if type(file.GetTypeName) ~= "function" then
-				had_uncertain = true
-				continue
-			end
-			local name_ok, type_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
-			if not name_ok or type(type_name) ~= "string" then
-				had_uncertain = true
-				continue
-			end
-			if not is_protected(type_name) and sticker_map_ref[type_name] then
-				local discardable, skip_reason = is_sticker_discardable(file)
-				if discardable then
-					if not move_to_stacker() then
-						console.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
-return false
-					end
-					if not can_continue_stack(rev, profile, ctx, false, sticker_map_ref, type_name, safe_mod) then
-						console.Warn("Sticker Stacker aborted after move:", type_name)
-						return false
-					end
-					local re_name_ok, fresh_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
-					if not re_name_ok or fresh_name ~= type_name then
-						console.Warn"Sticker Stacker aborted: sticker type changed after move"
-return false
-					end
-					local re_ok, re_reason = is_sticker_discardable(file)
-					if not re_ok then
-						console.Warn("Sticker Stacker aborted before activate:", type_name, tostring(re_reason))
-						return false
-					end
-					local re_files_ok, fresh_files = pcall(
-						SecureCall,
-						safe_mod.GetDonatableStickerFiles,
-						ReplicatedStorage.StickerStack,
-						Remotes.Cache() :: any
-					)
-					local fresh_file = if re_files_ok and type(fresh_files) == "table"
-						then find_matching_sticker(fresh_files, file)
-						else nil
-					if not fresh_file then
-						console.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", type_name)
-						return false
-					end
-					if fresh_file ~= file then
-						local match_name_ok, match_name = pcall(SecureCall, fresh_file.GetTypeName, ReplicatedStorage.StickerStack, fresh_file)
-						local match_ok, match_reason = is_sticker_discardable(fresh_file)
-						if not match_name_ok or match_name ~= type_name or not match_ok then
-							console.Warn("Sticker Stacker aborted: matched sticker invalid:", type_name, tostring(match_reason))
-							return false
-						end
-					end
-					console.Status(nil, `Activating Sticker Stacker ({type_name})`)
-					console.Log(`Activating Sticker Stacker ({type_name})`)
-					local act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, fresh_file)
-					if not act_ok or act_res == false then
-						console.Warn("Sticker Stacker activate failed:", type_name, tostring(act_res))
-						return false
-					end
-					return true
-				elseif skip_reason ~= "placed" and skip_reason ~= "protected cosmetic" then
-					had_uncertain = true
-				end
-			end
-		end
-
-if had_uncertain then
-			console.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
-return false
-		end
-	end
-
-if can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
-		if not move_to_stacker() then
-			console.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
-return false
-		end
-		if not can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
-			console.Warn"Sticker Stacker aborted after move: Tickets"
-return false
-		end
-		console.Status(nil, "Activating Sticker Stacker (Tickets)")
-		console.Log"Activating Sticker Stacker (Tickets)"
-local act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, "Tickets")
-		if not act_ok or act_res == false then
-			console.Warn("Sticker Stacker activate failed: Tickets", tostring(act_res))
-			return false
-		end
-		return true
-	end
-
-return false
-end
-
-local function can_continue_discard(
-	rev: number,
-	profile: string,
-	ctx: any,
-	map_ref: { [string]: boolean? },
-	snapshot: { [string]: boolean? },
-	name: string?
-): boolean
-	if
-		not State.Active
-		or not StateConfig.autofarm
-		or not StateConfig.stacker_discard
-		or State.Humanoid.Health <= 0
-		or State.Context ~= ctx
-		or ctx.Cancelled
-		or discard_revision ~= rev
-		or State.ActiveConfig ~= profile
-		or StateConfig.discard_stickers ~= map_ref
-	then
-		return false
-	end
-	if name ~= nil then
-		return not is_protected(name) and snapshot[name] == true and map_ref[name] == true
-	end
-	return true
-end
-
-local function Discard(): boolean
-	if not State.Active or not StateConfig.autofarm or not StateConfig.stacker_discard or State.Context.Cancelled or os.clock() < next_discard then
-		return false
-	end
-
-local map_ref = StateConfig.discard_stickers
-	if type(map_ref) ~= "table" or not has_any_selected(map_ref) then
-		local notify = State.Notify
-		if notify then
-			notify("Auto Delete Stickers", "No stickers selected")
-		end
-		Config.Set("stacker_discard", false)
-		return false
-	end
-
-next_discard = os.clock() + DISCARD_COOLDOWN
-	local stickers = (Remotes.Cache() :: any).Stickers
-	if not stickers then
-		return false
-	end
-
-local rev = discard_revision
-	local profile = State.ActiveConfig
-	local ctx = State.Context
-	local snapshot = table.clone(map_ref)
-	local console = assert(State.Console)
-	local discarded = false
-
-local sources = {
-		{ Label = "sticker", Key = "Book", List = stickers.Book },
-		{ Label = "inbox sticker", Key = "Inbox", List = stickers.Inbox },
-	}
-	local visited: { [any]: boolean? } = {}
-
-for _, source in sources do
-		if type(source.List) ~= "table" then
-			continue
-		end
-		local list_snapshot = table.clone(source.List)
-		for _, sticker in list_snapshot do
-			if visited[sticker] then
-				continue
-			end
-			visited[sticker] = true
-
-if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
-				return discarded
-			end
-
-if type(sticker) ~= "table" and type(sticker) ~= "userdata" then
-				continue
-			end
-			if type(sticker.GetTypeName) ~= "function" then
-				continue
-			end
-
-local ok, name = pcall(SecureCall, sticker.GetTypeName, ReplicatedStorage.StickerStack, sticker)
-			if not ok then
-				console.Warn("Sticker discard aborted: failed to read sticker type:", name)
-				return discarded
-			end
-
-if type(name) ~= "string" then
-				continue
-			end
-
-if not can_continue_discard(rev, profile, ctx, map_ref, snapshot, name) then
-				if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
-					return discarded
-				end
-				continue
-			end
-
-local discardable, skip_reason = is_sticker_discardable(sticker)
-			if not discardable then
-				if skip_reason and skip_reason ~= "placed" and skip_reason ~= "protected cosmetic" then
-					console.Warn("Sticker discard skipped:", name, skip_reason)
-				end
-				continue
-			end
-
-if not can_continue_discard(rev, profile, ctx, map_ref, snapshot, name) then
-				if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
-					return discarded
-				end
-				continue
-			end
-
-local fresh = (Remotes.Cache() :: any).Stickers
-			local list = fresh and fresh[source.Key]
-			if type(list) ~= "table" or not table.find(list, sticker) then
-				continue
-			end
-			console.Log(`Discarding {source.Label}:`, name)
-			Remotes.Event.StickerDiscard(sticker)
-			discarded = true
-			task.wait(0.25)
-
-if not can_continue_discard(rev, profile, ctx, map_ref, snapshot) then
-				return discarded
-			end
-		end
-	end
-
-return discarded
-end
-
-return {
-	Stack = Stack,
-	Discard = Discard,
-	ResetTimers = ResetTimers,
-}
 end __DARKLUA_BUNDLE_MODULES.cR=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cR if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cR=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local StateConfig = Config.State
-local Stickers = __DARKLUA_BUNDLE_MODULES.cR()
+local Stickers = __DARKLUA_BUNDLE_MODULES.cr()
 
 Manager.Add("stickers", function()
 	if not StateConfig.stacker and not StateConfig.stacker_discard then
@@ -70787,9 +70809,9 @@ local Materials = __DARKLUA_BUNDLE_MODULES.a6()
 .Run
 local FindField = __DARKLUA_BUNDLE_MODULES.j()
 .Find
-local Equip = __DARKLUA_BUNDLE_MODULES.cM().Equip
+local Equip = __DARKLUA_BUNDLE_MODULES.cN().Equip
 local Move = __DARKLUA_BUNDLE_MODULES.aL().Move
-local WreathReady = __DARKLUA_BUNDLE_MODULES.cN()
+local WreathReady = __DARKLUA_BUNDLE_MODULES.cO()
 .Ready
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -71547,7 +71569,7 @@ Manager.EnabledTasks.convert = true
 return nil
 end __DARKLUA_BUNDLE_MODULES.c6=function()local v=__DARKLUA_BUNDLE_MODULES.cache.c6 if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.c6=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
-local Equip = __DARKLUA_BUNDLE_MODULES.cM().Equip
+local Equip = __DARKLUA_BUNDLE_MODULES.cN().Equip
 
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
@@ -75451,25 +75473,25 @@ __DARKLUA_BUNDLE_MODULES.ck()
 __DARKLUA_BUNDLE_MODULES.cl()
 __DARKLUA_BUNDLE_MODULES.cm()
 __DARKLUA_BUNDLE_MODULES.D()__DARKLUA_BUNDLE_MODULES.cp()
-__DARKLUA_BUNDLE_MODULES.cs()
 __DARKLUA_BUNDLE_MODULES.ct()
 __DARKLUA_BUNDLE_MODULES.cu()
 __DARKLUA_BUNDLE_MODULES.cv()
 __DARKLUA_BUNDLE_MODULES.cw()
 __DARKLUA_BUNDLE_MODULES.cx()
 __DARKLUA_BUNDLE_MODULES.cy()
-__DARKLUA_BUNDLE_MODULES.cD()
+__DARKLUA_BUNDLE_MODULES.cz()
 __DARKLUA_BUNDLE_MODULES.cE()
 __DARKLUA_BUNDLE_MODULES.cF()
 __DARKLUA_BUNDLE_MODULES.cG()
 __DARKLUA_BUNDLE_MODULES.cH()
 __DARKLUA_BUNDLE_MODULES.cI()
-__DARKLUA_BUNDLE_MODULES.cK()
+__DARKLUA_BUNDLE_MODULES.cJ()
 __DARKLUA_BUNDLE_MODULES.cL()
-__DARKLUA_BUNDLE_MODULES.cN()
+__DARKLUA_BUNDLE_MODULES.cM()
 __DARKLUA_BUNDLE_MODULES.cO()
 __DARKLUA_BUNDLE_MODULES.cP()
 __DARKLUA_BUNDLE_MODULES.cQ()
+__DARKLUA_BUNDLE_MODULES.cR()
 __DARKLUA_BUNDLE_MODULES.cS()
 __DARKLUA_BUNDLE_MODULES.cT()
 __DARKLUA_BUNDLE_MODULES.cU()

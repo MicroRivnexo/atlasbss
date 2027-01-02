@@ -14248,7 +14248,7 @@ a.bg(),
 nil,
 }
 end a.bh=function()local ab=a.cache.bh if not ab then ab={c=aa()}a.cache.bh=ab end return ab.c end end do local function aa()
-return "Atlas Beta #7871dd6"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
+return "Atlas Beta #de269d1"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
 local ab = a.ai()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -56767,6 +56767,512 @@ return {
 	GetCooldown = ay,
 }
 end a.cn=function()local ab=a.cache.cn if not ab then ab={c=aa()}a.cache.cn=ab end return ab.c end end do local function aa()
+local ab = a.f()
+local ac = a.h().State
+local ad = a.h()
+
+local ae = game:GetService"ReplicatedStorage"
+local af = a.c()
+local ag = a.d()
+local aj = a.bU()
+
+local ak = 60
+local al = 10
+
+local am = 0
+local an = 0
+local ao = 0
+local ap = 0
+
+local function aq()
+	ao += 1
+end
+
+local function ar()
+	ap += 1
+end
+
+ad.OnChange("autofarm", function()
+	aq()
+	ar()
+end)
+ad.OnChange("stacker_discard", aq)
+ad.OnChange("discard_stickers", aq)
+ad.OnChange("stacker", ar)
+ad.OnChange("stacker_tickets", ar)
+ad.OnChange("stacker_stickers", ar)
+
+local function as()
+	am = 0
+	an = 0
+	aq()
+	ar()
+end
+
+local function at(au)
+return string.find(au, "Star Sign", 1, true) ~= nil or string.find(au, "Cub Skin", 1, true) ~= nil
+end
+
+local function au(av)
+for aw, ax in av do
+		if ax then
+			return true
+		end
+	end
+	return false
+end
+
+local function av()
+return (require(ae.StickerStack) )
+end
+
+local function aw()
+local ax = workspace.Toys:FindFirstChild"Sticker Stack"
+local ay = if ax then ax:FindFirstChild"Platform"else nil
+	if not ax or not ay or not ay:IsA"BasePart"then
+		return false
+	end
+
+return aj.Move(ay.Position, "Sticker Stack")
+end
+
+local function ax(ay, az)
+local aA = if ag.GetBuffTile then ag.GetBuffTile"Sticker Stack"else nil
+	if aA ~= nil then
+		local aB = workspace:GetServerTimeNow()
+		local aC = aA.TimerStart
+		local aD = aA.TimerDur
+		if
+			type(aC) == "number"
+			and aC == aC
+			and type(aD) == "number"
+			and aD == aD
+			and aD > 0
+			and aB >= aC
+			and aB - aC >= aD
+		then
+
+else
+			return true, "Sticker Stack buff already active"
+		end
+	elseif ag.GetBuffInfo and ag.GetBuffInfo"Sticker Stack"~= nil then
+		return true, "Sticker Stack buff already active"
+	end
+
+if az and type(az.IsOffCooldown) == "function" then
+		local aB, aC = pcall(af, az.IsOffCooldown, ae.StickerStack, ay)
+		if not aB or type(aC) ~= "boolean" then
+			return true, `failed to verify Sticker Stack cooldown: {tostring(aC)}`
+		end
+		if not aC then
+			return true, "Sticker Stack is on cooldown"
+		end
+	end
+
+return false, nil
+end
+
+local function ay(az)
+if (type(az) ~= "table" and type(az) ~= "userdata") or type(az.GetIDString) ~= "function" then
+		return nil
+	end
+	local aA, aB = pcall(af, az.GetIDString, ae.StickerStack, az)
+	if not aA or type(aB) ~= "string" or aB == "" then
+		return nil
+	end
+	local aC = if type(az.CreationID) == "number" then tostring(az.CreationID) else ""
+	local aD = if type(az.RandomID) == "number" then tostring(az.RandomID) else ""
+	return `{aB}:{aC}:{aD}`
+end
+
+local function az(aA, aB)
+if table.find(aA, aB) then
+		return aB
+	end
+	local aC = ay(aB)
+	if not aC then
+		return nil
+	end
+	for aD, aE in aA do
+		if ay(aE) == aC then
+			return aE
+		end
+	end
+	return nil
+end
+
+local function aA(
+	aB,
+	aC,
+	aD,
+	aE,
+	aF,
+	aG,
+	aH
+)
+if
+		not ab.Active
+		or not ac.autofarm
+		or not ac.stacker
+		or aD.Cancelled
+		or ap ~= aB
+		or ab.ActiveConfig ~= aC
+		or ab.Humanoid.Health <= 0
+		or ab.Bees < 15
+	then
+		return false
+	end
+
+local aI = (ag.Cache() )
+local aJ = ax(aI, aH)
+	if aJ then
+		return false
+	end
+	if aE then
+		return ac.stacker_tickets == true
+			and type(aI.Eggs) == "table"
+			and (aI.Eggs.Ticket or 0) >= 25
+	end
+
+return aF ~= nil
+		and ac.stacker_stickers == aF
+		and aG ~= nil
+		and aF[aG] == true
+		and not at(aG)
+end
+
+local function aB(aC)
+if type(aC) ~= "table" and type(aC) ~= "userdata" then
+		return false, "invalid sticker object"
+	end
+
+if type(aC.GetCosmeticType) == "function" then
+		local aD, aE = pcall(af, aC.GetCosmeticType, ae.StickerStack, aC)
+		if not aD then
+			return false, `failed to read cosmetic type: {tostring(aE)}`
+		end
+		if type(aE) ~= "string" or aE == "" then
+			return false, "invalid cosmetic type"
+		end
+		if at(aE) then
+			return false, "protected cosmetic"
+		end
+	end
+
+if type(aC.IsPlaced) == "function" then
+		local aD, aE = pcall(af, aC.IsPlaced, ae.StickerStack, aC)
+		if not aD or type(aE) ~= "boolean" then
+			return false, "could not verify placement state"
+		end
+		if aE then
+			return false, "placed"
+		end
+		if aC.CanvasID ~= nil and aC.CanvasID ~= 0 then
+			return false, "conflicting placement data"
+		end
+		return true, nil
+	elseif aC.CanvasID ~= nil then
+		if aC.CanvasID ~= 0 then
+			return false, "placed or invalid CanvasID"
+		end
+		return true, nil
+	end
+
+return false, "unknown placement state"
+end
+
+local function aC()
+if
+		not ab.Active
+		or not ac.autofarm
+		or not ac.stacker
+		or ab.Context.Cancelled
+		or ab.Humanoid.Health <= 0
+		or ab.Bees < 15
+		or os.clock() < am
+	then
+		return false
+	end
+
+local aD = (ag.Cache() )
+local aE = ab.Console
+local aF, aG = pcall(av)
+	local aH = if aF and aG then aG else nil
+
+local aI, aJ = ax(aD, aH)
+	if aI then
+		if aJ and aJ ~= "Sticker Stack buff already active" then
+			aE.Warn("Sticker Stacker skipped:", aJ)
+		end
+		return false
+	end
+
+am = os.clock() + ak
+	local aK = ap
+	local aL = ab.ActiveConfig
+	local aM = ab.Context
+	local aN = ac.stacker_stickers
+
+if type(aN) == "table" and au(aN) then
+		local aO = false
+		local aP
+if aH then
+			aO, aP = pcall(af, aH.GetDonatableStickerFiles, ae.StickerStack, aD)
+		end
+		if not aH or not aO or type(aP) ~= "table" then
+			aE.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
+return false
+		end
+
+local aQ = false
+		for aR, aS in aP do
+			if
+				not ab.Active
+				or not ac.autofarm
+				or not ac.stacker
+				or aM.Cancelled
+				or ap ~= aK
+				or ab.ActiveConfig ~= aL
+			then
+				return false
+			end
+			if type(aS) ~= "table" and type(aS) ~= "userdata" then
+				aQ = true
+				continue
+			end
+			if type(aS.GetTypeName) ~= "function" then
+				aQ = true
+				continue
+			end
+			local aT, aU = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
+			if not aT or type(aU) ~= "string" then
+				aQ = true
+				continue
+			end
+			if not at(aU) and aN[aU] then
+				local aV, aW = aB(aS)
+				if aV then
+					if not aw() then
+						aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+					end
+					if not aA(aK, aL, aM, false, aN, aU, aH) then
+						aE.Warn("Sticker Stacker aborted after move:", aU)
+						return false
+					end
+					local aX, aY = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
+					if not aX or aY ~= aU then
+						aE.Warn"Sticker Stacker aborted: sticker type changed after move"
+return false
+					end
+					local aZ, a_ = aB(aS)
+					if not aZ then
+						aE.Warn("Sticker Stacker aborted before activate:", aU, tostring(a_))
+						return false
+					end
+					local a0, a1 = pcall(
+						af,
+						aH.GetDonatableStickerFiles,
+						ae.StickerStack,
+(						ag.Cache() )
+)
+					local a2 = if a0 and type(a1) == "table"
+						then az(a1, aS)
+						else nil
+					if not a2 then
+						aE.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", aU)
+						return false
+					end
+					if a2 ~= aS then
+						local a3, b = pcall(af, a2.GetTypeName, ae.StickerStack, a2)
+						local c, d = aB(a2)
+						if not a3 or b ~= aU or not c then
+							aE.Warn("Sticker Stacker aborted: matched sticker invalid:", aU, tostring(d))
+							return false
+						end
+					end
+					aE.Status(nil, `Activating Sticker Stacker ({aU})`)
+					aE.Log(`Activating Sticker Stacker ({aU})`)
+					local a3, b = pcall(ag.Event.StickerStackActivate, a2)
+					if not a3 or b == false then
+						aE.Warn("Sticker Stacker activate failed:", aU, tostring(b))
+						return false
+					end
+					return true
+				elseif aW ~= "placed" and aW ~= "protected cosmetic" then
+					aQ = true
+				end
+			end
+		end
+
+if aQ then
+			aE.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
+return false
+		end
+	end
+
+if aA(aK, aL, aM, true, nil, nil, aH) then
+		if not aw() then
+			aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+		end
+		if not aA(aK, aL, aM, true, nil, nil, aH) then
+			aE.Warn"Sticker Stacker aborted after move: Tickets"
+return false
+		end
+		aE.Status(nil, "Activating Sticker Stacker (Tickets)")
+		aE.Log"Activating Sticker Stacker (Tickets)"
+local aO, aP = pcall(ag.Event.StickerStackActivate, "Tickets")
+		if not aO or aP == false then
+			aE.Warn("Sticker Stacker activate failed: Tickets", tostring(aP))
+			return false
+		end
+		return true
+	end
+
+return false
+end
+
+local function aD(
+	aE,
+	aF,
+	aG,
+	aH,
+	aI,
+	aJ
+)
+if
+		not ab.Active
+		or not ac.autofarm
+		or not ac.stacker_discard
+		or ab.Humanoid.Health <= 0
+		or ab.Context ~= aG
+		or aG.Cancelled
+		or ao ~= aE
+		or ab.ActiveConfig ~= aF
+		or ac.discard_stickers ~= aH
+	then
+		return false
+	end
+	if aJ ~= nil then
+		return not at(aJ) and aI[aJ] == true and aH[aJ] == true
+	end
+	return true
+end
+
+local function aE()
+if not ab.Active or not ac.autofarm or not ac.stacker_discard or ab.Context.Cancelled or os.clock() < an then
+		return false
+	end
+
+local aF = ac.discard_stickers
+	if type(aF) ~= "table" or not au(aF) then
+		local aG = ab.Notify
+		if aG then
+			aG("Auto Delete Stickers", "No stickers selected")
+		end
+		ad.Set("stacker_discard", false)
+		return false
+	end
+
+an = os.clock() + al
+	local aG = ((ag.Cache() )).Stickers
+	if not aG then
+		return false
+	end
+
+local aH = ao
+	local aI = ab.ActiveConfig
+	local aJ = ab.Context
+	local aK = table.clone(aF)
+	local aL = ab.Console
+local aM = false
+
+local aN = {
+		{ Label = "sticker", Key = "Book", List = aG.Book },
+		{ Label = "inbox sticker", Key = "Inbox", List = aG.Inbox },
+	}
+	local aO= {}
+
+for aP, aQ in aN do
+		if type(aQ.List) ~= "table" then
+			continue
+		end
+		local aR = table.clone(aQ.List)
+		for aS, aT in aR do
+			if aO[aT] then
+				continue
+			end
+			aO[aT] = true
+
+if not aD(aH, aI, aJ, aF, aK) then
+				return aM
+			end
+
+if type(aT) ~= "table" and type(aT) ~= "userdata" then
+				continue
+			end
+			if type(aT.GetTypeName) ~= "function" then
+				continue
+			end
+
+local aU, aV = pcall(af, aT.GetTypeName, ae.StickerStack, aT)
+			if not aU then
+				aL.Warn("Sticker discard aborted: failed to read sticker type:", aV)
+				return aM
+			end
+
+if type(aV) ~= "string" then
+				continue
+			end
+
+if not aD(aH, aI, aJ, aF, aK, aV) then
+				if not aD(aH, aI, aJ, aF, aK) then
+					return aM
+				end
+				continue
+			end
+
+local aW, aX = aB(aT)
+			if not aW then
+				if aX and aX ~= "placed" and aX ~= "protected cosmetic" then
+					aL.Warn("Sticker discard skipped:", aV, aX)
+				end
+				continue
+			end
+
+if not aD(aH, aI, aJ, aF, aK, aV) then
+				if not aD(aH, aI, aJ, aF, aK) then
+					return aM
+				end
+				continue
+			end
+
+local aY = ((ag.Cache() )).Stickers
+			local aZ = aY and aY[aQ.Key]
+			if type(aZ) ~= "table" or not table.find(aZ, aT) then
+				continue
+			end
+			aL.Log(`Discarding {aQ.Label}:`, aV)
+			ag.Event.StickerDiscard(aT)
+			aM = true
+			task.wait(0.25)
+
+if not aD(aH, aI, aJ, aF, aK) then
+				return aM
+			end
+		end
+	end
+
+return aM
+end
+
+return {
+	Stack = aC,
+	Discard = aE,
+	ResetTimers = as,
+}
+end a.co=function()local ab=a.cache.co if not ab then ab={c=aa()}a.cache.co=ab end return ab.c end end do local function aa()
 
 local ab = {
 	["Loaded Dice"] = { egg = "LoadedDice", limit = "x4_loaded", max = 100, cooldown = 3 },
@@ -56897,7 +57403,7 @@ return {
 	HasSource = an,
 	Available = ag,
 }
-end a.co=function()local ab=a.cache.co if not ab then ab={c=aa()}a.cache.co=ab end return ab.c end end do local function aa()
+end a.cp=function()local ab=a.cache.cp if not ab then ab={c=aa()}a.cache.cp=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.h()
 local ad = a.f()
@@ -56906,331 +57412,353 @@ local af = a.j()
 local ag = a.ck()
 local aj = a.cn()
 local ak = a.co()
-local al = ac.State
-local am = 20
-local an, ao, ap, aq = {}, {}, {}, {}
-local ar, as
-local at, au = 0, 0
-local av = 0
-local aw
+local al = a.cp()
+local am = ac.State
+local an = 20
+local ao, ap, aq, ar = {}, {}, {}, {}
+local as, at
+local au, av = 0, 0
+local aw = 0
+local ax
 
-local function ax(ay)
-	local az = ad.Console
-	if az and az.Log then
-		pcall(az.Log, "[x4] " .. ay)
+local function ay(az)
+	local aA = ad.Console
+	if aA and aA.Log then
+		pcall(aA.Log, "[x4] " .. az)
 	end
 end
 
-local function ay(az, aA)
-	local aB = ac.GetUpdateEvent(az)
-	if aB then pcall(aB, aA) end
-end
-
-local function az(aA)
-	if aw ~= aA then
-		aw = aA
-		ay("x4_status", aA)
-	end
+local function az(aA, aB)
+	local aC = ac.GetUpdateEvent(aA)
+	if aC then pcall(aC, aB) end
 end
 
 local function aA(aB)
-	local aC = al.x4_sources
-	if type(aC) ~= "table" then return false end
-	local aD = ak.Machines[aB]
-	if aD and aC[aD] == true then return true end
-	for aE in ak.Sources do
-		if aC[aE] == true then return true end
+	if ax ~= aB then
+		ax = aB
+		az("x4_status", aB)
+	end
+end
+
+local function aB(aC)
+	local aD = am.x4_sources
+	if type(aD) ~= "table" then return false end
+	local aE = al.Machines[aC]
+	if aE and aD[aE] == true then return true end
+	for aF in al.Sources do
+		if aD[aF] == true then return true end
 	end
 	return false
 end
 
-local function aB(aC, aD)
-	local aE = as ~= nil
-	as = nil
+local function aC(aD, aE)
+	local aF = at ~= nil
+	at = nil
 	ad.X4BreakConvert = nil
 	ab.Cancel("x4", false, ad.Task1, "Cancelled", true)
-	az(aC)
-	if aE and not aD then
-		ax(aC)
+	aA(aD)
+	if aF and not aE then
+		ay(aD)
 	end
 end
 
-local function aC(aD)
-	if type(aD) ~= "table" then return false end
-	local aE = aD.RoboChallenges
-	return aE == nil or (type(aE) == "table" and not aE.ActiveChallenge)
+local function aD(aE)
+	if type(aE) ~= "table" then return false end
+	local aF = aE.RoboChallenges
+	return aF == nil or (type(aF) == "table" and not aF.ActiveChallenge)
 end
 
-local function aD()
-	local aE = al.x4_field
-	if not ad.Active or not al.autofarm then
-		az"Waiting for Autofarm"
+local function aE()
+	local aF = am.x4_field
+	if not ad.Active or not am.autofarm then
+		aA"Waiting for Autofarm"
 return
 	end
-	if not af.FieldNames[aE] then
-		if as then aB"Select an unlocked field"else az"Select an unlocked field"end
+	if not af.FieldNames[aF] then
+		if at then aC"Select an unlocked field"else aA"Select an unlocked field"end
 		return
 	end
-	if not aA(aE) then
-		if as then aB"Select a compatible source"else az"Select a compatible source"end
+	if not aB(aF) then
+		if at then aC"Select a compatible source"else aA"Select a compatible source"end
 		return
 	end
-	local aF = workspace:GetServerTimeNow()
-	if ar and aF >= ar.at + am then ar = nil end
-	if as then
-		if as.field ~= aE then
-			as.field = aE
-			as.emptySince = nil
-			as.hadBoost = nil
-			as.loadedStreak = 0
-			table.clear(ao)
-			at = aF + 0.5
-			ax("Target field -> " .. aE)
+	local aG = workspace:GetServerTimeNow()
+	if as and aG >= as.at + an then as = nil end
+	if at then
+		if at.field ~= aF then
+			at.field = aF
+			at.emptySince = nil
+			at.hadBoost = nil
+			at.loadedStreak = 0
+			table.clear(ap)
+			au = aG + 0.5
+			ay("Target field -> " .. aF)
 		end
 		return
 	end
-	as = { field = aE, profile = ac.GetProfileVersion(), loadedStreak = 0 }
-	local aG = as
+	at = { field = aF, profile = ac.GetProfileVersion(), loadedStreak = 0 }
+	local aH = at
 	ad.X4BreakConvert = function()
-		if not as or as ~= aG or not ad.Active or not al.autofarm then return false end
-		local aH = ae.Cache()
-		if not aC(aH) or not ag(aG.field) then return false end
-		local aI = workspace:GetServerTimeNow()
-		local aJ, aK = ak.Read(ae.GetBuffTile(aG.field .. " Boost"), aI)
-		if ar ~= nil then return true end
-		if (aG.loadedStreak or 0) > 0 and (not aJ or aJ < 3) and ak.Available(al, aH, an, "Loaded Dice", aI, ap) < math.huge then
+		if not at or at ~= aH or not ad.Active or not am.autofarm then return false end
+		local aI = ae.Cache()
+		if not aD(aI) or not ag(aH.field) then return false end
+		local aJ = workspace:GetServerTimeNow()
+		local aK, aL = al.Read(ae.GetBuffTile(aH.field .. " Boost"), aJ)
+		if as ~= nil then return true end
+		if (aH.loadedStreak or 0) > 0 and (not aK or aK < 3) and al.Available(am, aI, ao, "Loaded Dice", aJ, aq) < math.huge then
 			return true
 		end
-		if not aJ or aJ <= 0 or not ak.HasSource(al, aH, an, aI, ap) then return false end
-		return aK <= 55 or (aJ == 3 and ak.GlitterWait(al, aH, an, aI, av, ap) == 0)
+		if not aK or aK <= 0 or not al.HasSource(am, aI, ao, aJ, aq) then return false end
+		return aL <= 55 or (aK == 3 and al.GlitterWait(am, aI, ao, aJ, aw, aq) == 0)
 	end
-	at = aF + 1
+	au = aG + 1
 	ab.Cancel("x4", true, ad.Task1, "Cancelled", true)
-	az("Starting " .. aE)
-	ax("Started for " .. aE)
+	aA("Starting " .. aF)
+	ay("Started for " .. aF)
 end
 
-local function aE(aF, aG, aH)
-	return as == aF and ad.Active and al.autofarm and not ad.Context.Cancelled
-		and aF.profile == ac.GetProfileVersion() and al.x4_field == aF.field
-		and ad.Character == aG and ad.Root == aH and ad.Humanoid.Health > 0
+local function aF(aG, aH, aI)
+	return at == aG and ad.Active and am.autofarm and not ad.Context.Cancelled
+		and aG.profile == ac.GetProfileVersion() and am.x4_field == aG.field
+		and ad.Character == aH and ad.Root == aI and ad.Humanoid.Health > 0
 end
 
-local function aF(aG, aH)
-	local aI = ad.Field
-	if not aI or ad.FieldName ~= aG or af.Find(aH.Position) ~= aG then return false end
-	local aJ = aH.Position - aI.Position
-	return math.abs(aJ.X) <= aI.Size.X / 2 and math.abs(aJ.Z) <= aI.Size.Z / 2 and math.abs(aJ.Y) <= 10
+local function aG(aH, aI)
+	local aJ = ad.Field
+	if not aJ or ad.FieldName ~= aH or af.Find(aI.Position) ~= aH then return false end
+	local aK = aI.Position - aJ.Position
+	return math.abs(aK.X) <= aJ.Size.X / 2 and math.abs(aK.Z) <= aJ.Size.Z / 2 and math.abs(aK.Y) <= 10
 end
 
-local function aG(aH, aI, aJ, aK, aL, aM)
-	local aN = workspace.Toys:FindFirstChild(aK)
-	local aO = aN and aN:FindFirstChild"Platform"
-ao[aK] = aM + 60
-	if not aO or not aO:IsA"BasePart"or type(aL.ToyTimes) ~= "table" then return false end
-	if aj.GetCooldown(aK, aN, aL) > 0 then return false end
-	local function aP()
-		local aQ = ae.Cache()
-		local aR = workspace:GetServerTimeNow()
-		local aS, aT = ak.Read(ae.GetBuffTile(aH.field .. " Boost"), aR)
-		if aS == 0 and aH.hadBoost and (not aH.emptySince or aR - aH.emptySince < 3) then
+local function aH(aI, aJ, aK, aL, aM, aN)
+	local aO = workspace.Toys:FindFirstChild(aL)
+	local aP = aO and aO:FindFirstChild"Platform"
+ap[aL] = aN + 60
+	if not aP or not aP:IsA"BasePart"or type(aM.ToyTimes) ~= "table" then return false end
+	if aj.GetCooldown(aL, aO, aM) > 0 then return false end
+	local function aQ()
+		local aR = ae.Cache()
+		local aS = workspace:GetServerTimeNow()
+		local aT, aU = al.Read(ae.GetBuffTile(aI.field .. " Boost"), aS)
+		if aT == 0 and aI.hadBoost and (not aI.emptySince or aS - aI.emptySince < 3) then
 			return false
 		end
-		return aC(aQ) and aS ~= nil and ak.CanTravel(al, aQ, an, aS, aT, aR, av, ap, aH.loadedStreak)
-			and ag(aH.field) and al.x4_sources[aK] == true
-			and workspace.Toys:FindFirstChild(aK) == aN and aN:FindFirstChild"Platform"== aO
-			and aE(aH, aI, aJ)
+		return aD(aR) and aT ~= nil and al.CanTravel(am, aR, ao, aT, aU, aS, aw, aq, aI.loadedStreak)
+			and ag(aI.field) and am.x4_sources[aL] == true
+			and workspace.Toys:FindFirstChild(aL) == aO and aO:FindFirstChild"Platform"== aP
+			and aF(aI, aJ, aK)
 	end
-	if not aP() then return false end
-	az("Trying " .. aK)
-	ax("Trying " .. aK)
-	local aQ = aj.DoToy(aK, { Instance = aN, Position = aO.Position }, nil, aP)
-	if aQ then
-		au = workspace:GetServerTimeNow() + 5
+	if not aQ() then return false end
+	aA("Trying " .. aL)
+	ay("Trying " .. aL)
+	local aR = aj.DoToy(aL, { Instance = aO, Position = aP.Position }, nil, aQ)
+	if aR then
+		av = workspace:GetServerTimeNow() + 5
 	end
-	return aQ
+	return aR
 end
 
 ab.Add("x4", function()
-	local aH, aI, aJ = as, ad.Character, ad.Root
-	if not aH or not aI or not aJ or not aE(aH, aI, aJ) then return true end
-	local aK = aH.field
-	local aL = ae.Cache()
-	if not aC(aL) then az"Paused: RBC or missing data"return true end
-	if not ag(aK) then az("Waiting for " .. aK) return true end
-	if not aE(aH, aI, aJ) then return true end
-	if ad.FieldName ~= aK or ad.FarmingFieldName ~= aK then af.Set(aK, true) end
-	if ad.Console then ad.Console.Status(true, "x4 " .. aK) end
-	local aM = workspace:GetServerTimeNow()
-	if aM < at then
-		if aH.skipConvert then ad.Context.SkipConvert = true end
+	local aI, aJ, aK = at, ad.Character, ad.Root
+	if not aI or not aJ or not aK or not aF(aI, aJ, aK) then return true end
+	local aL = aI.field
+	local aM = ae.Cache()
+	if not aD(aM) then aA"Paused: RBC or missing data"return true end
+	if not ag(aL) then aA("Waiting for " .. aL) return true end
+	if not aF(aI, aJ, aK) then return true end
+	if ad.FieldName ~= aL or ad.FarmingFieldName ~= aL then af.Set(aL, true) end
+	if ad.Console then ad.Console.Status(true, "x4 " .. aL) end
+	local aN = workspace:GetServerTimeNow()
+	if aN < au then
+		if aI.skipConvert then ad.Context.SkipConvert = true end
 		return "farm"
 	end
-	at = aM + 0.4
-	local aN, aO = ak.Read(ae.GetBuffTile(aK .. " Boost"), aM)
-	if not aN then
-		if ar then aH.skipConvert = true ad.Context.SkipConvert = true end
-		az"Waiting for boost timer"
+	au = aN + 0.4
+	local aO, aP = al.Read(ae.GetBuffTile(aL .. " Boost"), aN)
+	if not aO then
+		if as then aI.skipConvert = true ad.Context.SkipConvert = true end
+		aA"Waiting for boost timer"
 return "farm"
 	end
-	local aP = aF(aK, aJ)
-	if not aP or aN >= 3 then
-		aH.loadedStreak = 0
+	local aQ = aG(aL, aK)
+	if not aQ or aO >= 3 then
+		aI.loadedStreak = 0
 	end
-	local aQ = if (aH.loadedStreak or 0) > 0 and aN < 3
-		then string.format("bias %d%% · ", math.min(100, (aH.loadedStreak + 1) * 25))
+	local aR = if (aI.loadedStreak or 0) > 0 and aO < 3
+		then string.format("bias %d%% · ", math.min(100, (aI.loadedStreak + 1) * 25))
 		else ""
-	local aR = string.format("x%d · %ds · %s", aN, math.ceil(aO), aQ)
+	local aS = string.format("x%d · %ds · %s", aO, math.ceil(aP), aR)
 
-if aN == 0 then
-		aH.emptySince = aH.emptySince or aM
-		if aM - aH.emptySince < 3 then
-			if aH.hadBoost or ar then aH.skipConvert = true ad.Context.SkipConvert = true end
-			az("Checking " .. aK)
+if aO == 0 then
+		aI.emptySince = aI.emptySince or aN
+		if aN - aI.emptySince < 3 then
+			if aI.hadBoost or as then aI.skipConvert = true ad.Context.SkipConvert = true end
+			aA("Checking " .. aL)
 			return "farm"
 		end
 	else
-		aH.emptySince = nil
-		aH.hadBoost = true
+		aI.emptySince = nil
+		aI.hadBoost = true
 	end
-	local aS = (aH.loadedStreak or 0) > 0 and aN < 3 and ak.Available(al, aL, an, "Loaded Dice", aM, ap) < math.huge
-	local aT = ar ~= nil
-		or aS
-		or (aN > 0 and ak.HasSource(al, aL, an, aM, ap) and (
-			aO <= 55
-			or (aN == 3 and ak.GlitterWait(al, aL, an, aM, av, ap) == 0)
+	local aT = (aI.loadedStreak or 0) > 0 and aO < 3 and al.Available(am, aM, ao, "Loaded Dice", aN, aq) < math.huge
+	local aU = as ~= nil
+		or aT
+		or (aO > 0 and al.HasSource(am, aM, ao, aN, aq) and (
+			aP <= 55
+			or (aO == 3 and al.GlitterWait(am, aM, ao, aN, aw, aq) == 0)
 		))
-	aH.skipConvert = aT
-	if aT then ad.Context.SkipConvert = true end
-	if ar then
-		if ak.Confirmed(ar, aL) then
-			if ar.name == "Loaded Dice" and aP and aN < 3 then
-				aH.loadedStreak = math.min(3, (aH.loadedStreak or 0) + 1)
+	aI.skipConvert = aU
+	if aU then ad.Context.SkipConvert = true end
+	if as then
+		if al.Confirmed(as, aM) then
+			if as.name == "Loaded Dice" and aQ and aO < 3 then
+				aI.loadedStreak = math.min(3, (aI.loadedStreak or 0) + 1)
 			end
-			aq[ar.name] = 0
-			ap[ar.name] = nil
-			ax("Confirmed " .. ar.name)
-			ar = nil
-			au = math.max(au, aM + 1)
-		elseif aM - ar.at >= am then
-			local aU = ar.name
-			local aV = (aq[aU] or 0) + 1
-			aq[aU] = aV
-			local aW = if aV >= 3 then 120 else math.min(60, 15 * 2 ^ (aV - 1))
-			ap[aU] = aM + aW
-			au = math.max(au, aM + 15)
-			ar = nil
-			ax(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aU, aV, aW))
-			az(aR .. "Unconfirmed " .. aU .. " (" .. aW .. "s)")
+			ar[as.name] = 0
+			aq[as.name] = nil
+			ay("Confirmed " .. as.name)
+			as = nil
+			av = math.max(av, aN + 1)
+		elseif aN - as.at >= an then
+			local aV = as.name
+			local aW = (ar[aV] or 0) + 1
+			ar[aV] = aW
+			local aX = if aW >= 3 then 120 else math.min(60, 15 * 2 ^ (aW - 1))
+			aq[aV] = aN + aX
+			av = math.max(av, aN + 15)
+			as = nil
+			ay(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aV, aW, aX))
+			aA(aS .. "Unconfirmed " .. aV .. " (" .. aX .. "s)")
 			return "farm"
 		else
-			az(aR .. "Checking " .. ar.name)
+			aA(aS .. "Checking " .. as.name)
 			return "farm"
 		end
 	end
-	if aM < au then az(aR .. "Waiting for result") return "farm" end
-	local aU = ak.Machines[aK]
-	if aU and al.x4_sources[aU] == true and (ao[aU] or 0) <= aM
-		and ak.CanTravel(al, aL, an, aN, aO, aM, av, ap, aH.loadedStreak) then
-		if aG(aH, aI, aJ, aU, aL, aM) then return false end
+	if aN < av then aA(aS .. "Waiting for result") return "farm" end
+	local aV = al.Machines[aL]
+	if aV and am.x4_sources[aV] == true and (ap[aV] or 0) <= aN
+		and al.CanTravel(am, aM, ao, aO, aP, aN, aw, aq, aI.loadedStreak) then
+		if aH(aI, aJ, aK, aV, aM, aN) then return false end
 	end
-	if not aE(aH, aI, aJ) then return true end
-	if not aP then az(aR .. "Returning to field") return "farm" end
-	local aV, aW = ak.Choose(al, aL, an, aN, aO, aM, av, ap)
-	if not aV then az(aR .. aW) return "farm" end
-
-local aX = ae.Cache()
-	if not aC(aX) or not ag(aK) or ae.IsPlayerFrozen() then return "farm" end
-	local aY = ae.GetBuffTile(aK .. " Boost")
-	local aZ = workspace:GetServerTimeNow()
-	local a_, a0 = ak.Read(aY, aZ)
-	if not a_ or a_ ~= aN or ak.Choose(al, aX, an, a_, a0, aZ, av, ap) ~= aV
-		or not aE(aH, aI, aJ) or not aF(aK, aJ) or ar or aZ < au then
+	if not aF(aI, aJ, aK) then return true end
+	if (am.stacker or am.stacker_discard) and not aU and not as and not aT
+		and not ad.Context.SkipConvert and not ad.Context.Passive and not ae.IsPlayerFrozen() then
+		if am.stacker and ak.Stack() then
+			au = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+		if am.stacker_discard and ak.Discard() then
+			au = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+	end
+	if not aF(aI, aJ, aK) then return true end
+	local aW, aX = al.Choose(am, aM, ao, aO, aP, aN, aw, aq)
+	if not aW then
+		aA(aS .. (if aQ then aX else "Returning to field"))
 		return "farm"
 	end
-	ar = { name = aV, at = aZ, last = aX.PlayerActiveTimes[aV] or 0, count = aX.Eggs[ak.Sources[aV].egg] }
-	an[aV] = (an[aV] or 0) + 1
-	au = aZ + 5
-	aH.skipConvert = true
+
+local aY = aW == "Field Dice" and (aI.loadedStreak or 0) == 0
+	if not aQ and not aY then
+		aA(aS .. "Returning to field")
+		return "farm"
+	end
+
+local aZ = ae.Cache()
+	if not aD(aZ) or not ag(aL) or ae.IsPlayerFrozen() then return "farm" end
+	local a_ = ae.GetBuffTile(aL .. " Boost")
+	local a0 = workspace:GetServerTimeNow()
+	local a1, a2 = al.Read(a_, a0)
+	local a3 = aG(aL, aK)
+	if not a1 or a1 ~= aO or al.Choose(am, aZ, ao, a1, a2, a0, aw, aq) ~= aW
+		or not aF(aI, aJ, aK) or (not a3 and not aY) or as or a0 < av then
+		return "farm"
+	end
+	as = { name = aW, at = a0, last = aZ.PlayerActiveTimes[aW] or 0, count = aZ.Eggs[al.Sources[aW].egg] }
+	ao[aW] = (ao[aW] or 0) + 1
+	av = a0 + 5
+	aI.skipConvert = true
 	ad.Context.SkipConvert = true
-	if aV == "Glitter" then av = aZ + ak.Sources.Glitter.cooldown + 0.5 end
-	local a1, a2 = pcall(ae.Event.PlayerActivesCommand, { Name = aV })
-	ay("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", an["Loaded Dice"] or 0,
-		an["Smooth Dice"] or 0, an["Field Dice"] or 0, an.Glitter or 0))
-	if not a1 or a2 == false then
-		ar = nil
-		ap[aV] = aZ + 15
-		au = math.max(au, aZ + 15)
-		ax("Request failed for " .. aV .. " — retrying in 15s")
-		if as == aH then
-			az(aR .. "Failed " .. aV .. " (15s)")
+	if aW == "Glitter" then aw = a0 + al.Sources.Glitter.cooldown + 0.5 end
+	local b, c = pcall(ae.Event.PlayerActivesCommand, { Name = aW })
+	az("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", ao["Loaded Dice"] or 0,
+		ao["Smooth Dice"] or 0, ao["Field Dice"] or 0, ao.Glitter or 0))
+	if not b or c == false then
+		as = nil
+		aq[aW] = a0 + 15
+		av = math.max(av, a0 + 15)
+		ay("Request failed for " .. aW .. " — retrying in 15s")
+		if at == aI then
+			aA(aS .. "Failed " .. aW .. " (15s)")
 		end
 	else
-		ax("Used " .. aV)
-		if as == aH then
-			az(aR .. "Checking " .. aV)
+		ay("Used " .. aW)
+		if at == aI then
+			aA(aS .. "Checking " .. aW)
 		end
 	end
 	return "farm"
 end)
 
-local function aH()
-	if al.x4_enabled then
-		aD()
+local function aI()
+	if am.x4_enabled then
+		aE()
 	else
-		aB"x4 off"
+		aC"x4 off"
 end
 end
 
-ac.OnChange("x4_enabled", aH)
+ac.OnChange("x4_enabled", aI)
 ac.OnChange("x4_start", function()
-	if not al.x4_enabled then
+	if not am.x4_enabled then
 		ac.Set("x4_enabled", true)
 	else
-		aD()
+		aE()
 	end
 end)
 ac.OnChange("x4_stop", function()
-	if al.x4_enabled then
+	if am.x4_enabled then
 		ac.Set("x4_enabled", false)
 	else
-		aB"x4 off"
+		aC"x4 off"
 end
 end)
-ac.OnChange("autofarm", function(aI)
-	if not aI then
-		if as then aB("Waiting for Autofarm", true) end
-	elseif al.x4_enabled then
-		aD()
+ac.OnChange("autofarm", function(aJ)
+	if not aJ then
+		if at then aC("Waiting for Autofarm", true) end
+	elseif am.x4_enabled then
+		aE()
 	end
 end)
 ac.OnChange("x4_field", function()
-	if al.x4_enabled then
-		aD()
+	if am.x4_enabled then
+		aE()
 	end
 end)
 ac.OnChange("x4_sources", function()
-	if al.x4_enabled then
-		aD()
+	if am.x4_enabled then
+		aE()
 	end
 end)
-for aI, aJ in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
-	ac.OnChange(aJ, function()
-		if as then
-			at = math.min(at, workspace:GetServerTimeNow() + 0.4)
+for aJ, aK in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
+	ac.OnChange(aK, function()
+		if at then
+			au = math.min(au, workspace:GetServerTimeNow() + 0.4)
 		end
 	end)
 end
 ac.OnProfileChange(function()
-	if as then aB("Switching profile...", true) end
-	table.clear(ao)
+	if at then aC("Switching profile...", true) end
 	table.clear(ap)
 	table.clear(aq)
+	table.clear(ar)
 end)
 
-aH()
+aI()
 return true
-end a.cp=function()local ab=a.cache.cp if not ab then ab={c=aa()}a.cache.cp=ab end return ab.c end end do local function aa()a.b()
+end a.cq=function()local ab=a.cache.cq if not ab then ab={c=aa()}a.cache.cq=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 local ad = a.f()
@@ -58407,7 +58935,7 @@ af.OnChange("anomalies_sunflower", g)
 af.OnChange("anomalies_rose", g)
 af.OnChange("autofarm", g)
 return nil
-end a.cq=function()local ab=a.cache.cq if not ab then ab={c=aa()}a.cache.cq=ab end return ab.c end end do local function aa()
+end a.cr=function()local ab=a.cache.cr if not ab then ab={c=aa()}a.cache.cr=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -58896,7 +59424,7 @@ aG()
 ae.OnChange("crab", aG)
 ae.OnChange("autofarm", aG)
 return nil
-end a.cr=function()local ab=a.cache.cr if not ab then ab={c=aa()}a.cache.cr=ab end return ab.c end end do local function aa()a.b()
+end a.cs=function()local ab=a.cache.cs if not ab then ab={c=aa()}a.cache.cs=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 
@@ -59313,7 +59841,7 @@ if
 return true
 end)
 return nil
-end a.cs=function()local ab=a.cache.cs if not ab then ab={c=aa()}a.cache.cs=ab end return ab.c end end do local function aa()a.b()
+end a.ct=function()local ab=a.cache.ct if not ab then ab={c=aa()}a.cache.ct=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 
@@ -59492,7 +60020,7 @@ if ay then
 return true
 end)
 return nil
-end a.ct=function()local ab=a.cache.ct if not ab then ab={c=aa()}a.cache.ct=ab end return ab.c end end do local function aa()
+end a.cu=function()local ab=a.cache.cu if not ab then ab={c=aa()}a.cache.cu=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 
@@ -59522,7 +60050,7 @@ end)
 
 ab.EnabledTasks.interrupt = ad.scorching or ad.pop_star or ad.gummy_star or nil
 return nil
-end a.cu=function()local ab=a.cache.cu if not ab then ab={c=aa()}a.cache.cu=ab end return ab.c end end do local function aa()
+end a.cv=function()local ab=a.cache.cv if not ab then ab={c=aa()}a.cache.cv=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 
@@ -59662,7 +60190,7 @@ end
 ad.OnChange("combo", aq)
 ad.OnChange("combo_field", aq)
 return nil
-end a.cv=function()local ab=a.cache.cv if not ab then ab={c=aa()}a.cache.cv=ab end return ab.c end end do local function aa()
+end a.cw=function()local ab=a.cache.cw if not ab then ab={c=aa()}a.cache.cw=ab end return ab.c end end do local function aa()
 
 local ab= {
 	Blue = {
@@ -59689,7 +60217,7 @@ local ab= {
 }
 
 return ab
-end a.cw=function()local ab=a.cache.cw if not ab then ab={c=aa()}a.cache.cw=ab end return ab.c end end do local function aa()a.b()
+end a.cx=function()local ab=a.cache.cx if not ab then ab={c=aa()}a.cache.cx=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.j()
 local ad = a.d()
@@ -59831,7 +60359,7 @@ return {
 	Harvest = aq,
 	Plant = as,
 }
-end a.cx=function()local ab=a.cache.cx if not ab then ab={c=aa()}a.cache.cx=ab end return ab.c end end do local function aa()a.b()
+end a.cy=function()local ab=a.cache.cy if not ab then ab={c=aa()}a.cache.cy=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.h().Values
 
@@ -59973,7 +60501,7 @@ return {
 	Harvest = aq,
 	Plant = ar,
 }
-end a.cy=function()local ab=a.cache.cy if not ab then ab={c=aa()}a.cache.cy=ab end return ab.c end end do local function aa()a.b()
+end a.cz=function()local ab=a.cache.cz if not ab then ab={c=aa()}a.cache.cz=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.h().Values
 
@@ -60073,7 +60601,7 @@ return {
 	Harvest = ak,
 	Plant = al,
 }
-end a.cz=function()local ab=a.cache.cz if not ab then ab={c=aa()}a.cache.cz=ab end return ab.c end end do local function aa()a.b()
+end a.cA=function()local ab=a.cache.cA if not ab then ab={c=aa()}a.cache.cA=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 
@@ -60091,12 +60619,12 @@ local al = a.y()
 local am = a.cf()
 
 local an = a.a8()
-local ao = a.cw()
+local ao = a.cx()
 
 local ap= {
-	Nectar = a.cx(),
-	Cycles = a.cy(),
-	Manual = a.cz(),
+	Nectar = a.cy(),
+	Cycles = a.cz(),
+	Manual = a.cA(),
 }
 
 local aq = 1
@@ -60223,7 +60751,7 @@ end
 
 at()
 return nil
-end a.cA=function()local ab=a.cache.cA if not ab then ab={c=aa()}a.cache.cA=ab end return ab.c end end do local function aa()a.b()
+end a.cB=function()local ab=a.cache.cB if not ab then ab={c=aa()}a.cache.cB=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 
@@ -60399,7 +60927,7 @@ af.OnChange("quest_claim", az)
 af.OnProfileChange(az)
 
 return nil
-end a.cB=function()local ab=a.cache.cB if not ab then ab={c=aa()}a.cache.cB=ab end return ab.c end end do local function aa()
+end a.cC=function()local ab=a.cache.cC if not ab then ab={c=aa()}a.cache.cC=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -60477,7 +61005,7 @@ ao()
 ae.OnChange("vicious", ao)
 ae.OnChange("autofarm", ao)
 return nil
-end a.cC=function()local ab=a.cache.cC if not ab then ab={c=aa()}a.cache.cC=ab end return ab.c end end do local function aa()a.b()
+end a.cD=function()local ab=a.cache.cD if not ab then ab={c=aa()}a.cache.cD=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 local ad = a.f()
@@ -60671,7 +61199,7 @@ at()
 af.OnChange("mondo", at)
 af.OnChange("autofarm", at)
 return nil
-end a.cD=function()local ab=a.cache.cD if not ab then ab={c=aa()}a.cache.cD=ab end return ab.c end end do local function aa()
+end a.cE=function()local ab=a.cache.cE if not ab then ab={c=aa()}a.cache.cE=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -60912,7 +61440,7 @@ aB()
 ae.OnChange("king_beetle", aB)
 ae.OnChange("autofarm", aB)
 return nil
-end a.cE=function()local ab=a.cache.cE if not ab then ab={c=aa()}a.cache.cE=ab end return ab.c end end do local function aa()
+end a.cF=function()local ab=a.cache.cF if not ab then ab={c=aa()}a.cache.cF=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -61373,7 +61901,7 @@ aY()
 ae.OnChange("tunnel_bear", aY)
 ae.OnChange("autofarm", aY)
 return nil
-end a.cF=function()local ab=a.cache.cF if not ab then ab={c=aa()}a.cache.cF=ab end return ab.c end end do local function aa()a.b()
+end a.cG=function()local ab=a.cache.cG if not ab then ab={c=aa()}a.cache.cG=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.f()
 local ad = a.d()
@@ -61413,7 +61941,7 @@ local ar = math.max(aq // 1, 1)
 	local as = ae((ar + 1 - aq) * am.Value)
 	ak(af, `Gingerbread Bears ready: {ar}\nNext one in {as}`)
 end
-end a.cG=function()local ab=a.cache.cG if not ab then ab={c=aa()}a.cache.cG=ab end return ab.c end end do local function aa()a.b()
+end a.cH=function()local ab=a.cache.cH if not ab then ab={c=aa()}a.cache.cH=ab end return ab.c end end do local function aa()a.b()
 
 local ac = a.g()
 local ad = a.f()
@@ -61691,10 +62219,10 @@ ae.OnChange("windshrine_item", function(aC, aD, aE)
 	aB()
 end)
 
-ae.OnChange("check_gingerbread_house", a.cG())
+ae.OnChange("check_gingerbread_house", a.cH())
 
 return nil
-end a.cH=function()local ab=a.cache.cH if not ab then ab={c=aa()}a.cache.cH=ab end return ab.c end end do local function aa()
+end a.cI=function()local ab=a.cache.cI if not ab then ab={c=aa()}a.cache.cI=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -61835,7 +62363,7 @@ at()
 ae.OnChange("windy", at)
 ae.OnChange("vials_donate", at)
 return nil
-end a.cI=function()local ab=a.cache.cI if not ab then ab={c=aa()}a.cache.cI=ab end return ab.c end end do local function aa()a.b()
+end a.cJ=function()local ab=a.cache.cJ if not ab then ab={c=aa()}a.cache.cJ=ab end return ab.c end end do local function aa()a.b()
 local _=a.h()
 .State
 
@@ -61941,7 +62469,7 @@ return {
 	Equip = am,
 
 }
-end a.cJ=function()local ab=a.cache.cJ if not ab then ab={c=aa()}a.cache.cJ=ab end return ab.c end end do local function aa()
+end a.cK=function()local ab=a.cache.cK if not ab then ab={c=aa()}a.cache.cK=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.h().State
 local ad = a.f()
@@ -61949,7 +62477,7 @@ local ad = a.f()
 local ae = a.d()
 .Cache
 local af = a.cn()
-local ag = a.cJ().Equip
+local ag = a.cK().Equip
 local aj = a.bU().GummyLeave
 
 local ak = "Honey Wreath"
@@ -62003,7 +62531,7 @@ end, nil, { "Passive" })
 return {
 	Ready = ao,
 }
-end a.cK=function()local ab=a.cache.cK if not ab then ab={c=aa()}a.cache.cK=ab end return ab.c end end do local function aa()
+end a.cL=function()local ab=a.cache.cL if not ab then ab={c=aa()}a.cache.cL=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -62597,7 +63125,7 @@ aF()
 ae.OnChange("ant", aF)
 ae.OnChange("autofarm", aF)
 return nil
-end a.cL=function()local ab=a.cache.cL if not ab then ab={c=aa()}a.cache.cL=ab end return ab.c end end do local function aa()
+end a.cM=function()local ab=a.cache.cM if not ab then ab={c=aa()}a.cache.cM=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 local ad = ac.Context
@@ -62725,7 +63253,7 @@ end
 as()
 ae.OnChange("roboparty", as)
 return nil
-end a.cM=function()local ab=a.cache.cM if not ab then ab={c=aa()}a.cache.cM=ab end return ab.c end end do local function aa()
+end a.cN=function()local ab=a.cache.cN if not ab then ab={c=aa()}a.cache.cN=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 
@@ -62874,519 +63402,13 @@ ar()
 ad.OnChange("badges", ar)
 ad.OnChange("badges_claim", ar)
 return nil
-end a.cN=function()local ab=a.cache.cN if not ab then ab={c=aa()}a.cache.cN=ab end return ab.c end end do local function aa()
-local ab = a.f()
-local ac = a.h().State
-local ad = a.h()
-
-local ae = game:GetService"ReplicatedStorage"
-local af = a.c()
-local ag = a.d()
-local aj = a.bU()
-
-local ak = 60
-local al = 10
-
-local am = 0
-local an = 0
-local ao = 0
-local ap = 0
-
-local function aq()
-	ao += 1
-end
-
-local function ar()
-	ap += 1
-end
-
-ad.OnChange("autofarm", function()
-	aq()
-	ar()
-end)
-ad.OnChange("stacker_discard", aq)
-ad.OnChange("discard_stickers", aq)
-ad.OnChange("stacker", ar)
-ad.OnChange("stacker_tickets", ar)
-ad.OnChange("stacker_stickers", ar)
-
-local function as()
-	am = 0
-	an = 0
-	aq()
-	ar()
-end
-
-local function at(au)
-return string.find(au, "Star Sign", 1, true) ~= nil or string.find(au, "Cub Skin", 1, true) ~= nil
-end
-
-local function au(av)
-for aw, ax in av do
-		if ax then
-			return true
-		end
-	end
-	return false
-end
-
-local function av()
-return (require(ae.StickerStack) )
-end
-
-local function aw()
-local ax = workspace.Toys:FindFirstChild"Sticker Stack"
-local ay = if ax then ax:FindFirstChild"Platform"else nil
-	if not ax or not ay or not ay:IsA"BasePart"then
-		return false
-	end
-
-return aj.Move(ay.Position, "Sticker Stack")
-end
-
-local function ax(ay, az)
-local aA = if ag.GetBuffTile then ag.GetBuffTile"Sticker Stack"else nil
-	if aA ~= nil then
-		local aB = workspace:GetServerTimeNow()
-		local aC = aA.TimerStart
-		local aD = aA.TimerDur
-		if
-			type(aC) == "number"
-			and aC == aC
-			and type(aD) == "number"
-			and aD == aD
-			and aD > 0
-			and aB >= aC
-			and aB - aC >= aD
-		then
-
-else
-			return true, "Sticker Stack buff already active"
-		end
-	elseif ag.GetBuffInfo and ag.GetBuffInfo"Sticker Stack"~= nil then
-		return true, "Sticker Stack buff already active"
-	end
-
-if az and type(az.IsOffCooldown) == "function" then
-		local aB, aC = pcall(af, az.IsOffCooldown, ae.StickerStack, ay)
-		if not aB or type(aC) ~= "boolean" then
-			return true, `failed to verify Sticker Stack cooldown: {tostring(aC)}`
-		end
-		if not aC then
-			return true, "Sticker Stack is on cooldown"
-		end
-	end
-
-return false, nil
-end
-
-local function ay(az)
-if (type(az) ~= "table" and type(az) ~= "userdata") or type(az.GetIDString) ~= "function" then
-		return nil
-	end
-	local aA, aB = pcall(af, az.GetIDString, ae.StickerStack, az)
-	if not aA or type(aB) ~= "string" or aB == "" then
-		return nil
-	end
-	local aC = if type(az.CreationID) == "number" then tostring(az.CreationID) else ""
-	local aD = if type(az.RandomID) == "number" then tostring(az.RandomID) else ""
-	return `{aB}:{aC}:{aD}`
-end
-
-local function az(aA, aB)
-if table.find(aA, aB) then
-		return aB
-	end
-	local aC = ay(aB)
-	if not aC then
-		return nil
-	end
-	for aD, aE in aA do
-		if ay(aE) == aC then
-			return aE
-		end
-	end
-	return nil
-end
-
-local function aA(
-	aB,
-	aC,
-	aD,
-	aE,
-	aF,
-	aG,
-	aH
-)
-if
-		not ab.Active
-		or not ac.autofarm
-		or not ac.stacker
-		or aD.Cancelled
-		or ap ~= aB
-		or ab.ActiveConfig ~= aC
-		or ab.Humanoid.Health <= 0
-		or ab.Bees < 15
-	then
-		return false
-	end
-
-local aI = (ag.Cache() )
-local aJ = ax(aI, aH)
-	if aJ then
-		return false
-	end
-	if aE then
-		return ac.stacker_tickets == true
-			and type(aI.Eggs) == "table"
-			and (aI.Eggs.Ticket or 0) >= 25
-	end
-
-return aF ~= nil
-		and ac.stacker_stickers == aF
-		and aG ~= nil
-		and aF[aG] == true
-		and not at(aG)
-end
-
-local function aB(aC)
-if type(aC) ~= "table" and type(aC) ~= "userdata" then
-		return false, "invalid sticker object"
-	end
-
-if type(aC.GetCosmeticType) == "function" then
-		local aD, aE = pcall(af, aC.GetCosmeticType, ae.StickerStack, aC)
-		if not aD then
-			return false, `failed to read cosmetic type: {tostring(aE)}`
-		end
-		if type(aE) ~= "string" or aE == "" then
-			return false, "invalid cosmetic type"
-		end
-		if at(aE) then
-			return false, "protected cosmetic"
-		end
-	end
-
-if type(aC.IsPlaced) == "function" then
-		local aD, aE = pcall(af, aC.IsPlaced, ae.StickerStack, aC)
-		if not aD or type(aE) ~= "boolean" then
-			return false, "could not verify placement state"
-		end
-		if aE then
-			return false, "placed"
-		end
-		if aC.CanvasID ~= nil and aC.CanvasID ~= 0 then
-			return false, "conflicting placement data"
-		end
-		return true, nil
-	elseif aC.CanvasID ~= nil then
-		if aC.CanvasID ~= 0 then
-			return false, "placed or invalid CanvasID"
-		end
-		return true, nil
-	end
-
-return false, "unknown placement state"
-end
-
-local function aC()
-if
-		not ab.Active
-		or not ac.autofarm
-		or not ac.stacker
-		or ab.Context.Cancelled
-		or ab.Humanoid.Health <= 0
-		or ab.Bees < 15
-		or os.clock() < am
-	then
-		return false
-	end
-
-local aD = (ag.Cache() )
-local aE = ab.Console
-local aF, aG = pcall(av)
-	local aH = if aF and aG then aG else nil
-
-local aI, aJ = ax(aD, aH)
-	if aI then
-		if aJ and aJ ~= "Sticker Stack buff already active" then
-			aE.Warn("Sticker Stacker skipped:", aJ)
-		end
-		return false
-	end
-
-am = os.clock() + ak
-	local aK = ap
-	local aL = ab.ActiveConfig
-	local aM = ab.Context
-	local aN = ac.stacker_stickers
-
-if type(aN) == "table" and au(aN) then
-		local aO = false
-		local aP
-if aH then
-			aO, aP = pcall(af, aH.GetDonatableStickerFiles, ae.StickerStack, aD)
-		end
-		if not aH or not aO or type(aP) ~= "table" then
-			aE.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
-return false
-		end
-
-local aQ = false
-		for aR, aS in aP do
-			if
-				not ab.Active
-				or not ac.autofarm
-				or not ac.stacker
-				or aM.Cancelled
-				or ap ~= aK
-				or ab.ActiveConfig ~= aL
-			then
-				return false
-			end
-			if type(aS) ~= "table" and type(aS) ~= "userdata" then
-				aQ = true
-				continue
-			end
-			if type(aS.GetTypeName) ~= "function" then
-				aQ = true
-				continue
-			end
-			local aT, aU = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
-			if not aT or type(aU) ~= "string" then
-				aQ = true
-				continue
-			end
-			if not at(aU) and aN[aU] then
-				local aV, aW = aB(aS)
-				if aV then
-					if not aw() then
-						aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
-return false
-					end
-					if not aA(aK, aL, aM, false, aN, aU, aH) then
-						aE.Warn("Sticker Stacker aborted after move:", aU)
-						return false
-					end
-					local aX, aY = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
-					if not aX or aY ~= aU then
-						aE.Warn"Sticker Stacker aborted: sticker type changed after move"
-return false
-					end
-					local aZ, a_ = aB(aS)
-					if not aZ then
-						aE.Warn("Sticker Stacker aborted before activate:", aU, tostring(a_))
-						return false
-					end
-					local a0, a1 = pcall(
-						af,
-						aH.GetDonatableStickerFiles,
-						ae.StickerStack,
-(						ag.Cache() )
-)
-					local a2 = if a0 and type(a1) == "table"
-						then az(a1, aS)
-						else nil
-					if not a2 then
-						aE.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", aU)
-						return false
-					end
-					if a2 ~= aS then
-						local a3, b = pcall(af, a2.GetTypeName, ae.StickerStack, a2)
-						local c, d = aB(a2)
-						if not a3 or b ~= aU or not c then
-							aE.Warn("Sticker Stacker aborted: matched sticker invalid:", aU, tostring(d))
-							return false
-						end
-					end
-					aE.Status(nil, `Activating Sticker Stacker ({aU})`)
-					aE.Log(`Activating Sticker Stacker ({aU})`)
-					local a3, b = pcall(ag.Event.StickerStackActivate, a2)
-					if not a3 or b == false then
-						aE.Warn("Sticker Stacker activate failed:", aU, tostring(b))
-						return false
-					end
-					return true
-				elseif aW ~= "placed" and aW ~= "protected cosmetic" then
-					aQ = true
-				end
-			end
-		end
-
-if aQ then
-			aE.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
-return false
-		end
-	end
-
-if aA(aK, aL, aM, true, nil, nil, aH) then
-		if not aw() then
-			aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
-return false
-		end
-		if not aA(aK, aL, aM, true, nil, nil, aH) then
-			aE.Warn"Sticker Stacker aborted after move: Tickets"
-return false
-		end
-		aE.Status(nil, "Activating Sticker Stacker (Tickets)")
-		aE.Log"Activating Sticker Stacker (Tickets)"
-local aO, aP = pcall(ag.Event.StickerStackActivate, "Tickets")
-		if not aO or aP == false then
-			aE.Warn("Sticker Stacker activate failed: Tickets", tostring(aP))
-			return false
-		end
-		return true
-	end
-
-return false
-end
-
-local function aD(
-	aE,
-	aF,
-	aG,
-	aH,
-	aI,
-	aJ
-)
-if
-		not ab.Active
-		or not ac.autofarm
-		or not ac.stacker_discard
-		or ab.Humanoid.Health <= 0
-		or ab.Context ~= aG
-		or aG.Cancelled
-		or ao ~= aE
-		or ab.ActiveConfig ~= aF
-		or ac.discard_stickers ~= aH
-	then
-		return false
-	end
-	if aJ ~= nil then
-		return not at(aJ) and aI[aJ] == true and aH[aJ] == true
-	end
-	return true
-end
-
-local function aE()
-if not ab.Active or not ac.autofarm or not ac.stacker_discard or ab.Context.Cancelled or os.clock() < an then
-		return false
-	end
-
-local aF = ac.discard_stickers
-	if type(aF) ~= "table" or not au(aF) then
-		local aG = ab.Notify
-		if aG then
-			aG("Auto Delete Stickers", "No stickers selected")
-		end
-		ad.Set("stacker_discard", false)
-		return false
-	end
-
-an = os.clock() + al
-	local aG = ((ag.Cache() )).Stickers
-	if not aG then
-		return false
-	end
-
-local aH = ao
-	local aI = ab.ActiveConfig
-	local aJ = ab.Context
-	local aK = table.clone(aF)
-	local aL = ab.Console
-local aM = false
-
-local aN = {
-		{ Label = "sticker", Key = "Book", List = aG.Book },
-		{ Label = "inbox sticker", Key = "Inbox", List = aG.Inbox },
-	}
-	local aO= {}
-
-for aP, aQ in aN do
-		if type(aQ.List) ~= "table" then
-			continue
-		end
-		local aR = table.clone(aQ.List)
-		for aS, aT in aR do
-			if aO[aT] then
-				continue
-			end
-			aO[aT] = true
-
-if not aD(aH, aI, aJ, aF, aK) then
-				return aM
-			end
-
-if type(aT) ~= "table" and type(aT) ~= "userdata" then
-				continue
-			end
-			if type(aT.GetTypeName) ~= "function" then
-				continue
-			end
-
-local aU, aV = pcall(af, aT.GetTypeName, ae.StickerStack, aT)
-			if not aU then
-				aL.Warn("Sticker discard aborted: failed to read sticker type:", aV)
-				return aM
-			end
-
-if type(aV) ~= "string" then
-				continue
-			end
-
-if not aD(aH, aI, aJ, aF, aK, aV) then
-				if not aD(aH, aI, aJ, aF, aK) then
-					return aM
-				end
-				continue
-			end
-
-local aW, aX = aB(aT)
-			if not aW then
-				if aX and aX ~= "placed" and aX ~= "protected cosmetic" then
-					aL.Warn("Sticker discard skipped:", aV, aX)
-				end
-				continue
-			end
-
-if not aD(aH, aI, aJ, aF, aK, aV) then
-				if not aD(aH, aI, aJ, aF, aK) then
-					return aM
-				end
-				continue
-			end
-
-local aY = ((ag.Cache() )).Stickers
-			local aZ = aY and aY[aQ.Key]
-			if type(aZ) ~= "table" or not table.find(aZ, aT) then
-				continue
-			end
-			aL.Log(`Discarding {aQ.Label}:`, aV)
-			ag.Event.StickerDiscard(aT)
-			aM = true
-			task.wait(0.25)
-
-if not aD(aH, aI, aJ, aF, aK) then
-				return aM
-			end
-		end
-	end
-
-return aM
-end
-
-return {
-	Stack = aC,
-	Discard = aE,
-	ResetTimers = as,
-}
 end a.cO=function()local ab=a.cache.cO if not ab then ab={c=aa()}a.cache.cO=ab end return ab.c end end do local function aa()
 local ab = a.g()
 local ac = a.f()
 
 local ad = a.h()
 local ae = ad.State
-local af = a.cO()
+local af = a.co()
 
 ab.Add("stickers", function()
 	if not ae.stacker and not ae.stacker_discard then
@@ -65756,9 +65778,9 @@ local ak = a.aJ()
 .Run
 local al = a.j()
 .Find
-local am = a.cJ().Equip
+local am = a.cK().Equip
 local an = a.bU().Move
-local ao = a.cK()
+local ao = a.cL()
 .Ready
 
 local ap = a.f()
@@ -66516,7 +66538,7 @@ ac.EnabledTasks.convert = true
 return nil
 end a.c3=function()local ab=a.cache.c3 if not ab then ab={c=aa()}a.cache.c3=ab end return ab.c end end do local function aa()
 local ab = a.g()
-local ac = a.cJ().Equip
+local ac = a.cK().Equip
 
 local ad = a.f()
 local ae = a.h()
@@ -70420,25 +70442,25 @@ a.ch()
 a.ci()
 a.cj()
 a.D()a.cm()
-a.cp()
 a.cq()
 a.cr()
 a.cs()
 a.ct()
 a.cu()
 a.cv()
-a.cA()
+a.cw()
 a.cB()
 a.cC()
 a.cD()
 a.cE()
 a.cF()
-a.cH()
+a.cG()
 a.cI()
-a.cK()
+a.cJ()
 a.cL()
 a.cM()
 a.cN()
+a.cO()
 a.cP()
 a.cQ()
 a.cR()
