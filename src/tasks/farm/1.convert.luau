@@ -804,13 +804,13 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		if not same_profile() then return false end
 		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
 		if cur_phase.Value == "Idle" then
-			if os.clock() - last_hive_press >= 3.5 then
+			if os.clock() - last_hive_press >= 1.5 then
 				last_hive_press = os.clock()
 				Remotes.Button("Hives", nil, Player, cur_platform)
 
 				WaitWhile(function()
 					return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
-				end, 2)
+				end, 1.5)
 
 				if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
 					console.Error("Failed to press convert button")
@@ -823,11 +823,15 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		local collected_gift = false
 		if StateConfig.convert_festive_gift then
 			collected_gift = try_collect_festive_gift()
+			if collected_gift then
+				-- Stepping away for a hive gift stops converting; allow an immediate re-press upon return.
+				last_hive_press = -math.huge
+			end
 		end
 
 		WaitWhile(function()
 			return not Context.Cancelled and not Context.Cancelled2
-		end, if collected_gift then 0.12 else 1)
+		end, if collected_gift then 0.05 elseif cur_phase.Value == "Idle" then 0.25 else 1)
 	end
 
 	WaitWhile(function()
