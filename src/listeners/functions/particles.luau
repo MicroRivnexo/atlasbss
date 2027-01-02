@@ -34,6 +34,8 @@ const Coconuts = Items.Coconut
 
 const Precise = Items.Precise
 const PreciseGroup = Items.PreciseGroup
+const active_precise_waves: { [number]: { Key: number, Started: number, Count: number, Closed: boolean } } = {}
+local precise_wave_seq = 0
 
 const Fields = Items.Field
 const server_time = workspace.ServerTime
@@ -261,12 +263,24 @@ const function on_event(name: string, t: unknown): ...unknown
 
 				if field then
 					local id = data.ID
-					PreciseGroup[id] = data.FEID
+					const now = clock()
+					const feid = data.FEID
+					local wave = active_precise_waves[feid]
+					if not wave or now - wave.Started > 6 or wave.Count >= 3 or wave.Closed then
+						precise_wave_seq += 1
+						wave = { Key = precise_wave_seq, Started = now, Count = 0, Closed = false }
+						active_precise_waves[feid] = wave
+					end
+					wave.Count += 1
+					if data.Mark then
+						wave.Closed = true
+					end
+					PreciseGroup[id] = wave.Key
 
 					Precise[id] = {
 						Field = field,
 						Position = pos,
-						End = clock() + 2.5,
+						End = now + (if data.Mark then 3.0 else 2.5),
 						Mark = data.Mark,
 					}
 

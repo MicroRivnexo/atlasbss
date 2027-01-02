@@ -82,13 +82,14 @@ local function start()
 			run.field = field
 			run.emptySince = nil
 			run.hadBoost = nil
+			run.loadedStreak = 0
 			table.clear(retry)
 			wake = now + 0.5
 			log("Target field -> " .. field)
 		end
 		return
 	end
-	run = { field = field, profile = Config.GetProfileVersion() }
+	run = { field = field, profile = Config.GetProfileVersion(), loadedStreak = 0 }
 	local token = run
 	State.X4BreakConvert = function()
 		if not run or run ~= token or not State.Active or not cfg.autofarm then return false end
@@ -97,6 +98,9 @@ local function start()
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
 		if pending ~= nil then return true end
+		if (token.loadedStreak or 0) > 0 and (not st or st < 3) and X4.Available(cfg, data, used, "Loaded Dice", at, sourceRetry) < math.huge then
+			return true
+		end
 		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at, sourceRetry) then return false end
 		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil, sourceRetry) == 0)
 	end
@@ -132,7 +136,7 @@ local function trial(token, character, root, name, data, now)
 		if stacks == 0 and token.hadBoost and (not token.emptySince or at - token.emptySince < 3) then
 			return false
 		end
-		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry)
+		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry, token.loadedStreak)
 			and Available(token.field) and cfg.x4_sources[name] == true
 			and workspace.Toys:FindFirstChild(name) == toy and toy:FindFirstChild("Platform") == platform
 			and valid(token, character, root)
@@ -169,7 +173,14 @@ Manager.Add("x4", function()
 		status("Waiting for boost timer")
 		return "farm"
 	end
-	local prefix = string.format("x%d · %ds · ", stacks, math.ceil(left))
+	local currentlyOnField = onField(field, root)
+	if not currentlyOnField or stacks >= 3 then
+		token.loadedStreak = 0
+	end
+	local biasText = if (token.loadedStreak or 0) > 0 and stacks < 3
+		then string.format("bias %d%% · ", math.min(100, (token.loadedStreak + 1) * 25))
+		else ""
+	local prefix = string.format("x%d · %ds · %s", stacks, math.ceil(left), biasText)
 	-- A missing tile for one frame is not proof that the boost expired.
 	if stacks == 0 then
 		token.emptySince = token.emptySince or now
@@ -182,7 +193,9 @@ Manager.Add("x4", function()
 		token.emptySince = nil
 		token.hadBoost = true
 	end
+	local keepBias = (token.loadedStreak or 0) > 0 and stacks < 3 and X4.Available(cfg, data, used, "Loaded Dice", now, sourceRetry) < math.huge
 	local holdConvert = pending ~= nil
+		or keepBias
 		or (stacks > 0 and X4.HasSource(cfg, data, used, now, sourceRetry) and (
 			left <= 55
 			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil, sourceRetry) == 0)
@@ -191,6 +204,9 @@ Manager.Add("x4", function()
 	if holdConvert then State.Context.SkipConvert = true end
 	if pending then
 		if X4.Confirmed(pending, data) then
+			if pending.name == "Loaded Dice" and currentlyOnField and stacks < 3 then
+				token.loadedStreak = math.min(3, (token.loadedStreak or 0) + 1)
+			end
 			unconfirmed[pending.name] = 0
 			sourceRetry[pending.name] = nil
 			log("Confirmed " .. pending.name)
@@ -215,11 +231,11 @@ Manager.Add("x4", function()
 	if now < blockedUntil then status(prefix .. "Waiting for result") return "farm" end
 	local machine = X4.Machines[field]
 	if machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
-		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry) then
+		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry, token.loadedStreak) then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
-	if not onField(field, root) then status(prefix .. "Returning to field") return "farm" end
+	if not currentlyOnField then status(prefix .. "Returning to field") return "farm" end
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then status(prefix .. reason) return "farm" end
 

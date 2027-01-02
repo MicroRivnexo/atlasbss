@@ -56,15 +56,36 @@ const function on_event(t: unknown, name: string, ...: unknown): ...unknown
 			Model = if StateConfig.hide_marks then nil else model,
 		}
 
-		const sign = model:WaitForChild("Sign", 1)
-		const decal = if sign then sign:WaitForChild("FrontDecal", 1) else nil
-
-		if decal and decal:IsA("Decal") and State.Active and type(decal.Texture) == "string" and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID then
-			PreciseMarks[id] = true
+		const function check_decal(timeout: number)
+			const sign = model:FindFirstChild("Sign") or model:WaitForChild("Sign", timeout)
+			const decal = if sign then (sign:FindFirstChild("FrontDecal") or sign:WaitForChild("FrontDecal", timeout)) else nil
+			if
+				decal
+				and decal:IsA("Decal")
+				and State.Active
+				and Marks[id]
+				and type(decal.Texture) == "string"
+				and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID
+			then
+				PreciseMarks[id] = true
+			end
 		end
 
 		if StateConfig.hide_marks then
+			check_decal(1)
 			model:Destroy()
+		else
+			check_decal(0.1)
+			if not PreciseMarks[id] then
+				task.spawn(check_decal, 3)
+			end
+			model.Destroying:Once(function()
+				const current = Marks[id]
+				if current and current.Model == model then
+					Marks[id] = nil
+					PreciseMarks[id] = nil
+				end
+			end)
 		end
 	else
 		if name == "AnimDestroy" then

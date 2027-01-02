@@ -42,8 +42,26 @@ Manager.Add("precise", function(context)
 			return true
 		end
 
-		const mesh = GetMesh(field_pos, field_size, context.Avoid)
-		const waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+		local mesh = GetMesh(field_pos, field_size, context.Avoid)
+		local waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+
+		if not waypoints and context.Avoid then
+			-- Retry with avoid circles cleared around the Mark target itself.
+			const safe_avoid = {}
+			for apos, rad in context.Avoid do
+				if typeof(apos) == "Vector3" then
+					const adx = apos.X - nearest.X
+					const adz = apos.Z - nearest.Z
+					if adx * adx + adz * adz > 36 then
+						safe_avoid[apos] = rad
+					end
+				else
+					safe_avoid[apos] = rad
+				end
+			end
+			mesh = GetMesh(field_pos, field_size, safe_avoid)
+			waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+		end
 
 		if context.Cancelled or context.Cancelled2 then
 			return false

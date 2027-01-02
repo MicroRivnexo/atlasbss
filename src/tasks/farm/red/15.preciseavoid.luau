@@ -46,7 +46,15 @@ Manager.Add("preciseavoid", function(context)
 	-- Collect mark if <3 during scorching
 	if scorching_collect_all then
 		local count = 0
-		for _ in Items.PreciseMark do
+		for id in Items.PreciseMark do
+			const mark = Items.Mark[id]
+			if not mark or (mark.Model and mark.Model.Parent == nil) then
+				Items.PreciseMark[id] = nil
+				if mark and mark.Model and mark.Model.Parent == nil then
+					Items.Mark[id] = nil
+				end
+				continue
+			end
 			count += 1
 		end
 
@@ -65,6 +73,15 @@ Manager.Add("preciseavoid", function(context)
 
 	const speed = State.Humanoid.WalkSpeed
 	const start_pos = State.Root.Position
+	const mark_positions: { Vector3 } = {}
+
+	if collectmark then
+		for _, target in Bucket do
+			if target and target.Field == field and (target.Mark or target.Purple) and target.End > os.clock() then
+				table.insert(mark_positions, target.Position)
+			end
+		end
+	end
 
 	local id, nearest_action
 	local nearest, nearestd
@@ -77,28 +94,41 @@ Manager.Add("preciseavoid", function(context)
 		local action = "Collect"
 		if collectmark then
 			action = nil
-			local group_amount = 0
 			const group = Group[i]
+			local touched_normal = false
 
-			for instance2, group2 in Group do
-				if group == group2 then
-					group_amount += 1
-					const target = Bucket[instance2]
-
-					if target and not target.Mark and target.Touched then
-						action = "Collect"
+			if group ~= nil then
+				for instance2, group2 in Group do
+					if group == group2 then
+						const target = Bucket[instance2]
+						if target and not target.Mark and target.Touched then
+							touched_normal = true
+							break
+						end
 					end
 				end
 			end
 
-			if not action then
-				if (group_amount == 3 and instance.Mark) or instance.Purple then
-					action = "Purple"
-				else
+			if touched_normal then
+				action = "Collect"
+			elseif instance.Mark or instance.Purple then
+				action = "Purple"
+			else
+				-- Clamp avoid radius so a nearby normal target (6-7 studs away in real BSS waves)
+				-- never swallows the Mark=true target itself inside GetMesh.
+				local radius = 6
+				for _, mark_pos in mark_positions do
+					const mdx = instance.Position.X - mark_pos.X
+					const mdz = instance.Position.Z - mark_pos.Z
+					const clearance = math.sqrt(mdx * mdx + mdz * mdz) - 2.5
+					if clearance < radius then
+						radius = math.max(0, clearance)
+					end
+				end
+				if radius >= 2 then
 					const avoid = context.Avoid or {}
 					context.Avoid = avoid
-
-					avoid[instance.Position] = 8
+					avoid[instance.Position] = math.max(avoid[instance.Position] or 0, radius)
 				end
 			end
 		end

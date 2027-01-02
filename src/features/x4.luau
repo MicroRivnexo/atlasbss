@@ -59,8 +59,12 @@ local function glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
 	return math.max(available(cfg, cache, used, "Glitter", now, sourceRetry), (glitterUntil or 0) - now)
 end
 
-local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
-	if stacks == 0 then return true end
+local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry, loadedStreak)
+	if stacks == 0 then return (loadedStreak or 0) == 0 or available(cfg, cache, used, "Loaded Dice", now, sourceRetry) == math.huge end
+	-- Leaving the field resets Loaded Dice bias (25% -> 50% -> 75% -> 100%).
+	if (loadedStreak or 0) > 0 and stacks < 3 and available(cfg, cache, used, "Loaded Dice", now, sourceRetry) < math.huge then
+		return false
+	end
 	if left < 45 or left > window(cfg) then return false end
 	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry) + 6 >= left
 end
@@ -87,7 +91,9 @@ local function choose(cfg, cache, used, stacks, left, now, glitterUntil, sourceR
 			return nil, "Dice cooldown"
 		end
 	end
-	local order = if stacks == 4 and left > 25 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
+	-- On x4 renewal, use Field/Smooth while plenty of time remains, then switch to
+	-- Loaded Dice by 45s left so bias (25/50/75/100%) has time to guarantee a hit.
+	local order = if stacks == 4 and left > 45 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
 	for _, name in order do
 		local power = if name == "Loaded Dice" then 3 elseif name == "Smooth Dice" then 2 else 1
@@ -124,4 +130,5 @@ return {
 	CanTravel = canTravel,
 	GlitterWait = glitterWait,
 	HasSource = hasSource,
+	Available = available,
 }
