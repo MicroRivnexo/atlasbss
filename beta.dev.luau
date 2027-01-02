@@ -54294,7 +54294,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #0914e5f"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #a593acc"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -74087,6 +74087,42 @@ local function has_live_sticker(context: Context__DARKLUA_TYPE_b9): boolean
 	return false
 end
 
+local function loss_reason(
+	context: Context__DARKLUA_TYPE_b9,
+	data: PuppyBallData__DARKLUA_TYPE_as,
+	root: BasePart,
+	humanoid: Humanoid
+): string
+	if State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0 then
+		return "char_changed"
+	end
+	local ball = data.Ball
+	if Bucket[ball] ~= data then
+		return if ball.Parent ~= workspace then "despawned" else "unwatched"
+	end
+	if not ball.Parent then
+		return "despawned"
+	end
+	if not data.Ready then
+		return "not_ready"
+	end
+	if os.clock() < (data.CooldownUntil or 0) then
+		return "cooldown"
+	end
+	local pos = ball.Position
+	local field = FindField(pos)
+	if field ~= State.FieldName then
+		return `out_of_field={tostring(field)}`
+	end
+	if not CheckRange(pos, context.Origin, context.Range) then
+		return "out_of_range"
+	end
+	if context.Avoid and Hit(context.Avoid, root.Position, pos) then
+		return "avoid"
+	end
+	return "unknown"
+end
+
 local function can_chase(context: Context__DARKLUA_TYPE_b9, data: PuppyBallData__DARKLUA_TYPE_as): boolean
 	local ball = data.Ball
 	if not ball.Parent then
@@ -74234,9 +74270,10 @@ local kicked = false
 			nearestd
 		)
 	)
+	local step_event = RunService.PreSimulation or RunService.PreRender or RunService.Heartbeat
 	while true do
 
-RunService.PreSimulation:Wait()
+step_event:Wait()
 		local now = os.clock()
 		if Bucket[nearest.Ball] ~= nearest or context.Cancelled or context.Cancelled2
 			or State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0
@@ -74333,6 +74370,14 @@ if kicked or swept_done then
 		elseif os.clock() - started_at >= max_chase then "timeout"
 		elseif focus_mode and has_live_sticker(context) then "sticker"
 		else "lost"
+	if reason == "lost" then
+		local detail = loss_reason(context, nearest, root, humanoid)
+		local ball_pos = nearest.Ball.Position
+		local d = if State.Root then ((ball_pos - State.Root.Position) * FLAT).Magnitude else -1
+log_ball(string.format("Stop %s (lost: %s, dist=%.1f, field=%s)", nearest.Ball.Name, detail, d, tostring(State.FieldName)))
+
+return detail ~= "char_changed"
+	end
 	log_ball(string.format("Stop %s (%s)", nearest.Ball.Name, reason))
 	if reason == "timeout" and Bucket[nearest.Ball] == nearest then
 		nearest.Ready = false

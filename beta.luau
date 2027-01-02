@@ -14547,7 +14547,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #0914e5f"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #a593acc"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -69003,260 +69003,305 @@ local aH = ad.FieldName
 	return false
 end
 
-local function aG(aH, aI)
-local aJ = aI.Ball
-	if not aJ.Parent then
-		return false
+local function aG(
+	aH,
+	aI,
+	aJ,
+	aK
+)
+if ad.Root ~= aJ or ad.Humanoid ~= aK or aK.Health <= 0 then
+		return "char_changed"
 	end
-	local aK = aJ.Position
-	local aL = ad.Root
-	return aI.Ready
-		and aL ~= nil
-		and os.clock() >= (aI.CooldownUntil or 0)
-		and am(aK) == ad.FieldName
-		and an(aK, aH.Origin, aH.Range)
-		and not (aH.Avoid and ao(aH.Avoid, aL.Position, aK))
+	local aL = aI.Ball
+	if al[aL] ~= aI then
+		return if aL.Parent ~= workspace then "despawned" else "unwatched"
+	end
+	if not aL.Parent then
+		return "despawned"
+	end
+	if not aI.Ready then
+		return "not_ready"
+	end
+	if os.clock() < (aI.CooldownUntil or 0) then
+		return "cooldown"
+	end
+	local aM = aL.Position
+	local aN = am(aM)
+	if aN ~= ad.FieldName then
+		return `out_of_field={tostring(aN)}`
+	end
+	if not an(aM, aH.Origin, aH.Range) then
+		return "out_of_range"
+	end
+	if aH.Avoid and ao(aH.Avoid, aJ.Position, aM) then
+		return "avoid"
+	end
+	return "unknown"
 end
 
-local function aH(
-	aI,
+local function aH(aI, aJ)
+local aK = aJ.Ball
+	if not aK.Parent then
+		return false
+	end
+	local aL = aK.Position
+	local aM = ad.Root
+	return aJ.Ready
+		and aM ~= nil
+		and os.clock() >= (aJ.CooldownUntil or 0)
+		and am(aL) == ad.FieldName
+		and an(aL, aI.Origin, aI.Range)
+		and not (aI.Avoid and ao(aI.Avoid, aM.Position, aL))
+end
+
+local function aI(
 	aJ,
 	aK,
 	aL,
 	aM,
-	aN
+	aN,
+	aO
 )
-local aO = (aJ - aI) * ap
-	local aP = aO.Magnitude
-	local aQ = aK * ap
-	local aR = aQ.Magnitude
-	local aS = math.max(aL, 16)
+local aP = (aK - aJ) * ap
+	local aQ = aP.Magnitude
+	local aR = aL * ap
+	local aS = aR.Magnitude
+	local aT = math.max(aM, 16)
 
-local aT = aJ
-	if aR > 2 and aP > 1.5 then
-		local aY = -aQ:Dot(aO) / aP
-		if aY > 0 then
+local aY = aK
+	if aS > 2 and aQ > 1.5 then
+		local aZ = -aR:Dot(aP) / aQ
+		if aZ > 0 then
 
-local aZ = aR * aR - aS * aS
-			local a_ = 2 * aO:Dot(aQ)
-			local a0 = aP * aP
-			local a1
-if math.abs(aZ) < 0.01 then
-				if a_ < 0 then
-					a1 = -a0 / a_
+local a_ = aS * aS - aT * aT
+			local a0 = 2 * aP:Dot(aR)
+			local a1 = aQ * aQ
+			local a2
+if math.abs(a_) < 0.01 then
+				if a0 < 0 then
+					a2 = -a1 / a0
 				end
 			else
-				local a2 = a_ * a_ - 4 * aZ * a0
-				if a2 >= 0 then
-					local d = math.sqrt(a2)
-					local e = (-a_ - d) / (2 * aZ)
-					local f = (-a_ + d) / (2 * aZ)
-					if e > 0 then
-						a1 = e
-					elseif f > 0 then
-						a1 = f
+				local d = a0 * a0 - 4 * a_ * a1
+				if d >= 0 then
+					local e = math.sqrt(d)
+					local f = (-a0 - e) / (2 * a_)
+					local g = (-a0 + e) / (2 * a_)
+					if f > 0 then
+						a2 = f
+					elseif g > 0 then
+						a2 = g
 					end
 				end
 			end
-			if a1 then
-				aT = aJ + aQ * math.clamp(a1, 0, aq)
-				if (aT - aI):Dot(aO) < 0 then
-					aT = aJ
+			if a2 then
+				aY = aK + aR * math.clamp(a2, 0, aq)
+				if (aY - aJ):Dot(aP) < 0 then
+					aY = aK
 				end
 			end
 		else
 
-local aZ = math.clamp(aP / aS + aM * 0.5, 0.05, aq)
-			aT = aJ + aQ * aZ
+local a_ = math.clamp(aQ / aT + aN * 0.5, 0.05, aq)
+			aY = aK + aR * a_
 		end
 	end
 
-local aY = (aT - aI) * ap
-	if aY.Magnitude > 0.35 then
-		return aY.Unit, aP
+local aZ = (aY - aJ) * ap
+	if aZ.Magnitude > 0.35 then
+		return aZ.Unit, aQ
 	end
-	if aO.Magnitude > 0.1 then
-		return aO.Unit, aP
+	if aP.Magnitude > 0.1 then
+		return aP.Unit, aQ
 	end
-	return aN, aP
+	return aO, aQ
 end
 
-return function(aI, aJ)
+return function(aJ, aK)
 if not next(al) then
 		ac.EnabledTasks.puppy_ball = nil
 		ac.EnabledTasks.puppy_ball_focus = nil
 		return true
 	end
 
-local aK = ad.Root
-	local aL = ad.Humanoid
-	if not aK or not aL or aL.Health <= 0 then
+local aL = ad.Root
+	local aM = ad.Humanoid
+	if not aL or not aM or aM.Health <= 0 then
 		return true
 	end
 
-if aJ and aF(aI) then
+if aK and aF(aJ) then
 		return true
 	end
 
-local aM
-local aN = math.huge
+local aN
+local aO = math.huge
 
-for aO, aP in al do
-		if not aP then
+for aP, aQ in al do
+		if not aQ then
 			continue
 		end
-		if not aO.Parent then
-			al[aO] = nil
+		if not aP.Parent then
+			al[aP] = nil
 			continue
 		end
-		if aJ and not aE(aO) then
+		if aK and not aE(aP) then
 			continue
 		end
-		local aQ = (aO.Position - aK.Position).Magnitude
-		if aQ < aN and aG(aI, aP) then
-			aM = aP
+		local aR = (aP.Position - aL.Position).Magnitude
+		if aR < aO and aH(aJ, aQ) then
 			aN = aQ
+			aO = aR
 		end
 	end
 
-if not aM then
+if not aN then
 		return true
 	end
 
-local aO = aM.KickCount
-	local aP = os.clock()
-	local aQ = if aJ then av else au
-	local aR = if aJ then az else ay
-	local aS
-local aT
-local aY = 0
-	local aZ = 0
-	local a_ = (aM.Ball.Position - aK.Position) * ap
-	if a_.Magnitude > 0.1 then
-		a_ = a_.Unit
+local aP = aN.KickCount
+	local aQ = os.clock()
+	local aR = if aK then av else au
+	local aS = if aK then az else ay
+	local aT
+local aY
+local aZ = 0
+	local a_ = 0
+	local a0 = (aN.Ball.Position - aL.Position) * ap
+	if a0.Magnitude > 0.1 then
+		a0 = a0.Unit
 	else
-		a_ = aK.CFrame.LookVector * ap
-		if a_.Magnitude > 0.1 then
-			a_ = a_.Unit
+		a0 = aL.CFrame.LookVector * ap
+		if a0.Magnitude > 0.1 then
+			a0 = a0.Unit
 		end
 	end
 
-local a0 = false
-	local a1 = false
+local a1 = false
+	local a2 = false
 	aC(
 		string.format(
 			"%s %s (dist=%.1f)",
-			if aJ then "Focusing" else "Chasing",
-			aM.Ball.Name,
-			aN
+			if aK then "Focusing" else "Chasing",
+			aN.Ball.Name,
+			aO
 		)
 	)
+	local d = ag.PreSimulation or ag.PreRender or ag.Heartbeat
 	while true do
 
-ag.PreSimulation:Wait()
-		local a2 = os.clock()
-		if al[aM.Ball] ~= aM or aI.Cancelled or aI.Cancelled2
-			or ad.Root ~= aK or ad.Humanoid ~= aL or aL.Health <= 0
-			or a2 - aP >= aQ then
+d:Wait()
+		local e = os.clock()
+		if al[aN.Ball] ~= aN or aJ.Cancelled or aJ.Cancelled2
+			or ad.Root ~= aL or ad.Humanoid ~= aM or aM.Health <= 0
+			or e - aQ >= aR then
 			break
 		end
-		if aM.KickCount > aO then
-			a0 = true
-			break
-		end
-		if aT and a2 >= aY then
+		if aN.KickCount > aP then
 			a1 = true
 			break
 		end
-		if aJ and aF(aI) then
+		if aY and e >= aZ then
+			a2 = true
 			break
 		end
-		if not aG(aI, aM) then
+		if aK and aF(aJ) then
+			break
+		end
+		if not aH(aJ, aN) then
 			break
 		end
 
-local d = aM.Ball
-		local e = d.Position
-		local f = aK.Position
-		local g = d.AssemblyLinearVelocity or Vector3.zero
-		local h = aD()
-		local i = math.max(aL.WalkSpeed, 16)
+local f = aN.Ball
+		local g = f.Position
+		local h = aL.Position
+		local i = f.AssemblyLinearVelocity or Vector3.zero
+		local j = aD()
+		local k = math.max(aM.WalkSpeed, 16)
 
-local j, k = aH(
-			f,
-			e,
-			g,
-			aL.WalkSpeed,
+local l, m = aI(
 			h,
-			a_
+			g,
+			i,
+			aM.WalkSpeed,
+			j,
+			a0
 		)
 
-if aT then
-			j = aT
-			if k <= at then
-				aS = aS or a2
+if aY then
+			l = aY
+			if m <= at then
+				aT = aT or e
 				if
-					(e.Y - f.Y > 1.2 or a2 - aS >= aw)
-					and a2 - aZ >= ax
+					(g.Y - h.Y > 1.2 or e - aT >= aw)
+					and e - a_ >= ax
 				then
-					aZ = a2
-					aL.Jump = true
+					a_ = e
+					aM.Jump = true
 				end
 			else
-				aS = nil
+				aT = nil
 			end
-		elseif k <= at then
-			aS = aS or a2
-			local l = ar + math.clamp(h * i * 0.5, 0, as)
-			aT = if j.Magnitude > 0.1 then j else a_
-			aY = a2 + math.clamp(l / i, 0.18, 0.55) + h * 0.5
-			j = aT
+		elseif m <= at then
+			aT = aT or e
+			local n = ar + math.clamp(j * k * 0.5, 0, as)
+			aY = if l.Magnitude > 0.1 then l else a0
+			aZ = e + math.clamp(n / k, 0.18, 0.55) + j * 0.5
+			l = aY
 
 if
-				(e.Y - f.Y > 1.2 or a2 - aS >= aw)
-				and a2 - aZ >= ax
+				(g.Y - h.Y > 1.2 or e - aT >= aw)
+				and e - a_ >= ax
 			then
-				aZ = a2
-				aL.Jump = true
+				a_ = e
+				aM.Jump = true
 			end
 		else
-			aS = nil
-			if e.Y - f.Y > 1.8 and k < 8 and a2 - aZ >= ax then
-				aZ = a2
-				aL.Jump = true
+			aT = nil
+			if g.Y - h.Y > 1.8 and m < 8 and e - a_ >= ax then
+				a_ = e
+				aM.Jump = true
 			end
 		end
 
-if j.Magnitude > 0.1 then
-			a_ = j
+if l.Magnitude > 0.1 then
+			a0 = l
 		end
-		aL:Move(j, false)
+		aM:Move(l, false)
 	end
 
-if ad.Humanoid == aL and aL.Health > 0 then
-		aL:Move(Vector3.zero, false)
+if ad.Humanoid == aM and aM.Health > 0 then
+		aM:Move(Vector3.zero, false)
 	end
 
-if a0 or a1 then
-		if al[aM.Ball] == aM then
-			aM.Ready = false
-			aM.CooldownUntil = os.clock() + aR
+if a1 or a2 then
+		if al[aN.Ball] == aN then
+			aN.Ready = false
+			aN.CooldownUntil = os.clock() + aS
 		end
-		aC(string.format("Done %s (kicked=%s, swept=%s)", aM.Ball.Name, tostring(a0), tostring(a1)))
+		aC(string.format("Done %s (kicked=%s, swept=%s)", aN.Ball.Name, tostring(a1), tostring(a2)))
 		return true
 	end
-	local a2 = if aI.Cancelled or aI.Cancelled2
+	local e = if aJ.Cancelled or aJ.Cancelled2
 		then "cancelled"
-		elseif os.clock() - aP >= aQ then "timeout"
-		elseif aJ and aF(aI) then "sticker"
+		elseif os.clock() - aQ >= aR then "timeout"
+		elseif aK and aF(aJ) then "sticker"
 		else "lost"
-	aC(string.format("Stop %s (%s)", aM.Ball.Name, a2))
-	if a2 == "timeout" and al[aM.Ball] == aM then
-		aM.Ready = false
-		aM.CooldownUntil = os.clock() + aR
+	if e == "lost" then
+		local f = aG(aJ, aN, aL, aM)
+		local g = aN.Ball.Position
+		local h = if ad.Root then ((g - ad.Root.Position) * ap).Magnitude else -1
+aC(string.format("Stop %s (lost: %s, dist=%.1f, field=%s)", aN.Ball.Name, f, h, tostring(ad.FieldName)))
+
+return f ~= "char_changed"
+	end
+	aC(string.format("Stop %s (%s)", aN.Ball.Name, e))
+	if e == "timeout" and al[aN.Ball] == aN then
+		aN.Ready = false
+		aN.CooldownUntil = os.clock() + aS
 		return true
 	end
-	return a2 == "sticker"
+	return e == "sticker"
 end
 end a.ds=function()local ab=a.cache.ds if not ab then ab={c=aa()}a.cache.ds=ab end return ab.c end end do local function aa()
 local ab = a.g()
