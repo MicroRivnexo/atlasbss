@@ -52896,9 +52896,9 @@ UI.Folder("Coconuts & Showers", {
 UI.Switch("Farm Coconuts", "coconuts", true),
 			UI.Switch("Farm Showers", "showers", true),
 			UI.Switch("Prioritize Tokens Over Falling", "falling_token_prio", false, {
-				Tooltip = "Skip coconuts and showers for Priority/TokenLink/Sticker tokens or when many tokens are on the field",
+				Tooltip = "Skip coconuts and showers when enough Priority/TokenLink/Sticker tokens are on the field",
 			}),
-			UI.Slider("Min Tokens To Prioritize", "falling_token_min", 1, 25, 6, {
+			UI.Slider("Min Priority Tokens", "falling_token_min", 1, 25, 1, {
 				Indent = true,
 				ShowIf = { Id = "falling_token_prio" },
 			}),
@@ -54235,7 +54235,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #aca708f"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #7d106f6"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -72666,21 +72666,17 @@ return function(context: any, field_name: string): boolean
 	local now = os.clock()
 	local origin = context and context.Origin
 	local range = context and context.Range
-	local min_tokens = StateConfig.falling_token_min or 6
+	local min_tokens = math.max(1, StateConfig.falling_token_min or 1)
 
-if
-		count_bucket(field.Sticker, origin, range, now, 1) > 0
-		or count_bucket(field.PriorityToken, origin, range, now, 1) > 0
-		or count_bucket(field.TokenLink, origin, range, now, 1) > 0
-	then
-		return true
-	end
-
-local total = count_bucket(field.BuffToken, origin, range, now, min_tokens)
+local total = count_bucket(field.Sticker, origin, range, now, min_tokens)
 	if total >= min_tokens then
 		return true
 	end
-	total += count_bucket(field.Token, origin, range, now, min_tokens - total)
+	total += count_bucket(field.PriorityToken, origin, range, now, min_tokens - total)
+	if total >= min_tokens then
+		return true
+	end
+	total += count_bucket(field.TokenLink, origin, range, now, min_tokens - total)
 	return total >= min_tokens
 end
 end __DARKLUA_BUNDLE_MODULES.dj=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dj if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dj=v end return v.c end end do local function __modImpl()

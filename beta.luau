@@ -13186,9 +13186,9 @@ ab.Folder("Coconuts & Showers", {
 ab.Switch("Farm Coconuts", "coconuts", true),
 			ab.Switch("Farm Showers", "showers", true),
 			ab.Switch("Prioritize Tokens Over Falling", "falling_token_prio", false, {
-				Tooltip = "Skip coconuts and showers for Priority/TokenLink/Sticker tokens or when many tokens are on the field",
+				Tooltip = "Skip coconuts and showers when enough Priority/TokenLink/Sticker tokens are on the field",
 			}),
-			ab.Slider("Min Tokens To Prioritize", "falling_token_min", 1, 25, 6, {
+			ab.Slider("Min Priority Tokens", "falling_token_min", 1, 25, 1, {
 				Indent = true,
 				ShowIf = { Id = "falling_token_prio" },
 			}),
@@ -14488,7 +14488,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #aca708f"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #7d106f6"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -67583,21 +67583,17 @@ if not ab.falling_token_prio then
 	local ak = os.clock()
 	local al = af and af.Origin
 	local am = af and af.Range
-	local an = ab.falling_token_min or 6
+	local an = math.max(1, ab.falling_token_min or 1)
 
-if
-		ae(aj.Sticker, al, am, ak, 1) > 0
-		or ae(aj.PriorityToken, al, am, ak, 1) > 0
-		or ae(aj.TokenLink, al, am, ak, 1) > 0
-	then
-		return true
-	end
-
-local ao = ae(aj.BuffToken, al, am, ak, an)
+local ao = ae(aj.Sticker, al, am, ak, an)
 	if ao >= an then
 		return true
 	end
-	ao += ae(aj.Token, al, am, ak, an - ao)
+	ao += ae(aj.PriorityToken, al, am, ak, an - ao)
+	if ao >= an then
+		return true
+	end
+	ao += ae(aj.TokenLink, al, am, ak, an - ao)
 	return ao >= an
 end
 end a.dg=function()local ab=a.cache.dg if not ab then ab={c=aa()}a.cache.dg=ab end return ab.c end end do local function aa()
