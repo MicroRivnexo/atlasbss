@@ -52,6 +52,24 @@ do -- Features
 			end
 		end)
 
+		OnChange("face_method", function(value: Types.ConfigValue?)
+			if value ~= "BodyGyro" then
+				const gyro = State.Gyro
+				if gyro then
+					State.Gyro = nil
+					pcall(function()
+						gyro:Destroy()
+					end)
+				end
+				const humanoid = State.Humanoid
+				if humanoid and humanoid.Parent then
+					pcall(function()
+						humanoid.AutoRotate = true
+					end)
+				end
+			end
+		end)
+
 		OnChange("face_blooms", function(value: Types.ConfigValue?)
 			BloomsToggle()
 			FaceToggle(value)

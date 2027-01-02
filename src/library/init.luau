@@ -162,10 +162,18 @@ return function(title_text: string): Types.UI
 
 		const gyro = State.Gyro
 		const root = State.Root
+		const humanoid = State.Humanoid
 
 		if gyro then
-			gyro:Destroy()
+			pcall(function()
+				gyro:Destroy()
+			end)
 			State.Gyro = nil
+		end
+		if humanoid and humanoid.Parent then
+			pcall(function()
+				humanoid.AutoRotate = true
+			end)
 		end
 
 		WaitWhile(function()

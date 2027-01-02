@@ -24,13 +24,40 @@ const DIRECTIONS: { [string]: Vector3? } = {
 	East = Vector3.new(1, 0, 0),
 }
 
+const GYRO_NAME = "AtlasFaceGyro"
+const GYRO_MAX_TORQUE = Vector3.new(0, 400000, 0)
+const GYRO_ZERO_TORQUE = Vector3.zero
+
+const function clear_stray_gyros(root: BasePart?, keep: BodyGyro?)
+	if not root or not root.Parent then
+		return
+	end
+	for _, child in root:GetChildren() do
+		if child:IsA("BodyGyro") and child.Name == GYRO_NAME and child ~= keep then
+			child:Destroy()
+		end
+	end
+end
+
+const function restore_autorotate()
+	const humanoid = State.Humanoid
+	if humanoid and humanoid.Parent then
+		pcall(function()
+			humanoid.AutoRotate = true
+		end)
+	end
+end
+
 const function remove_gyro()
 	const gyro = State.Gyro
 	if gyro then
-		State.Humanoid.AutoRotate = true
-		gyro:Destroy()
 		State.Gyro = nil
+		pcall(function()
+			gyro:Destroy()
+		end)
 	end
+	clear_stray_gyros(State.Root, nil)
+	restore_autorotate()
 end
 
 const function face()
@@ -38,7 +65,26 @@ const function face()
 	local shiftlock_cooldown = 0
 
 	while RunService.Heartbeat:Wait() do
-		if State.Status == "farm" then
+		const ok, err = pcall(function()
+			const root = State.Root
+			const humanoid = State.Humanoid
+			if
+				State.Status ~= "farm"
+				or not root
+				or not root.Parent
+				or not humanoid
+				or not humanoid.Parent
+				or humanoid.Health <= 0
+			then
+				was_locked = false
+				State.StopDig = nil
+				remove_gyro()
+				if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+					ShiftLock(false)
+				end
+				return
+			end
+
 			State.StopDig = nil
 
 			const locked = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
@@ -51,10 +97,10 @@ const function face()
 			const field_pos = State.FieldPosition
 
 			if not field or not field_pos then
-				continue
+				remove_gyro()
+				return
 			end
 
-			const root = State.Root
 			const start_pos = root.Position
 			local nearest, nearestd
 
@@ -208,15 +254,31 @@ const function face()
 
 			if StateConfig.face_method == "BodyGyro" then
 				local gyro = State.Gyro
-				if not gyro or not gyro.Parent then
-					ShiftLock(false)
+				if not gyro or gyro.Parent ~= root then
+					remove_gyro()
+					if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+						ShiftLock(false)
+					end
+					if
+						State.Status ~= "farm"
+						or StateConfig.face_method ~= "BodyGyro"
+						or State.Root ~= root
+						or not root.Parent
+						or not humanoid.Parent
+						or humanoid.Health <= 0
+					then
+						return
+					end
 					gyro = Instance.new("BodyGyro")
-					State.Gyro = gyro
-
-					gyro.D = 0
-					gyro.P = 5000
+					gyro.Name = GYRO_NAME
+					gyro.P = 3000
+					gyro.D = 500
+					gyro.MaxTorque = GYRO_ZERO_TORQUE
+					gyro.CFrame = root.CFrame
 					gyro.Parent = root
+					State.Gyro = gyro
 				end
+				clear_stray_gyros(root, gyro)
 				assert(gyro)
 
 				if nearest or StateConfig.face_direction then
@@ -225,16 +287,16 @@ const function face()
 						else start_pos + (DIRECTIONS[StateConfig.face_direction_dir] or assert(DIRECTIONS.North))
 					const offset = target - start_pos
 					if offset.X * offset.X + offset.Z * offset.Z > 0.0625 then
-						State.Humanoid.AutoRotate = false
-						gyro.MaxTorque = Vector3.new(0, math.huge, 0)
+						humanoid.AutoRotate = false
+						gyro.MaxTorque = GYRO_MAX_TORQUE
 						gyro.CFrame = CFrame.lookAt(start_pos, target)
 					else
-						State.Humanoid.AutoRotate = true
-						gyro.MaxTorque = Vector3.new(0, 0, 0)
+						humanoid.AutoRotate = true
+						gyro.MaxTorque = GYRO_ZERO_TORQUE
 					end
 				else
-					State.Humanoid.AutoRotate = true
-					gyro.MaxTorque = Vector3.new(0, 0, 0)
+					humanoid.AutoRotate = true
+					gyro.MaxTorque = GYRO_ZERO_TORQUE
 				end
 			elseif (nearest or StateConfig.face_direction) and os.clock() >= shiftlock_cooldown then
 				const raw_dir = if nearest
@@ -248,14 +310,19 @@ const function face()
 
 					ShiftLock(true)
 					const camera = workspace.CurrentCamera
-					camera.CFrame = CFrame.lookAt(camera_pos, target)
+					if camera then
+						camera.CFrame = CFrame.lookAt(camera_pos, target)
+					end
 				end
 			end
-		else
-			was_locked = false
-			State.StopDig = nil
+		end)
+
+		if not ok then
 			remove_gyro()
-			ShiftLock(false)
+			const console = State.Console
+			if console and console.Warn then
+				pcall(console.Warn, "[Face] Error: " .. tostring(err))
+			end
 		end
 	end
 end
