@@ -54213,7 +54213,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #24a7f7c"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #55f7f3b"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -71875,13 +71875,14 @@ end
 			last_hive_press = -math.huge
 		end
 
-if StateConfig.convert_festive_gift then
-			try_collect_festive_gift()
+local collected_gift = false
+		if StateConfig.convert_festive_gift then
+			collected_gift = try_collect_festive_gift()
 		end
 
 WaitWhile(function()
 			return not Context.Cancelled and not Context.Cancelled2
-		end, 1)
+		end, if collected_gift then 0.12 else 1)
 	end
 
 WaitWhile(function()

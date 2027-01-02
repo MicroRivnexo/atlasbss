@@ -14470,7 +14470,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #24a7f7c"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #55f7f3b"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -66796,13 +66796,14 @@ end
 			m = -math.huge
 		end
 
-if ae.convert_festive_gift then
-			aP()
+local u = false
+		if ae.convert_festive_gift then
+			u = aP()
 		end
 
 as(function()
 			return not aq.Cancelled and not aq.Cancelled2
-		end, 1)
+		end, if u then 0.12 else 1)
 	end
 
 as(function()
