@@ -41,22 +41,17 @@ return function(context: any, field_name: string): boolean
 	const now = os.clock()
 	const origin = context and context.Origin
 	const range = context and context.Range
-	const min_tokens = StateConfig.falling_token_min or 6
+	const min_tokens = math.max(1, StateConfig.falling_token_min or 1)
 
-	-- Always yield immediately to Sticker, PriorityToken, or TokenLink.
-	if
-		count_bucket(field.Sticker, origin, range, now, 1) > 0
-		or count_bucket(field.PriorityToken, origin, range, now, 1) > 0
-		or count_bucket(field.TokenLink, origin, range, now, 1) > 0
-	then
-		return true
-	end
-
-	-- Yield when the total field token count (BuffToken + Token) reaches the threshold.
-	local total = count_bucket(field.BuffToken, origin, range, now, min_tokens)
+	-- Only count priority tokens (Sticker, PriorityToken, TokenLink).
+	local total = count_bucket(field.Sticker, origin, range, now, min_tokens)
 	if total >= min_tokens then
 		return true
 	end
-	total += count_bucket(field.Token, origin, range, now, min_tokens - total)
+	total += count_bucket(field.PriorityToken, origin, range, now, min_tokens - total)
+	if total >= min_tokens then
+		return true
+	end
+	total += count_bucket(field.TokenLink, origin, range, now, min_tokens - total)
 	return total >= min_tokens
 end

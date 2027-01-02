@@ -163,9 +163,9 @@ return UI.Tab("Farming", "rbxassetid://10723407389", {
 			UI.Switch("Farm Coconuts", "coconuts", true),
 			UI.Switch("Farm Showers", "showers", true),
 			UI.Switch("Prioritize Tokens Over Falling", "falling_token_prio", false, {
-				Tooltip = "Skip coconuts and showers for Priority/TokenLink/Sticker tokens or when many tokens are on the field",
+				Tooltip = "Skip coconuts and showers when enough Priority/TokenLink/Sticker tokens are on the field",
 			}),
-			UI.Slider("Min Tokens To Prioritize", "falling_token_min", 1, 25, 6, {
+			UI.Slider("Min Priority Tokens", "falling_token_min", 1, 25, 1, {
 				Indent = true,
 				ShowIf = { Id = "falling_token_prio" },
 			}),
