@@ -156,17 +156,21 @@ Manager.Add("x4", function()
 	local token, character, root = run, State.Character, State.Root
 	if not token or not character or not root or not valid(token, character, root) then return true end
 	local field = token.field
+	local now = workspace:GetServerTimeNow()
+	if now < wake then
+		if State.FieldName ~= field or State.FarmingFieldName ~= field then
+			if not Available(field) then status("Waiting for " .. field) return true end
+			Field.Set(field, true)
+		end
+		if token.skipConvert then State.Context.SkipConvert = true end
+		return "farm"
+	end
 	local data = Remotes.Cache()
 	if not safe(data) then status("Paused: RBC or missing data") return true end
 	if not Available(field) then status("Waiting for " .. field) return true end
 	if not valid(token, character, root) then return true end
 	if State.FieldName ~= field or State.FarmingFieldName ~= field then Field.Set(field, true) end
 	if State.Console then State.Console.Status(true, "x4 " .. field) end
-	local now = workspace:GetServerTimeNow()
-	if now < wake then
-		if token.skipConvert then State.Context.SkipConvert = true end
-		return "farm"
-	end
 	wake = now + 0.4
 	local stacks, left = X4.Read(Remotes.GetBuffTile(field .. " Boost"), now)
 	if not stacks then

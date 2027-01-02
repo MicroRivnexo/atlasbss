@@ -391,6 +391,11 @@ const function try_collect_festive_gift(): boolean
 
 	const spawn_pos = Player.SpawnPos.Value.Position
 	const now = os.clock()
+	for inst, expiry in festive_skip do
+		if now >= expiry or not inst.Parent then
+			festive_skip[inst] = nil
+		end
+	end
 	local best: BasePart?
 	local best_dist = math.huge
 
@@ -411,19 +416,26 @@ const function try_collect_festive_gift(): boolean
 			continue
 		end
 
-		local is_festive = false
-		for _, child in item:GetChildren() do
-			if child:IsA("Decal") and type(child.Texture) == "string" then
-				const tex_id = string.match(child.Texture, "%d+")
+		local decal = if item.FindFirstChildOfClass then item:FindFirstChildOfClass("Decal") else nil
+		if decal then
+			if type(decal.Texture) == "string" then
+				const tex_id = string.match(decal.Texture, "%d+")
 				if tex_id and HIVE_GIFT_IDS[tex_id] then
-					is_festive = true
-					break
+					best = item
+					best_dist = horiz_sq
 				end
 			end
-		end
-		if is_festive then
-			best = item
-			best_dist = horiz_sq
+		elseif not item.FindFirstChildOfClass then
+			for _, child in item:GetChildren() do
+				if child:IsA("Decal") and type(child.Texture) == "string" then
+					const tex_id = string.match(child.Texture, "%d+")
+					if tex_id and HIVE_GIFT_IDS[tex_id] then
+						best = item
+						best_dist = horiz_sq
+						break
+					end
+				end
+			end
 		end
 	end
 
