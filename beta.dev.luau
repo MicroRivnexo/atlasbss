@@ -10279,6 +10279,9 @@ local function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	return velocity:Dot(offset) < 0
 end
 
+local function is_puppy_ball(instance: Instance): boolean
+	return (instance.Name == "TennisBall" or instance.Name == "ReindeerBall") and instance:IsA"BasePart"end
+
 local function is_own(ball: BasePart): boolean
 	local pos = ball.Position
 	local token = Items.FetchToken
@@ -10311,7 +10314,7 @@ local function watch(ball: BasePart)
 	Balls[ball] = data
 
 Manager.EnabledTasks.puppy_ball = true
-	Manager.CancelTask2"puppy_ball"	log_ball("Tracking TennisBall in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
+	Manager.CancelTask2"puppy_ball"	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
 local peak = 0
 	local touched = 0
@@ -10353,7 +10356,8 @@ if kicked_event then
 data.Ready = true
 				data.CooldownUntil = 0
 				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2"puppy_ball"			elseif not moving_toward and touched == now then
+				Manager.CancelTask2"puppy_ball"
+elseif not moving_toward and touched == now then
 
 data.KickCount += 1
 				data.LastKickAt = now
@@ -10383,7 +10387,7 @@ if Balls[ball] == data then
 end
 
 local function try_attach(instance: Instance)
-	if instance.Name ~= "TennisBall" or not instance:IsA"BasePart"or Balls[instance] then
+	if not is_puppy_ball(instance) or Balls[instance] then
 		return
 	end
 	if is_own(instance) then
@@ -10405,7 +10409,7 @@ local deadline = os.clock() + REPLICATE_WAIT
 end
 
 local function added(instance: Instance)
-	if instance.Name == "TennisBall" and instance:IsA"BasePart"and not Balls[instance] then
+	if is_puppy_ball(instance) and not Balls[instance] then
 		task.spawn(try_attach, instance)
 	end
 end
@@ -54235,7 +54239,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #7d106f6"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #d08c6ba"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)

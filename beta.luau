@@ -5562,154 +5562,158 @@ local function l(m, n)	local o = ae.Root
 	return n:Dot(p) < 0
 end
 
-local function m(n)	local o = n.Position
-	local p = ah.FetchToken
-	if p and os.clock() - p.Time < i then
-		if ((o - p.Pos) * b).Magnitude < h then
+local function m(n)	return (n.Name == "TennisBall" or n.Name == "ReindeerBall") and n:IsA"BasePart"
+end
+
+local function n(o)
+local p = o.Position
+	local q = ah.FetchToken
+	if q and os.clock() - q.Time < i then
+		if ((p - q.Pos) * b).Magnitude < h then
 			return true
 		end
 	end
 
-local q = ae.FieldName
-	return q ~= nil and af(o) == q
-end
-
-local function n(o)
-	local p = ae.Console
-	if p and p.Log then
-		pcall(p.Log, "[PuppyBall] " .. o)
-	end
+local r = ae.FieldName
+	return r ~= nil and af(p) == r
 end
 
 local function o(p)
-	local q = {
-		Ball = p,
+	local q = ae.Console
+	if q and q.Log then
+		pcall(q.Log, "[PuppyBall] " .. p)
+	end
+end
+
+local function p(q)
+	local r = {
+		Ball = q,
 		Ready = true,
 		CooldownUntil = 0,
 		LastKickAt = 0,
 		LastTouchedAt = 0,
 		KickCount = 0,
 	}
-	ai[p] = q
+	ai[q] = r
 
 ab.EnabledTasks.puppy_ball = true
 	ab.CancelTask2"puppy_ball"
-n("Tracking TennisBall in " .. tostring(af(p.Position) or ae.FieldName or "?"))
+o("Tracking " .. q.Name .. " in " .. tostring(af(q.Position) or ae.FieldName or "?"))
 
-local r = 0
-	local s = 0
-	local t = Vector3.zero
+local s = 0
+	local t = 0
 	local u = Vector3.zero
+	local v = Vector3.zero
 
-while ai[p] == q and p.Parent ~= nil and ac.Get"puppy_ball1"do
-		local v = ag.Heartbeat:Wait()
-		if ai[p] ~= q or not p.Parent then
+while ai[q] == r and q.Parent ~= nil and ac.Get"puppy_ball1"do
+		local w = ag.Heartbeat:Wait()
+		if ai[q] ~= r or not q.Parent then
 			break
 		end
 
-local w = os.clock()
-		local x = (p.AssemblyLinearVelocity or Vector3.zero) * b
-		local y = x.Magnitude
-		local z = (x - t).Magnitude
-		local A = (x - u).Magnitude
+local x = os.clock()
+		local y = (q.AssemblyLinearVelocity or Vector3.zero) * b
+		local z = y.Magnitude
+		local A = (y - u).Magnitude
+		local B = (y - v).Magnitude
 
-t = t:Lerp(x, math.min(v * f, 1))
+u = u:Lerp(y, math.min(w * f, 1))
 
-local B = ae.Root
-		local C = if B then (p.Position - B.Position) * b else Vector3.zero
-		local D = C.Magnitude
-		if B and D < c then
-			s = w
-			q.LastTouchedAt = w
+local C = ae.Root
+		local D = if C then (q.Position - C.Position) * b else Vector3.zero
+		local E = D.Magnitude
+		if C and E < c then
+			t = x
+			r.LastTouchedAt = x
 		end
 
-local E = u.Magnitude > 3 and y > 3 and u:Dot(x) < 0
-		local F = y > r + d
-			or (s == w and (z > e or A > e))
-			or E
+local F = v.Magnitude > 3 and z > 3 and v:Dot(y) < 0
+		local G = z > s + d
+			or (t == x and (A > e or B > e))
+			or F
 
-if F then
-			r = y
-			local G = l(p.Position, x)
-			if G and D >= c then
+if G then
+			s = z
+			local H = l(q.Position, y)
+			if H and E >= c then
 
-q.Ready = true
-				q.CooldownUntil = 0
+r.Ready = true
+				r.CooldownUntil = 0
 				ab.EnabledTasks.puppy_ball = true
 				ab.CancelTask2"puppy_ball"
-elseif not G and s == w then
+elseif not H and t == x then
 
-q.KickCount += 1
-				q.LastKickAt = w
-				q.Ready = false
-				q.CooldownUntil = w + k
+r.KickCount += 1
+				r.LastKickAt = x
+				r.Ready = false
+				r.CooldownUntil = x + k
 			end
 		else
-			r = math.max(y, r - g * v)
+			s = math.max(z, s - g * w)
 		end
 
-if not q.Ready then
-			local G = y > 2 and l(p.Position, x) and D >= c
-			if w >= q.CooldownUntil or G then
-				q.Ready = true
-				q.CooldownUntil = 0
+if not r.Ready then
+			local H = z > 2 and l(q.Position, y) and E >= c
+			if x >= r.CooldownUntil or H then
+				r.Ready = true
+				r.CooldownUntil = 0
 				ab.EnabledTasks.puppy_ball = true
 				ab.CancelTask2"puppy_ball"
 end
 		end
 
-u = x
+v = y
 	end
 
-if ai[p] == q then
-		ai[p] = nil
-	end
-end
-
-local function p(q)
-	if q.Name ~= "TennisBall" or not q:IsA"BasePart"or ai[q] then
-		return
-	end
-	if m(q) then
-		o(q)
-		return
-	end
-
-local r = os.clock() + j
-	while q.Parent ~= nil and os.clock() < r and ac.Get"puppy_ball1"do
-		ag.Heartbeat:Wait()
-		if ai[q] then
-			return
-		end
-		if m(q) then
-			o(q)
-			return
-		end
+if ai[q] == r then
+		ai[q] = nil
 	end
 end
 
 local function q(r)
-	if r.Name == "TennisBall" and r:IsA"BasePart"and not ai[r] then
-		task.spawn(p, r)
+	if not m(r) or ai[r] then
+		return
+	end
+	if n(r) then
+		p(r)
+		return
+	end
+
+local s = os.clock() + j
+	while r.Parent ~= nil and os.clock() < s and ac.Get"puppy_ball1"do
+		ag.Heartbeat:Wait()
+		if ai[r] then
+			return
+		end
+		if n(r) then
+			p(r)
+			return
+		end
 	end
 end
 
 local function r(s)
-	ai[s] = nil
+	if m(s) and not ai[s] then
+		task.spawn(q, s)
+	end
+end
+
+local function s(t)
+	ai[t] = nil
 end
 
 return function()
-	local s = ad.puppy_ball
-	ah.TaskPrioTokens.Fetch = if s then true else nil
+	local t = ad.puppy_ball
+	ah.TaskPrioTokens.Fetch = if t then true else nil
 
-if s and not ac.Get"puppy_ball1"then
-		ac.Add("puppy_ball1", workspace.ChildAdded:Connect(q))
-		ac.Add("puppy_ball2", workspace.ChildRemoved:Connect(r))
+if t and not ac.Get"puppy_ball1"then
+		ac.Add("puppy_ball1", workspace.ChildAdded:Connect(r))
+		ac.Add("puppy_ball2", workspace.ChildRemoved:Connect(s))
 
-for t, u in workspace:GetChildren() do
-			q(u)
+for u, v in workspace:GetChildren() do
+			r(v)
 		end
-	elseif not s then
+	elseif not t then
 		ac.Disconnect"puppy_ball1"
 ac.Disconnect"puppy_ball2"
 
@@ -14488,7 +14492,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #7d106f6"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #d08c6ba"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
