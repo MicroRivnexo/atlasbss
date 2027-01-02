@@ -10254,11 +10254,46 @@ local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local FindField = __DARKLUA_BUNDLE_MODULES.j()
 .Find
-local RunService = __DARKLUA_BUNDLE_MODULES.a()
-.RunService
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local RunService = Services.RunService
+local Remotes = __DARKLUA_BUNDLE_MODULES.d()
 
 local Items = __DARKLUA_BUNDLE_MODULES.y().Items
 local Balls = Items.PuppyBall
+
+local GUIDANCE_MAX = 10
+local GUIDANCE_REFRESH_AT = 90
+
+local function should_focus_ball(ball: BasePart): boolean
+	if ball.Name ~= "ReindeerBall" or type(Remotes.GetBuffTile) ~= "function" then
+		return false
+	end
+	local ok, tile = pcall(Remotes.GetBuffTile, "Reindeer Guidance")
+	if not ok then
+		return false
+	end
+	if not tile then
+		return true
+	end
+	local stacks = tile.Combo
+	if type(stacks) ~= "number" or stacks ~= stacks or stacks < GUIDANCE_MAX then
+		return true
+	end
+	local start = tile.TimerStart
+	local dur = tile.TimerDur
+	if type(start) ~= "number" or type(dur) ~= "number" or dur <= 0 then
+		return false
+	end
+	return dur - (workspace:GetServerTimeNow() - start) <= GUIDANCE_REFRESH_AT
+end
+
+local function wake_tasks(ball: BasePart)
+	Manager.EnabledTasks.puppy_ball = true
+	Manager.EnabledTasks.puppy_ball_focus = true
+	Manager.CancelTask2"puppy_ball"	if should_focus_ball(ball) then
+		Manager.CancelTask2"puppy_ball_focus"
+end
+end
 
 local FLAT = Vector3.new(1, 0, 1)
 local TOUCH_RANGE = 5.5
@@ -10273,7 +10308,7 @@ local ROLL_SLOWDOWN = 18
 local FETCH_RANGE = 45
 local FETCH_TIME = 20
 local REPLICATE_WAIT = 1.5
-local DEFAULT_COOLDOWN = 0.8
+local DEFAULT_COOLDOWN = 0.5
 
 local function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 	local root = State.Root
@@ -10288,7 +10323,8 @@ local function is_toward_player(ball_pos: Vector3, velocity: Vector3): boolean
 end
 
 local function is_puppy_ball(instance: Instance): boolean
-	return (instance.Name == "TennisBall" or instance.Name == "ReindeerBall") and instance:IsA"BasePart"end
+	return (instance.Name == "TennisBall" or instance.Name == "ReindeerBall") and instance:IsA"BasePart"
+end
 
 local function is_own(ball: BasePart): boolean
 	local pos = ball.Position
@@ -10324,8 +10360,8 @@ local function watch(ball: BasePart)
 	}
 	Balls[ball] = data
 
-Manager.EnabledTasks.puppy_ball = true
-	Manager.CancelTask2"puppy_ball"	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
+wake_tasks(ball)
+	log_ball("Tracking " .. ball.Name .. " in " .. tostring(FindField(ball.Position) or State.FieldName or "?"))
 
 local initial_vel = (ball.AssemblyLinearVelocity or Vector3.zero) * FLAT
 	local peak = initial_vel.Magnitude
@@ -10368,9 +10404,8 @@ if kicked_event then
 
 data.Ready = true
 				data.CooldownUntil = 0
-				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2"puppy_ball"
-elseif
+				wake_tasks(ball)
+			elseif
 				not moving_toward
 				and touched > 0
 				and (touched == now or (now - touched <= LATE_TOUCH_WINDOW and dist < LATE_TOUCH_RANGE))
@@ -10391,9 +10426,8 @@ if not data.Ready then
 			if now >= data.CooldownUntil or bounced_back then
 				data.Ready = true
 				data.CooldownUntil = 0
-				Manager.EnabledTasks.puppy_ball = true
-				Manager.CancelTask2"puppy_ball"
-end
+				wake_tasks(ball)
+			end
 		end
 
 prev_vel = velocity
@@ -10454,6 +10488,7 @@ Listeners.Disconnect"puppy_ball2"
 table.clear(Balls)
 		Items.FetchToken = nil
 		Manager.EnabledTasks.puppy_ball = nil
+		Manager.EnabledTasks.puppy_ball_focus = nil
 	end
 end
 end __DARKLUA_BUNDLE_MODULES.T=function()local v=__DARKLUA_BUNDLE_MODULES.cache.T if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.T=v end return v.c end end do local function __modImpl()
@@ -54257,7 +54292,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #0d1bf85"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #51e5d82"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -73891,6 +73926,361 @@ end, true, { "NoFarm" })
 return nil
 end __DARKLUA_BUNDLE_MODULES.du=function()local v=__DARKLUA_BUNDLE_MODULES.cache.du if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.du=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local State = __DARKLUA_BUNDLE_MODULES.f()
+local Services = __DARKLUA_BUNDLE_MODULES.a()
+local Remotes = __DARKLUA_BUNDLE_MODULES.d()
+local RunService = Services.RunService
+local LocalPlayer = Services.LocalPlayer
+
+local Items = __DARKLUA_BUNDLE_MODULES.y().Items
+local Bucket = Items.PuppyBall
+local FindField = __DARKLUA_BUNDLE_MODULES.j()
+.Find
+local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
+local Hit = __DARKLUA_BUNDLE_MODULES.dj()
+
+local FLAT = Vector3.new(1, 0, 1)
+local MAX_LEAD_TIME = 0.65
+local BASE_PASS_THROUGH = 4.5
+local MAX_PING_OVERSHOOT = 6
+local SWEEP_LOCK_DIST = 5
+local MAX_CHASE_TIME = 2.6
+local FOCUS_MAX_CHASE_TIME = 4.5
+local STUCK_PUSH_TIME = 0.25
+local JUMP_COOLDOWN = 0.45
+local CHASE_COOLDOWN = 0.8
+local FOCUS_CHASE_COOLDOWN = 0.45
+local GUIDANCE_MAX = 10
+local GUIDANCE_REFRESH_AT = 90
+
+local function log_ball(msg: string)
+	local console = State.Console
+	if console and console.Log then
+		pcall(console.Log, "[PuppyBall] " .. msg)
+	end
+end
+
+local function get_ping(): number
+	if LocalPlayer and type(LocalPlayer.GetNetworkPing) == "function" then
+		local ok, ping = pcall(function()
+			return LocalPlayer:GetNetworkPing()
+		end)
+		if ok and type(ping) == "number" and ping == ping then
+			return math.clamp(ping, 0, 0.5)
+		end
+	end
+	return 0.12
+end
+
+local function needs_guidance_focus(ball: BasePart): boolean
+
+if ball.Name ~= "ReindeerBall" then
+		return false
+	end
+	if type(Remotes.GetBuffTile) ~= "function" then
+		return false
+	end
+	local ok, tile = pcall(Remotes.GetBuffTile, "Reindeer Guidance")
+	if not ok then
+		return false
+	end
+	if not tile then
+		return true
+	end
+	local stacks = tile.Combo
+	if type(stacks) ~= "number" or stacks ~= stacks or stacks < GUIDANCE_MAX then
+		return true
+	end
+	local start = tile.TimerStart
+	local dur = tile.TimerDur
+	if type(start) ~= "number" or type(dur) ~= "number" or dur <= 0 then
+		return false
+	end
+	local left = dur - (workspace:GetServerTimeNow() - start)
+	return left <= GUIDANCE_REFRESH_AT
+end
+
+local function has_live_sticker(context: Context__DARKLUA_TYPE_b9): boolean
+	local field_name = State.FieldName
+	local field = field_name and Items.Field and Items.Field[field_name]
+	local stickers = field and field.Sticker
+	if not stickers then
+		return false
+	end
+	local now = os.clock()
+	local id_map = Items.TokensIdMap
+	local origin = context and context.Origin
+	local range = context and context.Range
+	for id, entry in stickers do
+		local token = id_map and id_map[id]
+		if token and (token.Collected or token.End <= now or (token.RetryAt and token.RetryAt > now)) then
+			continue
+		end
+		local pos = if typeof(entry) == "Vector3" then entry else entry.Pos
+		if pos and CheckRange(pos, origin, range) then
+			return true
+		end
+	end
+	return false
+end
+
+local function can_chase(context: Context__DARKLUA_TYPE_b9, data: PuppyBallData__DARKLUA_TYPE_as): boolean
+	local ball = data.Ball
+	if not ball.Parent then
+		return false
+	end
+	local pos = ball.Position
+	local root = State.Root
+	return data.Ready
+		and root ~= nil
+		and os.clock() >= (data.CooldownUntil or 0)
+		and FindField(pos) == State.FieldName
+		and CheckRange(pos, context.Origin, context.Range)
+		and not (context.Avoid and Hit(context.Avoid, root.Position, pos))
+end
+
+local function intercept_direction(
+	root_pos: Vector3,
+	ball_pos: Vector3,
+	ball_vel: Vector3,
+	walk_speed: number,
+	ping: number,
+	fallback_dir: Vector3
+): (Vector3, number)
+	local flat_to_ball = (ball_pos - root_pos) * FLAT
+	local dist = flat_to_ball.Magnitude
+	local flat_vel = ball_vel * FLAT
+	local ball_speed = flat_vel.Magnitude
+	local speed = math.max(walk_speed, 16)
+
+local target = ball_pos
+	if ball_speed > 2 and dist > 1.5 then
+		local closing = -flat_vel:Dot(flat_to_ball) / dist
+		if closing > 0 then
+
+local a = ball_speed * ball_speed - speed * speed
+			local b = 2 * flat_to_ball:Dot(flat_vel)
+			local c = dist * dist
+			local lead: number? 			if math.abs(a) < 0.01 then
+				if b < 0 then
+					lead = -c / b
+				end
+			else
+				local disc = b * b - 4 * a * c
+				if disc >= 0 then
+					local s = math.sqrt(disc)
+					local t1 = (-b - s) / (2 * a)
+					local t2 = (-b + s) / (2 * a)
+					if t1 > 0 then
+						lead = t1
+					elseif t2 > 0 then
+						lead = t2
+					end
+				end
+			end
+			if lead then
+				target = ball_pos + flat_vel * math.clamp(lead, 0, MAX_LEAD_TIME)
+				if (target - root_pos):Dot(flat_to_ball) < 0 then
+					target = ball_pos
+				end
+			end
+		else
+
+local lead = math.clamp(dist / speed + ping * 0.5, 0.05, MAX_LEAD_TIME)
+			target = ball_pos + flat_vel * lead
+		end
+	end
+
+local offset = (target - root_pos) * FLAT
+	if offset.Magnitude > 0.35 then
+		return offset.Unit, dist
+	end
+	if flat_to_ball.Magnitude > 0.1 then
+		return flat_to_ball.Unit, dist
+	end
+	return fallback_dir, dist
+end
+
+return function(context: Context__DARKLUA_TYPE_b9, focus_mode: boolean?): boolean
+	if not next(Bucket) then
+		Manager.EnabledTasks.puppy_ball = nil
+		Manager.EnabledTasks.puppy_ball_focus = nil
+		return true
+	end
+
+local root = State.Root
+	local humanoid = State.Humanoid
+	if not root or not humanoid or humanoid.Health <= 0 then
+		return true
+	end
+
+if focus_mode and has_live_sticker(context) then
+		return true
+	end
+
+local nearest: PuppyBallData__DARKLUA_TYPE_as?
+	local nearestd = math.huge
+
+for ball, data in Bucket do
+		if not data then
+			continue
+		end
+		if not ball.Parent then
+			Bucket[ball] = nil
+			continue
+		end
+		if focus_mode and not needs_guidance_focus(ball) then
+			continue
+		end
+		local distance = (ball.Position - root.Position).Magnitude
+		if distance < nearestd and can_chase(context, data) then
+			nearest = data
+			nearestd = distance
+		end
+	end
+
+if not nearest then
+		return true
+	end
+
+local start_kicks = nearest.KickCount
+	local started_at = os.clock()
+	local max_chase = if focus_mode then FOCUS_MAX_CHASE_TIME else MAX_CHASE_TIME
+	local cooldown = if focus_mode then FOCUS_CHASE_COOLDOWN else CHASE_COOLDOWN
+	local close_since: number?
+local sweep_dir: Vector3?
+local sweep_until = 0
+	local last_jump = 0
+	local last_dir = (nearest.Ball.Position - root.Position) * FLAT
+	if last_dir.Magnitude > 0.1 then
+		last_dir = last_dir.Unit
+	else
+		last_dir = root.CFrame.LookVector * FLAT
+		if last_dir.Magnitude > 0.1 then
+			last_dir = last_dir.Unit
+		end
+	end
+
+local kicked = false
+	local swept_done = false
+	log_ball(
+		string.format(
+			"%s %s (dist=%.1f)",
+			if focus_mode then "Focusing" else "Chasing",
+			nearest.Ball.Name,
+			nearestd
+		)
+	)
+	while
+		Bucket[nearest.Ball] == nearest
+		and not context.Cancelled
+		and not context.Cancelled2
+		and humanoid.Health > 0
+		and os.clock() - started_at < max_chase
+	do
+		local now = os.clock()
+		if nearest.KickCount > start_kicks then
+			kicked = true
+			break
+		end
+		if sweep_dir and now >= sweep_until then
+			swept_done = true
+			break
+		end
+		if focus_mode and has_live_sticker(context) then
+			break
+		end
+		if not can_chase(context, nearest) then
+			break
+		end
+
+local ball = nearest.Ball
+		local ball_pos = ball.Position
+		local root_pos = root.Position
+		local ball_vel = ball.AssemblyLinearVelocity or Vector3.zero
+		local ping = get_ping()
+		local speed = math.max(humanoid.WalkSpeed, 16)
+
+local dir, dist = intercept_direction(
+			root_pos,
+			ball_pos,
+			ball_vel,
+			humanoid.WalkSpeed,
+			ping,
+			last_dir
+		)
+
+if sweep_dir then
+			dir = sweep_dir
+			if dist <= SWEEP_LOCK_DIST then
+				close_since = close_since or now
+				if
+					(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
+					and now - last_jump >= JUMP_COOLDOWN
+				then
+					last_jump = now
+					humanoid.Jump = true
+				end
+			else
+				close_since = nil
+			end
+		elseif dist <= SWEEP_LOCK_DIST then
+			close_since = close_since or now
+			local pass_through = BASE_PASS_THROUGH + math.clamp(ping * speed * 0.5, 0, MAX_PING_OVERSHOOT)
+			sweep_dir = if dir.Magnitude > 0.1 then dir else last_dir
+			sweep_until = now + math.clamp(pass_through / speed, 0.18, 0.55) + ping * 0.5
+			dir = sweep_dir
+
+if
+				(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
+				and now - last_jump >= JUMP_COOLDOWN
+			then
+				last_jump = now
+				humanoid.Jump = true
+			end
+		else
+			close_since = nil
+			if ball_pos.Y - root_pos.Y > 1.8 and dist < 8 and now - last_jump >= JUMP_COOLDOWN then
+				last_jump = now
+				humanoid.Jump = true
+			end
+		end
+
+if dir.Magnitude > 0.1 then
+			last_dir = dir
+		end
+		humanoid:Move(dir, false)
+		RunService.Heartbeat:Wait()
+	end
+
+if kicked or swept_done then
+		if Bucket[nearest.Ball] == nearest then
+			nearest.Ready = false
+			nearest.CooldownUntil = os.clock() + cooldown
+		end
+		log_ball(string.format("Done %s (kicked=%s, swept=%s)", nearest.Ball.Name, tostring(kicked), tostring(swept_done)))
+		return true
+	end
+	local reason = if context.Cancelled or context.Cancelled2
+		then "cancelled"
+		elseif os.clock() - started_at >= max_chase then "timeout"
+		elseif focus_mode and has_live_sticker(context) then "sticker"
+		else "lost"
+	log_ball(string.format("Stop %s (%s)", nearest.Ball.Name, reason))
+	humanoid:Move(Vector3.zero, false)
+	return reason == "sticker"
+end
+end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()
+local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local RunPuppyBall = __DARKLUA_BUNDLE_MODULES.dv()
+
+Manager.Add("puppy_ball_focus", function(context)
+	return RunPuppyBall(context, true)
+end, true, { "NoFarm" })
+return nil
+end __DARKLUA_BUNDLE_MODULES.dw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dw=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local Farm = __DARKLUA_BUNDLE_MODULES.dk()
 local GetField = __DARKLUA_BUNDLE_MODULES.K()
@@ -74042,12 +74432,12 @@ local should_yield = if not priority
 
 return true
 end
-end __DARKLUA_BUNDLE_MODULES.dv=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dv if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dv=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dx=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local Bucket = __DARKLUA_BUNDLE_MODULES.y().Items.Shower
-local Route = __DARKLUA_BUNDLE_MODULES.dv()
+local Route = __DARKLUA_BUNDLE_MODULES.dx()
 local ShouldYieldTokens = __DARKLUA_BUNDLE_MODULES.b7()
 
 Manager.Add("showers", function(context, background: boolean?)
@@ -74066,7 +74456,7 @@ if ShouldYieldTokens(context, field) then
 return Route(context, Bucket, field, 1.75, 25, true, background)
 end, true, { "NoFarm", "NoWait" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dw=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dw if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dw=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dy=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local SPACING = 3
 local BOUNDARY_DIST_SQUARED = (SPACING * 2) ^ 2
@@ -74230,9 +74620,9 @@ if dx * dx + dy * dy + dz * dz < BOUNDARY_DIST_SQUARED then
 
 return waypoints, connections
 end
-end __DARKLUA_BUNDLE_MODULES.dx=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dx if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dx=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dz=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
-local GenerateMesh = __DARKLUA_BUNDLE_MODULES.dx()
+local GenerateMesh = __DARKLUA_BUNDLE_MODULES.dz()
 
 local cached: CachedMesh__DARKLUA_TYPE_e2?
 
@@ -74298,7 +74688,7 @@ local mesh: CachedMesh__DARKLUA_TYPE_e2 = {
 cached = mesh
 	return mesh
 end
-end __DARKLUA_BUNDLE_MODULES.dy=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dy if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dy=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dA=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74310,7 +74700,7 @@ local Items = __DARKLUA_BUNDLE_MODULES.y().Items
 local Bucket = Items.Precise
 local Collected = Items.PreciseCollected
 
-local GetMesh = __DARKLUA_BUNDLE_MODULES.dy()
+local GetMesh = __DARKLUA_BUNDLE_MODULES.dA()
 local GetPath = __DARKLUA_BUNDLE_MODULES.aM().GetPath
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
 
@@ -74444,7 +74834,7 @@ context.Priority = Manager.Priorities.preciseavoid
 	return false
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dz=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dz if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dz=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dB=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local Config = __DARKLUA_BUNDLE_MODULES.h()
 local State = __DARKLUA_BUNDLE_MODULES.f()
@@ -74603,7 +74993,7 @@ while
 return not context.Cancelled and not context.Cancelled2
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dA=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dA if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dA=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dC=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74705,7 +75095,7 @@ while
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dB=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dB if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dB=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dD=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().Values
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -74775,7 +75165,7 @@ if nearest and id then
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dC=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dC if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dC=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dE=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local QuestTasks = __DARKLUA_BUNDLE_MODULES.z()
@@ -74871,13 +75261,13 @@ while
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dD=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dD if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dD=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dF=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local Bucket = __DARKLUA_BUNDLE_MODULES.y().Items.Coconut
 
-local Route = __DARKLUA_BUNDLE_MODULES.dv()
+local Route = __DARKLUA_BUNDLE_MODULES.dx()
 local ShouldYieldTokens = __DARKLUA_BUNDLE_MODULES.b7()
 
 local Services = __DARKLUA_BUNDLE_MODULES.a()
@@ -74916,7 +75306,7 @@ return Route(
 	)
 end, true, { "NoFarm", "NoWait" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dE=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dE if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dE=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dG=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75004,7 +75394,7 @@ if nearest and id then
 return not context.Cancelled and not context.Cancelled2
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dF=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dF if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dF=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dH=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75084,7 +75474,7 @@ end, true, { "IgnoreTokenLink" })
 
 Manager.EnabledTasks.tokenlink = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dG=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dI=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
@@ -75284,270 +75674,14 @@ end, true)
 
 Manager.EnabledTasks.prioritytoken = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dH=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
-local Manager = __DARKLUA_BUNDLE_MODULES.g()
-local State = __DARKLUA_BUNDLE_MODULES.f()
-local Services = __DARKLUA_BUNDLE_MODULES.a()
-local RunService = Services.RunService
-local LocalPlayer = Services.LocalPlayer
-
-local Bucket = __DARKLUA_BUNDLE_MODULES.y().Items.PuppyBall
-local FindField = __DARKLUA_BUNDLE_MODULES.j()
-.Find
-local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
-local Hit = __DARKLUA_BUNDLE_MODULES.dj()
-
-local FLAT = Vector3.new(1, 0, 1)
-local MAX_LEAD_TIME = 0.65
-local BASE_PASS_THROUGH = 4.5
-local MAX_PING_OVERSHOOT = 6
-local SWEEP_LOCK_DIST = 5
-local MAX_CHASE_TIME = 2.6
-local STUCK_PUSH_TIME = 0.25
-local JUMP_COOLDOWN = 0.45
-local CHASE_COOLDOWN = 0.8
-
-local function log_ball(msg: string)
-	local console = State.Console
-	if console and console.Log then
-		pcall(console.Log, "[PuppyBall] " .. msg)
-	end
-end
-
-local function get_ping(): number
-	if LocalPlayer and type(LocalPlayer.GetNetworkPing) == "function" then
-		local ok, ping = pcall(function()
-			return LocalPlayer:GetNetworkPing()
-		end)
-		if ok and type(ping) == "number" and ping == ping then
-			return math.clamp(ping, 0, 0.5)
-		end
-	end
-	return 0.12
-end
-
-local function can_chase(context: Context__DARKLUA_TYPE_b9, data: PuppyBallData__DARKLUA_TYPE_as): boolean
-	local ball = data.Ball
-	if not ball.Parent then
-		return false
-	end
-	local pos = ball.Position
-	local root = State.Root
-	return data.Ready
-		and root ~= nil
-		and os.clock() >= (data.CooldownUntil or 0)
-		and FindField(pos) == State.FieldName
-		and CheckRange(pos, context.Origin, context.Range)
-		and not (context.Avoid and Hit(context.Avoid, root.Position, pos))
-end
-
-local function intercept_direction(
-	root_pos: Vector3,
-	ball_pos: Vector3,
-	ball_vel: Vector3,
-	walk_speed: number,
-	ping: number,
-	fallback_dir: Vector3
-): (Vector3, number)
-	local flat_to_ball = (ball_pos - root_pos) * FLAT
-	local dist = flat_to_ball.Magnitude
-	local flat_vel = ball_vel * FLAT
-	local ball_speed = flat_vel.Magnitude
-	local speed = math.max(walk_speed, 16)
-
-local target = ball_pos
-	if ball_speed > 2 and dist > 1.5 then
-		local closing = -flat_vel:Dot(flat_to_ball) / dist
-		if closing > 0 then
-
-local a = ball_speed * ball_speed - speed * speed
-			local b = 2 * flat_to_ball:Dot(flat_vel)
-			local c = dist * dist
-			local lead: number? 			if math.abs(a) < 0.01 then
-				if b < 0 then
-					lead = -c / b
-				end
-			else
-				local disc = b * b - 4 * a * c
-				if disc >= 0 then
-					local s = math.sqrt(disc)
-					local t1 = (-b - s) / (2 * a)
-					local t2 = (-b + s) / (2 * a)
-					if t1 > 0 then
-						lead = t1
-					elseif t2 > 0 then
-						lead = t2
-					end
-				end
-			end
-			if lead then
-				target = ball_pos + flat_vel * math.clamp(lead, 0, MAX_LEAD_TIME)
-				if (target - root_pos):Dot(flat_to_ball) < 0 then
-					target = ball_pos
-				end
-			end
-		else
-
-local lead = math.clamp(dist / speed + ping * 0.5, 0.05, MAX_LEAD_TIME)
-			target = ball_pos + flat_vel * lead
-		end
-	end
-
-local offset = (target - root_pos) * FLAT
-	if offset.Magnitude > 0.35 then
-		return offset.Unit, dist
-	end
-	if flat_to_ball.Magnitude > 0.1 then
-		return flat_to_ball.Unit, dist
-	end
-	return fallback_dir, dist
-end
+end __DARKLUA_BUNDLE_MODULES.dJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dJ=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+local RunPuppyBall = __DARKLUA_BUNDLE_MODULES.dv()
 
 Manager.Add("puppy_ball", function(context)
-	if not next(Bucket) then
-		Manager.EnabledTasks.puppy_ball = nil
-		return true
-	end
-
-local root = State.Root
-	local humanoid = State.Humanoid
-	if not root or not humanoid or humanoid.Health <= 0 then
-		return true
-	end
-
-local nearest: PuppyBallData__DARKLUA_TYPE_as?
-	local nearestd = math.huge
-
-for ball, data in Bucket do
-		if not data then
-			continue
-		end
-		if not ball.Parent then
-			Bucket[ball] = nil
-			continue
-		end
-		local distance = (ball.Position - root.Position).Magnitude
-		if distance < nearestd and can_chase(context, data) then
-			nearest = data
-			nearestd = distance
-		end
-	end
-
-if not nearest then
-		return true
-	end
-
-local start_kicks = nearest.KickCount
-	local started_at = os.clock()
-	local close_since: number?
-local sweep_dir: Vector3?
-local sweep_until = 0
-	local last_jump = 0
-	local last_dir = (nearest.Ball.Position - root.Position) * FLAT
-	if last_dir.Magnitude > 0.1 then
-		last_dir = last_dir.Unit
-	else
-		last_dir = root.CFrame.LookVector * FLAT
-		if last_dir.Magnitude > 0.1 then
-			last_dir = last_dir.Unit
-		end
-	end
-
-local kicked = false
-	local swept_done = false
-	log_ball(string.format("Chasing %s (dist=%.1f)", nearest.Ball.Name, nearestd))
-	while
-		Bucket[nearest.Ball] == nearest
-		and not context.Cancelled
-		and not context.Cancelled2
-		and humanoid.Health > 0
-		and os.clock() - started_at < MAX_CHASE_TIME
-	do
-		local now = os.clock()
-		if nearest.KickCount > start_kicks then
-			kicked = true
-			break
-		end
-		if sweep_dir and now >= sweep_until then
-			swept_done = true
-			break
-		end
-		if not can_chase(context, nearest) then
-			break
-		end
-
-local ball = nearest.Ball
-		local ball_pos = ball.Position
-		local root_pos = root.Position
-		local ball_vel = ball.AssemblyLinearVelocity or Vector3.zero
-		local ping = get_ping()
-		local speed = math.max(humanoid.WalkSpeed, 16)
-
-local dir, dist = intercept_direction(
-			root_pos,
-			ball_pos,
-			ball_vel,
-			humanoid.WalkSpeed,
-			ping,
-			last_dir
-		)
-
-if sweep_dir then
-			dir = sweep_dir
-			if dist <= SWEEP_LOCK_DIST then
-				close_since = close_since or now
-				if
-					(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
-					and now - last_jump >= JUMP_COOLDOWN
-				then
-					last_jump = now
-					humanoid.Jump = true
-				end
-			else
-				close_since = nil
-			end
-		elseif dist <= SWEEP_LOCK_DIST then
-			close_since = close_since or now
-			local pass_through = BASE_PASS_THROUGH + math.clamp(ping * speed * 0.5, 0, MAX_PING_OVERSHOOT)
-			sweep_dir = if dir.Magnitude > 0.1 then dir else last_dir
-			sweep_until = now + math.clamp(pass_through / speed, 0.18, 0.55) + ping * 0.5
-			dir = sweep_dir
-
-if
-				(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
-				and now - last_jump >= JUMP_COOLDOWN
-			then
-				last_jump = now
-				humanoid.Jump = true
-			end
-		else
-			close_since = nil
-			if ball_pos.Y - root_pos.Y > 1.8 and dist < 8 and now - last_jump >= JUMP_COOLDOWN then
-				last_jump = now
-				humanoid.Jump = true
-			end
-		end
-
-if dir.Magnitude > 0.1 then
-			last_dir = dir
-		end
-		humanoid:Move(dir, false)
-		RunService.Heartbeat:Wait()
-	end
-
-if kicked or swept_done then
-		if Bucket[nearest.Ball] == nearest then
-			nearest.Ready = false
-			nearest.CooldownUntil = os.clock() + CHASE_COOLDOWN
-		end
-		log_ball(string.format("Done %s (kicked=%s, swept=%s)", nearest.Ball.Name, tostring(kicked), tostring(swept_done)))
-		return true
-	end
-	humanoid:Move(Vector3.zero, false)
-	return false
+	return RunPuppyBall(context, false)
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dI=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dK=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75613,7 +75747,7 @@ id = i
 return if nearest and id then FarmParticle(nearest, 8, Bucket, id, nil, nil, true, true) else true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dJ=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dL=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75702,7 +75836,7 @@ if nearest then
 return true
 end, true, { "Avoid", "NoFarm", "Range", "Origin", "Passive" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dK=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dK if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dK=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dM=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75755,7 +75889,7 @@ id = i
 return if nearest and id then FarmParticle(nearest, 2, Bucket, id, true, nil, true) else true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dL=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dL if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dL=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dN=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75832,7 +75966,7 @@ if nearest and id then
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dM=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dM if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dM=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dO=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local GetField = __DARKLUA_BUNDLE_MODULES.K()
@@ -75888,7 +76022,7 @@ local mark, key = chosen, id
 	context.SkipFlower = true
 	return true
 end
-end __DARKLUA_BUNDLE_MODULES.dN=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dN if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dN=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dP=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -75896,7 +76030,7 @@ local Bucket = __DARKLUA_BUNDLE_MODULES.y().Items.Flame
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 
 local FarmFires = __DARKLUA_BUNDLE_MODULES.dq()
-local StandInMark = __DARKLUA_BUNDLE_MODULES.dN()
+local StandInMark = __DARKLUA_BUNDLE_MODULES.dP()
 local GetBuffInfo = __DARKLUA_BUNDLE_MODULES.d()
 .GetBuffInfo
 
@@ -75918,12 +76052,12 @@ if need_heat and State.FieldName and not StandInMark(context, State.FieldName) t
 	return FarmFires(context)
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dO=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dO if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dO=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dQ=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
 local GetField = __DARKLUA_BUNDLE_MODULES.K()
-local StandInMark = __DARKLUA_BUNDLE_MODULES.dN()
+local StandInMark = __DARKLUA_BUNDLE_MODULES.dP()
 
 local Items = __DARKLUA_BUNDLE_MODULES.y().Items
 local Balloons = Items.Balloon
@@ -76136,13 +76270,13 @@ Manager.Add("overlap", function(context): boolean
 end, true, { "NoFarm" })
 
 return CheckOverlap
-end __DARKLUA_BUNDLE_MODULES.dP=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dP if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dP=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
+end __DARKLUA_BUNDLE_MODULES.dR=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dR if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dR=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.b()
 
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
 local StateConfig = __DARKLUA_BUNDLE_MODULES.h().State
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dP()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dR()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aN().FarmParticle
 local Hit = __DARKLUA_BUNDLE_MODULES.dj()
@@ -76333,7 +76467,7 @@ end, true)
 
 Manager.EnabledTasks.token = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dQ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dQ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dQ=v end return v.c end end do local function __modImpl()
+end __DARKLUA_BUNDLE_MODULES.dS=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dS if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dS=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
@@ -76344,7 +76478,7 @@ local FarmParticle = __DARKLUA_BUNDLE_MODULES.aN().FarmParticle
 local RunService = __DARKLUA_BUNDLE_MODULES.a()
 .RunService
 
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dP()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dR()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
 
 local GetField = __DARKLUA_BUNDLE_MODULES.K()
@@ -76414,15 +76548,15 @@ context.SkipFlower = true
 return true
 end, true, { "NoFarm" })
 return nil
-end __DARKLUA_BUNDLE_MODULES.dR=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dR if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dR=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
+end __DARKLUA_BUNDLE_MODULES.dT=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dT if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dT=v end return v.c end end do local function __modImpl()local Manager = __DARKLUA_BUNDLE_MODULES.g()
 local State = __DARKLUA_BUNDLE_MODULES.f()
 
-local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dP()
+local CheckOverlap = __DARKLUA_BUNDLE_MODULES.dR()
 local CheckRange = __DARKLUA_BUNDLE_MODULES.b6()
 local WaitWhile = __DARKLUA_BUNDLE_MODULES.a()
 .WaitWhile
 
-local GetMesh = __DARKLUA_BUNDLE_MODULES.dy()
+local GetMesh = __DARKLUA_BUNDLE_MODULES.dA()
 local GetPath = __DARKLUA_BUNDLE_MODULES.aM().GetPath
 local FarmParticle = __DARKLUA_BUNDLE_MODULES.aN().FarmParticle
 
@@ -76511,7 +76645,7 @@ end, true, { "SkipFlower" })
 
 Manager.EnabledTasks.flower = true
 return nil
-end __DARKLUA_BUNDLE_MODULES.dS=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dS if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dS=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.cc()
+end __DARKLUA_BUNDLE_MODULES.dU=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dU if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dU=v end return v.c end end do local function __modImpl()__DARKLUA_BUNDLE_MODULES.cc()
 __DARKLUA_BUNDLE_MODULES.cd()
 __DARKLUA_BUNDLE_MODULES.ce()
 __DARKLUA_BUNDLE_MODULES.cn()
@@ -76566,8 +76700,7 @@ __DARKLUA_BUNDLE_MODULES.ds()
 __DARKLUA_BUNDLE_MODULES.dt()
 __DARKLUA_BUNDLE_MODULES.du()
 __DARKLUA_BUNDLE_MODULES.dw()
-__DARKLUA_BUNDLE_MODULES.dz()
-__DARKLUA_BUNDLE_MODULES.dA()
+__DARKLUA_BUNDLE_MODULES.dy()
 __DARKLUA_BUNDLE_MODULES.dB()
 __DARKLUA_BUNDLE_MODULES.dC()
 __DARKLUA_BUNDLE_MODULES.dD()
@@ -76580,14 +76713,16 @@ __DARKLUA_BUNDLE_MODULES.dJ()
 __DARKLUA_BUNDLE_MODULES.dK()
 __DARKLUA_BUNDLE_MODULES.dL()
 __DARKLUA_BUNDLE_MODULES.dM()
+__DARKLUA_BUNDLE_MODULES.dN()
 __DARKLUA_BUNDLE_MODULES.dO()
-__DARKLUA_BUNDLE_MODULES.dP()
 __DARKLUA_BUNDLE_MODULES.dQ()
 __DARKLUA_BUNDLE_MODULES.dR()
 __DARKLUA_BUNDLE_MODULES.dS()
+__DARKLUA_BUNDLE_MODULES.dT()
+__DARKLUA_BUNDLE_MODULES.dU()
 
 return true
-end __DARKLUA_BUNDLE_MODULES.dT=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dT if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dT=v end return v.c end end end
+end __DARKLUA_BUNDLE_MODULES.dV=function()local v=__DARKLUA_BUNDLE_MODULES.cache.dV if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.dV=v end return v.c end end end
 
 while not game:IsLoaded() do
 	task.wait()
@@ -76652,7 +76787,7 @@ local ClaimHive = __DARKLUA_BUNDLE_MODULES.b_()
 started_hooks = true
 __DARKLUA_BUNDLE_MODULES.cb()
 	started_tasks = true
-__DARKLUA_BUNDLE_MODULES.dT()
+__DARKLUA_BUNDLE_MODULES.dV()
 __DARKLUA_BUNDLE_MODULES.ch().Start()
 end)
 
