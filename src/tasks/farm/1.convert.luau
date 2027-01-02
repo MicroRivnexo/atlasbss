@@ -775,13 +775,14 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			last_hive_press = -math.huge
 		end
 
+		local collected_gift = false
 		if StateConfig.convert_festive_gift then
-			try_collect_festive_gift()
+			collected_gift = try_collect_festive_gift()
 		end
 
 		WaitWhile(function()
 			return not Context.Cancelled and not Context.Cancelled2
-		end, 1)
+		end, if collected_gift then 0.12 else 1)
 	end
 
 	WaitWhile(function()
