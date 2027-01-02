@@ -663,9 +663,9 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		end
 
 		if not same_profile() then return false end
-		if not rbc and State.X4BreakConvert and State.X4BreakConvert() then return false end
 		if Player.Honeycomb.Value ~= hive or not hive.Platform.Value then return true end
 		if not should_convert(nil, true) then break end
+		if not rbc and State.X4BreakConvert and State.X4BreakConvert(arrived) then return false end
 		if not Move(Player.SpawnPos.Value.Position, "Hive") then
 			return false
 		end
@@ -834,6 +834,13 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		return not Context.Cancelled and not Context.Cancelled2
 	end, 5)
 
+	-- A planter may have ripened during conversion. End this farm pass before
+	-- movetofield so the main queue can recheck x4 and planters from the hive.
+	const owner = State.Task1
+	if not rbc and Manager.EnabledTasks.planters and owner
+		and (owner.Name == "x4" or owner.Name == "set_field") then
+		return false
+	end
 	return not Context.Cancelled and not Context.Cancelled2
 end, true, { "ComboField", "NoField", "SkipConvert" })
 

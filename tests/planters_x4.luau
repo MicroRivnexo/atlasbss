@@ -16,6 +16,7 @@ local state = {
 }
 local collects, farms, sends, saves = 0, 0, 0, 0
 local cancel, reject = false, false
+local route = {}
 local heartbeat = {Wait = function()
 	now += 1.1
 	if state.Task1 then return true end
@@ -46,7 +47,11 @@ local mods = {
 	["@s/features/field_available"] = yes, ["@s/utils/format"] = {FormatTime = tostring},
 	["@s/utils/constants/planters/nectar_fields"] = {}, ["@s/utils/constants/planters/nectar_presets"] = {},
 	["@s/utils/constants/planters/nectars"] = {"Comforting"},
-	["@s/movement"] = {Move = function() state.Context.Cancelled = cancel return true end},
+	["@s/movement"] = {Move = function(_, name)
+		table.insert(route, name)
+		state.Context.Cancelled = cancel
+		return true
+	end},
 	["@s/remotes"] = {
 		IsPlayerFrozen = no, GetBuffTile = function() return boost end,
 		Cache = function() return {Eggs = {Glitter = 3}, PlayerActiveTimes = {}} end,
@@ -111,10 +116,75 @@ assert(collects == 2)
 now += 61
 tick()
 assert(collects == 3 and saves == 2)
+
+-- A planter ripens while the player is at the hive. The next destination
+-- must be that planter, with no intermediate visit to the x4 field.
+table.clear(route)
+local pollen = {Value = 100}
+mods["@s/services"].LocalPlayer = {
+	CoreStats = {Pollen = pollen, Capacity = {Value = 100}, Honey = {Value = 500}},
+	Honeycomb = {Value = {Phase = {Value = "Converting"}, Platform = {Value = {}}}},
+	SpawnPos = {Value = {Position = V.zero}},
+}
+mods["@s/movement/shops"] = {}
+mods["@s/features/materials"] = {Run = noop}
+mods["@s/features/equipment"] = {Equip = noop}
+mods["@s/tasks/main/25.wreath"] = {Ready = no}
+mods["@s/remotes"].GetBuffInfo = noop
+local waitWhile = function(_, seconds)
+	now += seconds
+	if seconds == 1 then
+		pollen.Value = 0
+		planter.GrowthPercent = 1
+	end
+end
+mods["@s/services"].WaitWhile = function(...) return waitWhile(...) end
+cfg.convert_honey, cfg.convert_honey_at = true, 100
+planter.Active, planter.Collected, planter.GrowthPercent = true, nil, .3
+load("@s/tasks/farm/1.convert")
+manager.Add("movetofield", function()
+	table.insert(route, "field")
+	return true
+end, true, {"NoFarm"})
+manager.EnabledTasks.movetofield = true
+tick()
+assert(table.concat(route, ",") == "Hive", table.concat(route, ","))
+tick()
+assert(table.concat(route, ",") == "Hive,Tacky" and collects == 4)
+tick()
+assert(table.concat(route, ",") == "Hive,Tacky,field")
+print("PASS hive -> planter -> field")
+
+-- A roll just before the hive is still cooling down on entry. Only the
+-- conversion loop runs until the bag empties.
+table.clear(route)
+local dice = {Eggs = {FieldDice = 10, Glitter = 3}, PlayerActiveTimes = {Glitter = now, ["Field Dice"] = now}}
+local rolls = 0
+mods["@s/remotes"].Cache = function() return dice end
+mods["@s/remotes"].Event.PlayerActivesCommand = function(req)
+	assert(state.Task2.Name == "convert" and route[1] == "Hive")
+	assert(req.Name == "Field Dice" and pollen.Value > 0)
+	rolls += 1
+	dice.Eggs.FieldDice -= 1
+	dice.PlayerActiveTimes["Field Dice"] = now
+end
+cfg.x4_window, cfg.x4_normal, cfg.x4_sources["Field Dice"] = 180, 5, true
+boost.TimerStart = now - 723
+pollen.Value = 100
+waitWhile = function(_, seconds)
+	now += seconds
+	if seconds == 1 then pollen.Value -= 20 end
+end
+tick()
+assert(rolls == 2 and pollen.Value == 0 and #route == 5)
+print("PASS Field Dice during uninterrupted conversion")
+mods["@s/remotes"].Event.PlayerActivesCommand = function() sends += 1 end
+mods["@s/remotes"].Cache = function() return {Eggs = {Glitter = 3}, PlayerActiveTimes = {}} end
+cfg.x4_sources["Field Dice"] = nil
 planter.Active, planter.Collected = true, nil
 boost.TimerStart = now - 888
 tick()
-assert(sends == 1 and collects == 3)
+assert(sends == 1 and collects == 4)
 tick()
-assert(sends == 1 and collects == 3)
+assert(sends == 1 and collects == 4)
 print("PASS x4 planter timing, harvest, cancellation, retry, renewal and pending")

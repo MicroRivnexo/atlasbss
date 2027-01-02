@@ -242,6 +242,64 @@ test("field dice can be used from hive during x4 renewal window",function(w)
 	w.begin()
 	assert(w.calls[1]=="Field Dice" and #w.calls==1)
 end)
+local function converting(w)
+	w.cfg.x4_sources={["Field Dice"]=true, ["Loaded Dice"]=true, Glitter=true}
+	w.cfg.x4_window=180
+	w.real="Hive"
+	w.boost(4,177)
+	w.data.PlayerActiveTimes.Glitter=w.now-100
+	w.data.PlayerActiveTimes["Field Dice"]=w.now
+	w.start()
+	return function(dt)
+		w.now+=dt
+		return w.state.X4BreakConvert(true)
+	end
+end
+test("hive conversion renews x4 after cooldown and waits for confirmation",function(w)
+	local tick=converting(w)
+	assert(not tick(1) and #w.calls==0)
+	assert(not tick(1) and w.calls[1]=="Field Dice")
+	assert(not tick(3) and #w.calls==1)
+	w.data.Eggs.FieldDice-=1
+	assert(not tick(1) and #w.calls==1)
+	assert(not tick(1) and w.calls[2]=="Field Dice")
+	assert(not w.state.Context.SkipConvert and not w.state.FieldName)
+	w.data.Eggs.FieldDice-=1
+	w.boost(4,900)
+	assert(not tick(1) and not tick(32) and #w.calls==2)
+end)
+test("hive respects Glitter, disabled dice, caps and RBC",function(w)
+	local tick=converting(w)
+	w.data.PlayerActiveTimes.Glitter=nil
+	assert(not tick(3) and #w.calls==0)
+	w.data.PlayerActiveTimes.Glitter=w.now
+	w.cfg.x4_sources["Field Dice"]=false
+	assert(not tick(3) and #w.calls==0)
+	w.cfg.x4_sources["Field Dice"]=true
+	w.cfg.x4_normal=0
+	assert(not tick(3) and #w.calls==0)
+	w.cfg.x4_normal=10
+	w.data.RoboChallenges={ActiveChallenge=true}
+	assert(not tick(3) and #w.calls==0)
+end)
+test("hive respects renewal window and urgent return",function(w)
+	local tick=converting(w)
+	w.cfg.x4_window=90
+	assert(not tick(33) and #w.calls==0 and w.log.x4_status:find("144s"))
+	w.cfg.x4_window=180
+	assert(not tick(1) and w.calls[1]=="Field Dice")
+	w.boost(4,55)
+	assert(tick(1) and #w.calls==1)
+end)
+test("hive rechecks cancellation before rolling",function(w)
+	local tick=converting(w)
+	local calls=0
+	w.cache=function()
+		calls+=1
+		if calls==2 then w.state.Context.Cancelled2=true end
+	end
+	assert(not tick(2) and #w.calls==0 and calls==2)
+end)
 test("loaded dice and glitter stay strictly on-field",function(w)
 	w.cfg.x4_sources={["Loaded Dice"]=true, Glitter=true}
 	w.cfg.x4_window=180
