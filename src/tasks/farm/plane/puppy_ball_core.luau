@@ -246,14 +246,15 @@ return function(context: Types.Context, focus_mode: boolean?): boolean
 			nearestd
 		)
 	)
-	while
-		Bucket[nearest.Ball] == nearest
-		and not context.Cancelled
-		and not context.Cancelled2
-		and humanoid.Health > 0
-		and os.clock() - started_at < max_chase
-	do
+	while true do
+		-- Default character controls can overwrite a Heartbeat move before physics.
+		RunService.PreSimulation:Wait()
 		const now = os.clock()
+		if Bucket[nearest.Ball] ~= nearest or context.Cancelled or context.Cancelled2
+			or State.Root ~= root or State.Humanoid ~= humanoid or humanoid.Health <= 0
+			or now - started_at >= max_chase then
+			break
+		end
 		if nearest.KickCount > start_kicks then
 			kicked = true
 			break
@@ -327,9 +328,11 @@ return function(context: Types.Context, focus_mode: boolean?): boolean
 			last_dir = dir
 		end
 		humanoid:Move(dir, false)
-		RunService.Heartbeat:Wait()
 	end
 
+	if State.Humanoid == humanoid and humanoid.Health > 0 then
+		humanoid:Move(Vector3.zero, false)
+	end
 	-- Put ball on short cooldown after sweeping through (Atlas 1.0 pattern),
 	-- then return true so tokens run immediately without stalling.
 	if kicked or swept_done then
@@ -346,6 +349,10 @@ return function(context: Types.Context, focus_mode: boolean?): boolean
 		elseif focus_mode and has_live_sticker(context) then "sticker"
 		else "lost"
 	log_ball(string.format("Stop %s (%s)", nearest.Ball.Name, reason))
-	humanoid:Move(Vector3.zero, false)
+	if reason == "timeout" and Bucket[nearest.Ball] == nearest then
+		nearest.Ready = false
+		nearest.CooldownUntil = os.clock() + cooldown
+		return true
+	end
 	return reason == "sticker"
 end

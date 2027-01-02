@@ -176,7 +176,22 @@ const function Start()
 						and not (data.SkipConditions and should_skip(data.SkipConditions))
 					then
 						-- stylua: ignore start
-						const result = run_task(data, false)
+						local result = run_task(data, false)
+						if result == "planters_then_farm" then
+							-- Run through the normal task boundary for cancellation and error backoff.
+							result = "farm"
+							for _, other in Queue do
+								if other.Name ~= "planters" then continue end
+								if not running() or Context.Cancelled or IsPlayerFrozen() then
+									result = false
+								elseif EnabledTasks.planters and not (other.SkipConditions and should_skip(other.SkipConditions)) then
+									const done = run_task(other, false)
+									State.Task1 = data
+									if not done or Context.Cancelled or not running() then result = false end
+								end
+								break
+							end
+						end
 						if result == "farm" then run_fallback() end
 						State.Task1 = nil
 						-- stylua: ignore end

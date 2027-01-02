@@ -88,7 +88,7 @@ const function CanHarvest(planter: Types.Planter, config: HarvestConfig): boolea
 end
 
 const function Harvest(planter: Types.Planter): boolean
-	if Context.Cancelled or os.clock() < (RetryAt[planter.ActorID] or 0) then
+	if Context.Cancelled or not planter.Active or planter.Collected or os.clock() < (RetryAt[planter.ActorID] or 0) then
 		return false
 	end
 
@@ -115,14 +115,21 @@ const function Harvest(planter: Types.Planter): boolean
 		return false
 	end
 
-	if planter.Active then
-		planter.Collected = true
-		Remotes.Event.PlanterModelCollect(planter.ActorID)
-
-		WaitWhile(function()
-			return not Context.Cancelled and planter.Active == true
-		end, 10)
+	if Context.Cancelled or not planter.Active or planter.Collected then
+		return false
 	end
+	planter.Collected = true
+	const ok, result = pcall(Remotes.Event.PlanterModelCollect, planter.ActorID)
+	if (not ok or result == false) and planter.Active then
+		planter.Collected = nil
+		RetryAt[planter.ActorID] = os.clock() + 60
+		console.Warn("Failed to request harvest for", name, "in", field)
+		return false
+	end
+
+	WaitWhile(function()
+		return not Context.Cancelled and planter.Active == true
+	end, 10)
 
 	if planter.Active then
 		if not Context.Cancelled then

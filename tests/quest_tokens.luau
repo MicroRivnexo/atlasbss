@@ -9,7 +9,10 @@ local npc = {Name="Test",NPC="Black Bear",Tasks={}}
 local mods = {
 	["@s/types"]={}, ["@s/core/config"]={State=cfg}, ["@s/listeners/state"]={List={},Items=items},
 	["@s/movement/field"]={FieldNames={},Find=function()return "Rose" end},
-	["@s/remotes/secure_call"]={}, ["@s/services"]={ReplicatedStorage={EggTypes={GetChildren=function()return {} end}}},
+	["@s/remotes/secure_call"]={}, ["@s/services"]={ReplicatedStorage={
+		EggTypes={GetChildren=function()return {} end},
+		FindFirstChild=function(self,name) return self[name] end,
+	}},
 	["@s/remotes"]={Events={CollectibleEvent={}}, Cache=function()return {Quests={Active={{Name="Test"}}}} end,
 		QuestData={Test=npc}, QuestProgress=function()return goals end},
 	["@s/utils/constants/priority/duped"]={}, ["@s/utils/constants/priority/tokens"]={Ability={},Loot={},Treats={}},

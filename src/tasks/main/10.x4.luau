@@ -285,6 +285,11 @@ Manager.Add("x4", function()
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then
 		status(prefix .. (if currentlyOnField then reason else "Returning to field"))
+		-- Normally x4 ends the main queue. Allow a planter pass between renewals.
+		if Manager.EnabledTasks.planters and not holdConvert and not State.Context.SkipConvert
+			and not State.Context.Passive and (stacks == 0 or left > 90) then
+			return "planters_then_farm"
+		end
 		return "farm"
 	end
 	-- Field Dice is random and does not depend on standing on the target field.

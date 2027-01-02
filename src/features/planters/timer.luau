@@ -72,7 +72,7 @@ const function get_time_left(planter: Types.Planter): number?
 	end
 
 	if Harvesting.CanHarvest(planter, config) and Harvesting.IsGrown(planter, config) then
-		return nil
+		return 0
 	end
 
 	const fully_grown = Harvesting.FullyGrownOnly[planter.Type] == true
@@ -90,7 +90,9 @@ return function(planter: Types.Planter): string
 	const field = Field.Find(planter.Pos) or "Unknown Field"
 	const time_left = get_time_left(planter)
 
-	if time_left then
+	if time_left == 0 and StateConfig.planters_method ~= "Cycles" then
+		return `{name}: Ready ({field})`
+	elseif time_left then
 		return `{name}: {FormatTime(time_left)} left ({field})`
 	end
 

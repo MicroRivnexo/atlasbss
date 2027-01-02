@@ -98,7 +98,7 @@ const function log_ball(msg: string)
 end
 
 const function watch(ball: BasePart)
-	if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or not ball.Parent or Balls[ball] then
+	if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or ball.Parent ~= workspace or not is_puppy_ball(ball) or Balls[ball] then
 		return
 	end
 	const data = {
@@ -122,7 +122,7 @@ const function watch(ball: BasePart)
 
 	while Balls[ball] == data and ball.Parent ~= nil and StateConfig.puppy_ball and Listeners.Get("puppy_ball1") do
 		const dt = RunService.Heartbeat:Wait()
-		if Balls[ball] ~= data or not ball.Parent or not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") then
+		if Balls[ball] ~= data or ball.Parent ~= workspace or not is_puppy_ball(ball) or not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") then
 			break
 		end
 
@@ -158,6 +158,8 @@ const function watch(ball: BasePart)
 				wake_tasks(ball)
 			elseif
 				not moving_toward
+				and speed > KICK_GAIN
+				and dy <= MAX_TOUCH_HEIGHT
 				and touched > 0
 				and (touched == now or (now - touched <= LATE_TOUCH_WINDOW and dist < LATE_TOUCH_RANGE))
 				and now - data.LastKickAt >= KICK_DEBOUNCE
@@ -204,7 +206,7 @@ const function try_attach(instance: Instance)
 	const deadline = os.clock() + REPLICATE_WAIT
 	while instance.Parent ~= nil and os.clock() < deadline and StateConfig.puppy_ball and Listeners.Get("puppy_ball1") do
 		RunService.Heartbeat:Wait()
-		if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or Balls[instance] then
+		if not StateConfig.puppy_ball or not Listeners.Get("puppy_ball1") or instance.Parent ~= workspace or not is_puppy_ball(instance) or Balls[instance] then
 			return
 		end
 		if is_own(instance) then
