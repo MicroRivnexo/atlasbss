@@ -5,6 +5,7 @@ local Remotes = require("@s/remotes")
 local Field = require("@s/movement/field")
 local Available = require("@s/features/field_available")
 local Toys = require("@s/features/toys")
+local Stickers = require("@s/features/stickers")
 local X4 = require("@s/features/x4")
 local cfg = Config.State
 local CONFIRM_TIMEOUT = 20
@@ -235,9 +236,30 @@ Manager.Add("x4", function()
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
-	if not currentlyOnField then status(prefix .. "Returning to field") return "farm" end
+	if (cfg.stacker or cfg.stacker_discard) and not holdConvert and not pending and not keepBias
+		and not State.Context.SkipConvert and not State.Context.Passive and not Remotes.IsPlayerFrozen() then
+		if cfg.stacker and Stickers.Stack() then
+			wake = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+		if cfg.stacker_discard and Stickers.Discard() then
+			wake = workspace:GetServerTimeNow() + 0.4
+			return "farm"
+		end
+	end
+	if not valid(token, character, root) then return true end
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
-	if not name then status(prefix .. reason) return "farm" end
+	if not name then
+		status(prefix .. (if currentlyOnField then reason else "Returning to field"))
+		return "farm"
+	end
+	-- Field Dice is random and does not depend on standing on the target field.
+	-- Keep Loaded Dice (bias streak) and Glitter strictly on-field.
+	local canUseOffField = name == "Field Dice" and (token.loadedStreak or 0) == 0
+	if not currentlyOnField and not canUseOffField then
+		status(prefix .. "Returning to field")
+		return "farm"
+	end
 
 	-- Revalidate after any yielding reads, then reserve before the void event.
 	local fresh = Remotes.Cache()
@@ -245,8 +267,9 @@ Manager.Add("x4", function()
 	local tile = Remotes.GetBuffTile(field .. " Boost")
 	local at = workspace:GetServerTimeNow()
 	local level, remaining = X4.Read(tile, at)
+	local stillOnField = onField(field, root)
 	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil, sourceRetry) ~= name
-		or not valid(token, character, root) or not onField(field, root) or pending or at < blockedUntil then
+		or not valid(token, character, root) or (not stillOnField and not canUseOffField) or pending or at < blockedUntil then
 		return "farm"
 	end
 	pending = { name = name, at = at, last = fresh.PlayerActiveTimes[name] or 0, count = fresh.Eggs[X4.Sources[name].egg] }

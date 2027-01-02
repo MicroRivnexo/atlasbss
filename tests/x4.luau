@@ -37,6 +37,10 @@ local function world()
 				if guard() then w.presses+=1 w.toy=name end
 			end,
 		},
+		["@s/features/stickers"]={
+			Stack=function() w.stackCalls=(w.stackCalls or 0)+1 if w.onStack then return w.onStack() end return false end,
+			Discard=function() w.discardCalls=(w.discardCalls or 0)+1 if w.onDiscard then return w.onDiscard() end return false end,
+		},
 	}
 	local env = {
 		task={delay=function()return {}end,cancel=function()end},
@@ -189,7 +193,7 @@ test("six hours of farming, misses, conversions and delayed replication",functio
 	w.cfg.x4_sources = { ["Loaded Dice"]=true, ["Field Dice"]=true, ["Smooth Dice"]=true, Glitter=true }
 	w.cfg.x4_loaded=25 w.cfg.x4_smooth=35 w.cfg.x4_normal=80 w.cfg.x4_glitter=8
 	w.send = function(name)
-		assert(not pending and w.now-last>=5 and w.real==target)
+		assert(not pending and w.now-last>=5 and (w.real==target or name=="Field Dice"))
 		local info=w.x.Sources[name]
 		assert(w.cfg.x4_sources[name] and w.data.Eggs[info.egg]>0)
 		assert(not w.data.PlayerActiveTimes[name] or w.now-w.data.PlayerActiveTimes[name]>=info.cooldown)
@@ -228,6 +232,41 @@ end)
 test("target expires during machine walk",function(w)
 	w.cfg.x4_sources={["Blue Field Booster"]=true}
 	w.boost(4,65) w.walk=function() w.now+=55 end w.begin() assert(w.presses==0)
+end)
+test("field dice can be used from hive during x4 renewal window",function(w)
+	w.cfg.x4_sources={["Field Dice"]=true, ["Loaded Dice"]=true, Glitter=true}
+	w.cfg.x4_window=180
+	w.data.PlayerActiveTimes.Glitter=w.now-100
+	w.real="Hive"
+	w.boost(4,120)
+	w.begin()
+	assert(w.calls[1]=="Field Dice" and #w.calls==1)
+end)
+test("loaded dice and glitter stay strictly on-field",function(w)
+	w.cfg.x4_sources={["Loaded Dice"]=true, Glitter=true}
+	w.cfg.x4_window=180
+	w.real="Hive"
+	w.boost(4,30)
+	w.begin()
+	assert(#w.calls==0)
+end)
+test("x4 runs sticker stacker when safe and pauses it during renewal",function(w)
+	w.cfg.stacker=true
+	w.boost(4,600)
+	w.onStack=function() return true end
+	w.begin()
+	assert((w.stackCalls or 0)>=1)
+	local before=w.stackCalls
+	w.boost(4,40)
+	w.tick(1)
+	assert(w.stackCalls==before)
+end)
+test("x4 skips sticker stacker during active passive aura",function(w)
+	w.cfg.stacker=true
+	w.boost(4,600)
+	w.state.Context.Passive=true
+	w.begin()
+	assert((w.stackCalls or 0)==0)
 end)
 print("TOTAL",total,"FAIL",failed)
 assert(failed==0)
