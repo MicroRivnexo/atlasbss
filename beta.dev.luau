@@ -10257,8 +10257,9 @@ local KICK_GAIN = 2
 local HIT_CHANGE = 7
 local TRAIL_RATE = 8
 local ROLL_SLOWDOWN = 18
-local IDLE_SPEED = 3.5
-local IDLE_READY_DELAY = 0.45
+local IDLE_SPEED = 5
+local IDLE_READY_DELAY = 0.25
+local RE_ENGAGE_TIMEOUT = 0.85
 local FETCH_RANGE = 35
 local FETCH_TIME = 15
 
@@ -10331,6 +10332,7 @@ if moving_toward and remote_hit then
 
 data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2"puppy_ball"			elseif not moving_toward and (touched == now or now - touched <= TOUCH_TIME) then
 
 data.Ready = false
@@ -10341,6 +10343,7 @@ data.Ready = false
 
 data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2"puppy_ball"
 end
 		else
@@ -10352,12 +10355,14 @@ if not data.Ready then
 				not_ready_since = now
 			end
 			local elapsed_wait = now - not_ready_since
-			local rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and elapsed_wait > 0.25
+			local rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and (dist >= TOUCH_RANGE or elapsed_wait > 0.15)
+			local slowed_far = dist >= TOUCH_RANGE and speed < 12 and elapsed_wait >= 0.2
 			local stopped_or_slow = speed <= IDLE_SPEED and elapsed_wait >= IDLE_READY_DELAY
-			local hard_timeout = elapsed_wait >= 2.2
-			if rolling_back or stopped_or_slow or hard_timeout then
+			local hard_timeout = elapsed_wait >= RE_ENGAGE_TIMEOUT
+			if rolling_back or slowed_far or stopped_or_slow or hard_timeout then
 				data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2"puppy_ball"
 end
 		else
@@ -54208,7 +54213,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #365df34"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #24a7f7c"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
