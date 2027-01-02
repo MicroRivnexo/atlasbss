@@ -408,7 +408,7 @@ Manager.Add("sprouts", function(context)
 
 	if current and data then
 		if is_new then
-			--todo webhook.stats["Total Sprouts"] += 1
+			require("@s/integrations/webhook").Stats["Total Sprouts"] += 1
 			const console = assert(State.Console)
 			console.Status(nil, "Farming", data.RarityName, "Sprout in", data.Field)
 		end

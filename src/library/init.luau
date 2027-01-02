@@ -107,6 +107,76 @@ return function(title_text: string): Types.UI
 		title_label.Text = custom_title or title_text
 	end
 
+	local bg_image: ImageLabel?
+	const function SetBackground(value: string?)
+		const trimmed = if type(value) == "string" then string.match(value, "^%s*(.-)%s*$") else ""
+		if not trimmed or trimmed == "" then
+			main.BackgroundColor3 = Utils.BackgroundColor
+			if bg_image then
+				bg_image.Visible = false
+				bg_image.Image = ""
+			end
+			return
+		end
+
+		const hex = string.match(trimmed, "^#?(%x%x%x%x%x%x)$")
+		if hex then
+			const ok, color = pcall(Color3.fromHex, hex)
+			if ok then
+				main.BackgroundColor3 = color
+				if bg_image then
+					bg_image.Visible = false
+					bg_image.Image = ""
+				end
+				return
+			end
+		end
+
+		local asset: string?
+		if string.match(trimmed, "^rbxassetid://%d+$") or string.match(trimmed, "^https?://") then
+			asset = trimmed
+		elseif string.match(trimmed, "^%d+$") then
+			asset = `rbxassetid://{trimmed}`
+		end
+		if asset then
+			local img = bg_image
+			if not img then
+				const created = Instance.new("ImageLabel")
+				created.Name = "CustomBackground"
+				created.BackgroundTransparency = 1
+				created.ImageTransparency = 0.25
+				created.ScaleType = Enum.ScaleType.Crop
+				created.Size = UDim2.fromScale(1, 1)
+				created.ZIndex = 0
+				AddCorner(created, 5)
+				created.Parent = main
+				bg_image = created
+				img = created
+			end
+			const target = img :: ImageLabel
+			target.Image = asset
+			target.Visible = true
+		end
+	end
+
+	local ui_scale: UIScale?
+	const function SetScale(value: string | number | nil)
+		const num = if type(value) == "number" then value elseif type(value) == "string" then tonumber(value) else nil
+		const clamped = if num and num == num and num > 0 then math.clamp(num, 0.5, 2) else 1
+		local sc = ui_scale
+		if clamped == 1 and not sc then
+			return
+		end
+		if not sc then
+			const created = Instance.new("UIScale")
+			created.Parent = main
+			ui_scale = created
+			sc = created
+		end
+		const target_scale = sc :: UIScale
+		target_scale.Scale = clamped
+	end
+
 	main.Position = Utils.CenteredPosition(screen.AbsoluteSize, window.GetExpandedSize())
 	const SetMobileToggle = CreateMobileToggle(screen, main)
 
@@ -198,6 +268,8 @@ return function(title_text: string): Types.UI
 		read TabButtons: ScrollingFrame,
 		read Tabs: { Types.Tab? },
 		read SetTitle: (string?) -> (),
+		read SetBackground: (string?) -> (),
+		read SetScale: (string | number | nil) -> (),
 		read SetMobileToggle: (boolean) -> (),
 		read Load: (self: UI, schema: Types.Schema) -> (),
 	}
@@ -218,6 +290,8 @@ return function(title_text: string): Types.UI
 		Tabs = tabs,
 
 		SetTitle = SetTitle,
+		SetBackground = SetBackground,
+		SetScale = SetScale,
 		SetMobileToggle = SetMobileToggle,
 		Load = Load,
 	}

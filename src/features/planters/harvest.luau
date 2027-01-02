@@ -180,7 +180,7 @@ const function Harvest(planter: Types.Planter): boolean
 		Heartbeat:Wait()
 	end
 
-	--todo webhook.stats["Total Planters"] += 1
+	require("@s/integrations/webhook").Stats["Total Planters"] += 1
 	return true
 end
 

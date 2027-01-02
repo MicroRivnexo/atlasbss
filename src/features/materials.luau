@@ -110,6 +110,38 @@ const SKIP_SELF_BUFF_ON_INTERVAL: { [Material]: boolean? } = {
 const STAR_SAW_DURATION = 30
 const STAR_SAW_REFRESH_AT = 2.5
 const STAR_SAW_CHAIN_COOLDOWN = 1.5
+const COOL_BREEZE_FULL_THRESHOLD = 890
+const SNOWFLAKE_COOLDOWN = 3
+
+const function is_cool_breeze_full(now: number): boolean
+	const tile = if Remotes.GetBuffTile then Remotes.GetBuffTile("Cool Breeze") else nil
+	if tile == nil then
+		return false
+	end
+	const start = tile.TimerStart
+	const dur = tile.TimerDur
+	if
+		type(start) == "number"
+		and start == start
+		and type(dur) == "number"
+		and dur == dur
+		and dur > 0
+		and now >= start
+	then
+		return dur - (now - start) >= COOL_BREEZE_FULL_THRESHOLD
+	end
+	return false
+end
+
+const function is_hive_hub(): boolean
+	const rf = game:GetService("ReplicatedFirst")
+	const mod = rf:FindFirstChild("PlaceInfo")
+	if not mod then
+		return false
+	end
+	const ok, info = pcall(require, mod)
+	return ok and type(info) == "table" and info.IsHiveHub == true
+end
 
 const function is_buff_overridden(name: Material, now: number): boolean
 	const overrides = OVERRIDDEN_BY[name]
@@ -128,7 +160,7 @@ const function has_item_buff(name: Material, now: number): boolean
 	if name == "Cloud Vial" then
 		return is_buff_active("Cloud Boost", now) or is_buff_active("Cloud Boost+", now)
 	elseif name == "Snowflake" then
-		return is_buff_active("Cool Breeze", now)
+		return is_cool_breeze_full(now)
 	end
 
 	return is_buff_active(name, now) or is_buff_overridden(name, now)
@@ -167,6 +199,9 @@ const function Run(
 		end
 
 		const name = material.Name
+		if name == "Snowflake" and (Remotes.IsBeesmas == false or is_hive_hub()) then
+			continue
+		end
 		const last = times[name]
 
 		const elapsed = if last then now - last else math.huge
@@ -186,7 +221,8 @@ const function Run(
 			const saved = StateConfig[material.Interval]
 			const interval = if type(saved) == "number" then saved else material.DefaultInterval
 
-			const interval_seconds = interval * material.Seconds
+			const min_cooldown = if name == "Snowflake" then SNOWFLAKE_COOLDOWN else 0
+			const interval_seconds = math.max(interval * material.Seconds, min_cooldown)
 			use = if StateConfig[material.UseAfterInterval]
 				then elapsed >= interval_seconds
 					and (if SKIP_SELF_BUFF_ON_INTERVAL[name] then true else not has_item_buff(name, now))

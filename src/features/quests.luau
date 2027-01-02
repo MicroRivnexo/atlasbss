@@ -27,6 +27,7 @@ export type QuestData = {
 	Toy: string?,
 	Planter: string?,
 	Item: string?,
+	Recipe: string?,
 	NectarType: string?,
 }
 
@@ -404,8 +405,12 @@ const function Refresh(force: boolean?)
 						or quest_type == "Share"
 						or quest_type == "RJ"
 						or quest_type == "Donate"
+						or quest_type == "Items"
 					then
 						quest.Progress = task_prog
+						quest.Amount = if type(task_info.Amount) == "number" then task_info.Amount else nil
+						quest.Item = if type(task_info.Item) == "string" then task_info.Item else nil
+						quest.Recipe = if type(task_info.Recipe) == "string" then task_info.Recipe else nil
 						table.insert(priority, quest)
 					elseif quest_type == "Present" then
 						quest.Progress = task_prog

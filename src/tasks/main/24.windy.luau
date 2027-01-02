@@ -11,6 +11,7 @@ const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const Farm = require("@s/tasks").Farm
 
+const DEGRADED_DAILY_KILLS = 4
 local daily_kills = 0
 local last_day = os.date("!*t").yday
 local next_vial_check = 0
@@ -94,6 +95,10 @@ Manager.Add("windy", function()
 	end
 
 	if daily_kills >= StateConfig.windy_max_kills then
+		return true
+	end
+
+	if StateConfig.windy_degrade and daily_kills >= DEGRADED_DAILY_KILLS then
 		return true
 	end
 

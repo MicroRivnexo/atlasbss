@@ -1,3 +1,4 @@
+const Types = require("@s/types")
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
 const Context = State.Context
@@ -7,9 +8,20 @@ const StateConfig = Config.State
 const Items = require("@s/listeners/state").Items
 
 const RunService = require("@s/services").RunService
-const GetBuffInfo = require("@s/remotes").GetBuffInfo
+const Remotes = require("@s/remotes")
+const GetBuffInfo = Remotes.GetBuffInfo
 const Field = require("@s/movement/field")
+const FieldAvailable = require("@s/features/field_available")
 const Farm = require("@s/tasks").Farm
+
+const DAILY_COOLDOWN = 24 * 3600
+
+const function is_daily_ready(now: number): boolean
+	const cache = Remotes.Cache() :: any
+	const sys = if type(cache) == "table" and type(cache.SystemTimes) == "table" then cache.SystemTimes else nil
+	const last = if sys then sys.DailyVStingers else nil
+	return type(last) ~= "number" or now - last > DAILY_COOLDOWN
+end
 
 const function wait_for_baby_love(field: string): boolean
 	if not StateConfig.baby_love or GetBuffInfo("Baby Love") then
@@ -46,7 +58,16 @@ Manager.Add("vicious", function()
 		return true
 	end
 
-	-- TODO: verify exact daily stinger bonus key in ClientStatCache for vicious_daily / vicious_ignore
+	if not FieldAvailable(data.Field) then
+		return true
+	end
+
+	const now = workspace:GetServerTimeNow()
+	if StateConfig.vicious_daily and not is_daily_ready(now) then
+		if not (StateConfig.vicious_ignore and data.Gifted) then
+			return true
+		end
+	end
 
 	const console = assert(State.Console)
 	const kind = if data.Gifted then "Gifted Vicious Bee" else "Vicious Bee"
@@ -57,8 +78,21 @@ Manager.Add("vicious", function()
 		return false
 	end
 
+	const field_y = assert(State.FieldPosition).Y
+	const options: Types.Context = {
+		Range = 30,
+		SkipMask = true,
+		SkipMats = true,
+		SkipConvert = true,
+		SkipSprinklers = true,
+		SkipAvoidMobs = true,
+		SkipStatus = true,
+	}
+
 	while data.Instance.Parent and StateConfig.autofarm and not Context.Cancelled and RunService.Heartbeat:Wait() do
-		Farm()
+		const pos = data.Root.Position
+		options.Origin = Vector3.new(pos.X, field_y, pos.Z)
+		Farm(options)
 	end
 
 	if Context.Cancelled then

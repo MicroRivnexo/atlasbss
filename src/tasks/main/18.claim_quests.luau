@@ -130,6 +130,25 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 	end
 
 	task.wait(0.2)
+	if phase == "Finish" then
+		const snapshot_npc = npc
+		const snapshot_quest = quest
+		const snapshot_index = index
+		const snapshot_label = title or `{name} Quest`
+		task.spawn(function()
+			const deadline = os.clock() + 20
+			while State.Active and Dialog.Visible and os.clock() < deadline do
+				task.wait(0.25)
+			end
+			if not State.Active or Dialog.Visible then
+				return
+			end
+			const after_phase, after_quest, after_index = get_ready_quest(snapshot_npc, Remotes.Cache())
+			if after_phase ~= "Finish" or after_quest ~= snapshot_quest or after_index ~= snapshot_index then
+				require("@s/integrations/webhook").SendQuestDone(name, snapshot_label)
+			end
+		end)
+	end
 	return true
 end
 

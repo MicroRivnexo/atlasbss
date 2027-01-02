@@ -162,7 +162,8 @@ const function try_field_converter(
 
 	const eggs = cache.Eggs
 
-	const snowflake = StateConfig.convert_snowflake
+	const snowflake = Remotes.IsBeesmas ~= false
+		and StateConfig.convert_snowflake
 		and bag_percentage >= StateConfig.convert_snowflake_at
 		and (eggs.Snowflake or 0) > 0
 		and (not times["Snowflake"] or now - times["Snowflake"] > 3)
@@ -381,6 +382,91 @@ const function try_instant_convert(
 	end
 
 	return nil
+end
+
+const function get_hive_platform_part(platform: any): BasePart?
+	if typeof(platform) == "Instance" then
+		const part = platform:FindFirstChild("Platform")
+		if part and part:IsA("BasePart") then
+			return part
+		end
+		if platform:IsA("BasePart") then
+			return platform
+		end
+	end
+	return nil
+end
+
+const function get_hive_offset(platform: any): (number?, number?, BasePart?)
+	const part = get_hive_platform_part(platform)
+	const root = State.Root
+	if not part or not root then
+		return nil, nil, part
+	end
+	const pos = part.Position
+	const rpos = root.Position
+	const dx = rpos.X - pos.X
+	const dz = rpos.Z - pos.Z
+	return math.sqrt(dx * dx + dz * dz), rpos.Y - pos.Y, part
+end
+
+const function ensure_near_hive(platform: any, hive: any): boolean
+	const horiz, dy, part = get_hive_offset(platform)
+	if not part or not horiz or not dy then
+		return true
+	end
+	if horiz <= 9.5 and dy >= 0 and dy < 40 then
+		return true
+	end
+
+	const target = part.Position
+	if horiz > 25 or dy >= 40 or dy < -6 then
+		return Move(target, "Hive")
+	end
+
+	const root = State.Root
+	const humanoid = State.Humanoid
+	if not root or not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+
+	local moved = false
+	local jumped = false
+	const deadline = os.clock() + 1.0
+	while
+		not Context.Cancelled
+		and not Context.Cancelled2
+		and StateConfig.autofarm
+		and State.Root == root
+		and State.Humanoid == humanoid
+		and humanoid.Health > 0
+		and Player.Honeycomb.Value == hive
+		and hive.Platform.Value == platform
+		and os.clock() < deadline
+	do
+		const dx = target.X - root.Position.X
+		const dz = target.Z - root.Position.Z
+		const dist = math.sqrt(dx * dx + dz * dz)
+		const cur_dy = root.Position.Y - target.Y
+		if dist <= 5.5 and cur_dy >= 0 and cur_dy < 40 then
+			break
+		end
+		if cur_dy < 0 and not jumped then
+			jumped = true
+			humanoid.Jump = true
+		end
+		if dist > 0.5 then
+			moved = true
+			humanoid:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+		RunService.Heartbeat:Wait()
+	end
+	if moved and State.Root == root and State.Humanoid == humanoid and humanoid.Health > 0 then
+		humanoid:Move(Vector3.zero, false)
+	end
+	return true
 end
 
 const function try_collect_festive_gift(): boolean
@@ -645,6 +731,9 @@ Manager.Add("convert", function(context, rbc: boolean?)
 	local falling = false
 	local refill_bounces = 0
 	local last_hive_press = -math.huge
+	local hive_press_failures = 0
+	local last_press_log_at = -math.huge
+	local last_press_detail: string? = nil
 
 	while RunService.Heartbeat:Wait() do
 		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
@@ -780,7 +869,7 @@ Manager.Add("convert", function(context, rbc: boolean?)
 
 		if not same_profile() or Context.Cancelled or Context.Cancelled2 then return false end
 		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
-		if StateConfig.convert_cool_breeze and not Remotes.GetBuffInfo("Cool Breeze") then
+		if Remotes.IsBeesmas ~= false and StateConfig.convert_cool_breeze and not Remotes.GetBuffInfo("Cool Breeze") then
 			const cache = Cache()
 			const times = if type(cache) == "table" then cache.PlayerActiveTimes else nil
 			const eggs = if type(cache) == "table" then cache.Eggs else nil
@@ -804,26 +893,66 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		if not same_profile() then return false end
 		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
 		if cur_phase.Value == "Idle" then
-			if os.clock() - last_hive_press >= 1.5 then
-				last_hive_press = os.clock()
-				Remotes.Button("Hives", nil, Player, cur_platform)
+			if os.clock() - last_hive_press >= 3.5 then
+				if not ensure_near_hive(cur_platform, hive) then
+					return false
+				end
+				if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
+					return false
+				end
+				if not same_profile() then return false end
+				if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
 
-				WaitWhile(function()
-					return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
-				end, 1.5)
+				if cur_phase.Value == "Idle" then
+					const text, color, disabled = Remotes.Button("Hives", true, Player, cur_platform)
+					const horiz, dy = get_hive_offset(cur_platform)
+					const now_clock = os.clock()
+					last_hive_press = now_clock
 
-				if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
-					console.Error("Failed to press convert button")
+					const function format_press_detail(prefix: string): string
+						const dist_str = if horiz then string.format("%.1f", horiz) else "n/a"
+						const dy_str = if dy then string.format("%.1f", dy) else "n/a"
+						const balloon_str = if cur_balloon_pollen ~= nil then tostring(math.floor(cur_balloon_pollen)) else "n/a"
+						return `{prefix} (text={tostring(text)}, color={tostring(color)}, disabled={tostring(disabled)}, dist={dist_str}, dy={dy_str}, pollen={math.floor(cur_pollen)}, balloon={balloon_str})`
+					end
+
+					const function log_press_failure(detail: string)
+						hive_press_failures += 1
+						if detail ~= last_press_detail or now_clock - last_press_log_at >= 10 then
+							last_press_detail = detail
+							last_press_log_at = now_clock
+							console.Error(detail)
+						end
+					end
+
+					if text ~= "Make Honey" or color == "Red" or disabled == true then
+						log_press_failure(format_press_detail("Convert button unavailable"))
+					else
+						Remotes.Button("Hives", nil, Player, cur_platform)
+
+						WaitWhile(function()
+							return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
+						end, 2)
+
+						if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
+							log_press_failure(format_press_detail("Failed to press convert button"))
+						else
+							hive_press_failures = 0
+							last_press_detail = nil
+						end
+					end
 				end
 			end
 		else
 			last_hive_press = -math.huge
+			hive_press_failures = 0
+			last_press_detail = nil
 		end
 
 		local collected_gift = false
 		if StateConfig.convert_festive_gift then
 			collected_gift = try_collect_festive_gift()
-			if collected_gift then
+			if collected_gift and hive_press_failures == 0 then
 				-- Stepping away for a hive gift stops converting; allow an immediate re-press upon return.
 				last_hive_press = -math.huge
 			end
@@ -831,7 +960,7 @@ Manager.Add("convert", function(context, rbc: boolean?)
 
 		WaitWhile(function()
 			return not Context.Cancelled and not Context.Cancelled2
-		end, if collected_gift then 0.05 elseif cur_phase.Value == "Idle" then 0.25 else 1)
+		end, if collected_gift then 0.05 elseif cur_phase.Value == "Idle" and hive_press_failures == 0 then 0.25 else 1)
 	end
 
 	WaitWhile(function()

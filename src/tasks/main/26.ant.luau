@@ -12,7 +12,25 @@ const Remotes = require("@s/remotes")
 const Movement = require("@s/movement")
 const Field = require("@s/movement/field")
 const Toys = require("@s/features/toys")
+const Quests = require("@s/features/quests")
 const Materials = require("@s/features/materials").Run
+
+const function has_ant_quest(): boolean
+	if not StateConfig.quest_enabled or not StateConfig.quest_ants then
+		return false
+	end
+	Quests.Refresh()
+	for _, quest in Quests.State.Priority do
+		if quest.Type == "Ant" then
+			return true
+		end
+	end
+	return false
+end
+
+const function ant_wanted(): boolean
+	return StateConfig.ant or has_ant_quest()
+end
 
 const RETRY_COOLDOWN = 30
 const BUY_RETRY_COOLDOWN = 300
@@ -81,7 +99,7 @@ const function try_buy_pass(): boolean
 	if
 		not State.Active
 		or not StateConfig.autofarm
-		or not StateConfig.ant
+		or not ant_wanted()
 		or not StateConfig.ant_buy_pass
 		or Context.Cancelled
 		or State.Humanoid.Health <= 0
@@ -100,7 +118,7 @@ const function try_buy_pass(): boolean
 	Remotes.Button("Toys", false, Player, toy)
 
 	const buy_wait = os.clock() + 2.5
-	while get_ant_passes(Remotes.Cache()) < 1 and StateConfig.autofarm and StateConfig.ant and os.clock() < buy_wait do
+	while get_ant_passes(Remotes.Cache()) < 1 and StateConfig.autofarm and ant_wanted() and os.clock() < buy_wait do
 		RunService.Heartbeat:Wait()
 	end
 
@@ -276,8 +294,10 @@ const function find_safe_token(
 end
 
 Manager.Add("antchallenge", function(context)
-	if not StateConfig.autofarm or not StateConfig.ant then
-		Manager.EnabledTasks.antchallenge = nil
+	if not StateConfig.autofarm or not ant_wanted() then
+		if not StateConfig.ant and not (StateConfig.quest_enabled and StateConfig.quest_ants) then
+			Manager.EnabledTasks.antchallenge = nil
+		end
 		return true
 	end
 
@@ -338,7 +358,7 @@ Manager.Add("antchallenge", function(context)
 		Remotes.Button("Toys", false, Player, toy)
 
 		const start_wait = os.clock() + 5
-		while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and StateConfig.ant and os.clock() < start_wait do
+		while not in_ant_field() and (not busy or not busy.Value) and StateConfig.autofarm and ant_wanted() and os.clock() < start_wait do
 			RunService.Heartbeat:Wait()
 		end
 
@@ -419,7 +439,7 @@ Manager.Add("antchallenge", function(context)
 		(in_ant_field() or (busy ~= nil and busy.Value))
 		and State.Humanoid.Health > 0
 		and StateConfig.autofarm
-		and StateConfig.ant
+		and ant_wanted()
 		and os.clock() < deadline
 	do
 		-- Clear stale cancel flag and ensure auto-dig is never paused inside Ant Challenge
@@ -593,11 +613,13 @@ end)
 
 const function refresh()
 	retry_at = 0
-	const enabled = StateConfig.autofarm and StateConfig.ant
+	const enabled = StateConfig.autofarm and (StateConfig.ant or (StateConfig.quest_enabled and StateConfig.quest_ants))
 	Manager.Cancel("antchallenge", enabled, State.Task1, "Cancelled", true)
 end
 
 refresh()
 Config.OnChange("ant", refresh)
+Config.OnChange("quest_enabled", refresh)
+Config.OnChange("quest_ants", refresh)
 Config.OnChange("autofarm", refresh)
 return nil

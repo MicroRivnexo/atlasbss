@@ -54,7 +54,7 @@ const function get_nearest(): Types.HiddenSticker?
 		if not part or not part:IsDescendantOf(workspace) then
 			continue
 		end
-		const cd = part:FindFirstChildOfClass("ClickDetector") or part.ClickDetector
+		const cd = part:FindFirstChildOfClass("ClickDetector")
 		if not cd or cd.MaxActivationDistance <= 0 then
 			continue
 		end
@@ -70,9 +70,10 @@ const function get_nearest(): Types.HiddenSticker?
 end
 
 const function can_click(part: index<Types.HiddenSticker, "Part">): boolean
-	const cd = part:FindFirstChildOfClass("ClickDetector") or part.ClickDetector
+	const cd = part:FindFirstChildOfClass("ClickDetector")
 	return part:IsDescendantOf(workspace)
 		and cd ~= nil
+		and cd.MaxActivationDistance > 0
 		and (State.Root.Position - part.Position).Magnitude <= cd.MaxActivationDistance
 end
 
@@ -81,7 +82,12 @@ const function collect(part: index<Types.HiddenSticker, "Part">): boolean
 		return false
 	end
 
-	for _, conn in getconnections(part.ClickDetector.MouseClick) do
+	const cd = part:FindFirstChildOfClass("ClickDetector")
+	if not cd then
+		return false
+	end
+
+	for _, conn in getconnections(cd.MouseClick) do
 		const fn = conn.Function
 		if fn then
 			pcall(SecureCall, fn, Mask, Services.LocalPlayer)

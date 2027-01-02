@@ -32,6 +32,9 @@ Config.OnChange("webhook_interval", function()
 	next_send = os.clock() + math.max(StateConfig.webhook_interval, 1) * 60
 end)
 
+const Integrations = require("@s/integrations")
+const Websocket = require("@s/integrations/websocket")
+
 Config.OnChange("webhook_test", function()
 	const notify = State.Notify
 	if StateConfig.webhook_url == "" then
@@ -49,6 +52,37 @@ Config.OnChange("webhook_test", function()
 			})
 		end
 	end)
+end)
+
+Config.OnChange("webhook_graph_test", function()
+	const notify = State.Notify
+	if StateConfig.webhook_graph_url == "" then
+		if notify then
+			notify("Webhook Graph", "Set a Graph Webhook URL first", { Type = "error" })
+		end
+		return
+	end
+	if not StateConfig.enable_websocket then
+		if notify then
+			notify("Webhook Graph", "Enable Websocket in Settings first", { Type = "error" })
+		end
+		return
+	end
+	Websocket.Send({ type = "graph_test" })
+	if notify then
+		notify("Webhook Graph", "Graph test requested via websocket", { Type = "info" })
+	end
+end)
+
+Config.OnChange("dashboard_copy", function()
+	const notify = State.Notify
+	const url = Integrations.GetUrl("", "dashboard")
+	const ok, err = pcall(setclipboard, url)
+	if notify then
+		notify("Dashboard", if ok then "Dashboard link copied" else `Copy failed: {err}`, {
+			Type = if ok then "success" else "error",
+		})
+	end
 end)
 
 return nil

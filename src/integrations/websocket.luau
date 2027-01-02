@@ -165,7 +165,9 @@ const function connect()
 			elseif content.type == "followed" then
 				StateFollow.Followed = content.value
 			elseif content.type == "planter_times" then
-				--todo plantersdata.timers = content.data
+				if type(content.data) == "table" then
+					(State :: any).RemotePlanterTimers = content.data
+				end
 			end
 
 			if socket == current_socket then

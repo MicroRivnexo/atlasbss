@@ -24,6 +24,7 @@ export type Toy = {
 
 const toy_cooldowns: { [string]: number } = {}
 const toy_playtime_cooldowns: { [string]: number } = {}
+const toy_failed_until: { [string]: number } = {}
 
 const bee_reqs: { [string]: number? } = {
 	Samovar = 10,
@@ -108,6 +109,10 @@ end
 const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCache): number
 	if type(data) ~= "table" then
 		return 30
+	end
+	const failed_until = toy_failed_until[name]
+	if failed_until and os.clock() < failed_until then
+		return failed_until - os.clock()
 	end
 	if
 		not checks(name, data)
@@ -326,6 +331,14 @@ const function DoToy(name: string, toy: Toy, waypoints: Types.Path?, enabled: ((
 		end
 	end
 
+	const boosts_before: { [string]: { Start: number, Combo: number } } = {}
+	if name == "Gummy Beacon" then
+		for field_name in Field.FieldNames do
+			const started, combo = Remotes.GetBuffInfo(`{field_name} Boost`)
+			boosts_before[field_name] = { Start = started or 0, Combo = combo or 0 }
+		end
+	end
+
 	console.Status(nil, "Doing", name)
 	Remotes.Button("Toys", false, Player, instance)
 
@@ -343,8 +356,31 @@ const function DoToy(name: string, toy: Toy, waypoints: Types.Path?, enabled: ((
 	end
 
 	if not activated then
-		--todo add a cooldown for individual toys
+		toy_failed_until[name] = os.clock() + 120
 		return true
+	end
+
+	if name == "Gummy Beacon" then
+		task.spawn(function()
+			const deadline = os.clock() + 6
+			while os.clock() < deadline and State.Active do
+				for field_name in Field.FieldNames do
+					const started, combo = Remotes.GetBuffInfo(`{field_name} Boost`)
+					const before = boosts_before[field_name]
+					if
+						before
+						and ((type(started) == "number" and started > before.Start) or (combo or 0) > before.Combo)
+					then
+						const Alerts = require("@s/listeners/state").Items
+						Alerts.GummyBeaconField = field_name
+						Alerts.GummyBeaconUntil = os.clock() + 900
+						require("@s/core/manager").Cancel("gummy_beacon", StateConfig.gummy_beacon, State.Task1, "Cancelled", true)
+						return
+					end
+				end
+				task.wait(0.25)
+			end
+		end)
 	end
 
 	if toy_loot[name] then
