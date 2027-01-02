@@ -10,10 +10,11 @@ const Hit = require("@s/utils/hit")
 
 const FLAT = Vector3.new(1, 0, 1)
 const MAX_LEAD_TIME = 0.45
-const MIN_KICK_CONFIRM_TIME = 0.08
-const MAX_CHASE_TIME = 3.5
-const STUCK_PUSH_TIME = 0.35
-const JUMP_COOLDOWN = 0.5
+const PASS_THROUGH_STUDS = 2.5
+const MIN_KICK_CONFIRM_TIME = 0.04
+const MAX_CHASE_TIME = 2.5
+const STUCK_PUSH_TIME = 0.3
+const JUMP_COOLDOWN = 0.45
 
 const function can_chase(context: Types.Context, data: Types.PuppyBallData): boolean
 	const ball = data.Ball
@@ -52,6 +53,12 @@ const function intercept_direction(
 	const offset = (target - root_pos) * FLAT
 	const offset_mag = offset.Magnitude
 	if offset_mag > 0.35 then
+		-- Aim past the predicted point so we run straight through the ball instead of stopping on it.
+		const through = target + offset.Unit * PASS_THROUGH_STUDS
+		const to_through = (through - root_pos) * FLAT
+		if to_through.Magnitude > 0.1 then
+			return to_through.Unit, dist
+		end
 		return offset.Unit, dist
 	end
 	if flat_to_ball.Magnitude > 0.1 then
@@ -60,7 +67,7 @@ const function intercept_direction(
 	if push_through and fallback_dir.Magnitude > 0.1 then
 		return fallback_dir, dist
 	end
-	return Vector3.zero, dist
+	return fallback_dir, dist
 end
 
 Manager.Add("puppy_ball", function(context)
@@ -111,6 +118,7 @@ Manager.Add("puppy_ball", function(context)
 		end
 	end
 
+	local kicked = false
 	while
 		Bucket[nearest.Ball] == nearest
 		and not context.Cancelled
@@ -119,8 +127,9 @@ Manager.Add("puppy_ball", function(context)
 		and os.clock() - started_at < MAX_CHASE_TIME
 	do
 		const now = os.clock()
-		-- Stop once our kick is confirmed or the ball leaves the field/range.
+		-- Stop chasing immediately once our kick is confirmed so we flow right into tokens.
 		if nearest.KickCount > start_kicks and now - started_at >= MIN_KICK_CONFIRM_TIME then
+			kicked = true
 			break
 		end
 		if not can_chase(context, nearest) then
@@ -143,7 +152,6 @@ Manager.Add("puppy_ball", function(context)
 
 		if dist <= 3.5 then
 			close_since = close_since or now
-			-- If sitting on top of the ball without a confirmed kick, jump slightly to trigger contact.
 			if
 				(ball_pos.Y - root_pos.Y > 1.2 or now - close_since >= STUCK_PUSH_TIME)
 				and now - last_jump >= JUMP_COOLDOWN
@@ -166,7 +174,13 @@ Manager.Add("puppy_ball", function(context)
 		RunService.Heartbeat:Wait()
 	end
 
-	humanoid:Move(Vector3.zero, false)
+	-- Don't stop dead after a confirmed kick: return true so the next token task runs seamlessly.
+	if kicked then
+		return true
+	end
+	if context.Cancelled or context.Cancelled2 or humanoid.Health <= 0 then
+		humanoid:Move(Vector3.zero, false)
+	end
 	return false
 end, true, { "NoFarm" })
 return nil

@@ -15,8 +15,9 @@ const KICK_GAIN = 2
 const HIT_CHANGE = 7
 const TRAIL_RATE = 8
 const ROLL_SLOWDOWN = 18
-const IDLE_SPEED = 3.5
-const IDLE_READY_DELAY = 0.45
+const IDLE_SPEED = 5
+const IDLE_READY_DELAY = 0.25
+const RE_ENGAGE_TIMEOUT = 0.85
 const FETCH_RANGE = 35
 const FETCH_TIME = 15
 
@@ -90,6 +91,7 @@ const function watch(ball: Part)
 				-- Puppy Bee or a wall bounced it back toward us: chase immediately.
 				data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
 			elseif not moving_toward and (touched == now or now - touched <= TOUCH_TIME) then
 				-- Confirmed our kick pushed the ball away from us.
@@ -101,25 +103,28 @@ const function watch(ball: Part)
 				-- Rebounded elsewhere; re-engage so we never stall waiting.
 				data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
 			end
 		else
 			peak = math.max(speed, peak - ROLL_SLOWDOWN * dt)
 		end
 
-		-- Recovery: never stay stuck Ready=false after the ball slows down,
-		-- stops, or starts rolling back toward us (even below peak speed).
+		-- Recovery: quickly re-engage after a kick once the ball bounces back,
+		-- slows down, or 0.85s passes (never ignore the ball after one hit).
 		if not data.Ready then
 			if not_ready_since == 0 then
 				not_ready_since = now
 			end
 			const elapsed_wait = now - not_ready_since
-			const rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and elapsed_wait > 0.25
+			const rolling_back = speed > 2 and is_toward_player(ball.Position, velocity) and (dist >= TOUCH_RANGE or elapsed_wait > 0.15)
+			const slowed_far = dist >= TOUCH_RANGE and speed < 12 and elapsed_wait >= 0.2
 			const stopped_or_slow = speed <= IDLE_SPEED and elapsed_wait >= IDLE_READY_DELAY
-			const hard_timeout = elapsed_wait >= 2.2
-			if rolling_back or stopped_or_slow or hard_timeout then
+			const hard_timeout = elapsed_wait >= RE_ENGAGE_TIMEOUT
+			if rolling_back or slowed_far or stopped_or_slow or hard_timeout then
 				data.Ready = true
 				not_ready_since = 0
+				Manager.EnabledTasks.puppy_ball = true
 				Manager.CancelTask2("puppy_ball")
 			end
 		else
