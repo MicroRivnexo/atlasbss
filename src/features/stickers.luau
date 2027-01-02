@@ -67,6 +67,66 @@ const function move_to_stacker(): boolean
 	return Movement.Move(platform.Position, "Sticker Stack")
 end
 
+const STACK_READY_TEXT = "Add a Sticker to the Sticker Stack"
+
+const function get_local_player(): any
+	const ok, player = pcall(function()
+		return game:GetService("Players").LocalPlayer
+	end)
+	return if ok then player else nil
+end
+
+const function is_sticker_stack_animating(): (boolean, string?)
+	const ss_inst = ReplicatedStorage.StickerStack
+	if type(ss_inst) ~= "userdata" and (type(ss_inst) ~= "table" or type(ss_inst.FindFirstChild) ~= "function") then
+		return false, nil
+	end
+	const machine_inst = ss_inst:FindFirstChild("StickerStackMachine")
+	if not machine_inst then
+		return false, nil
+	end
+	const mod_ok, machine_mod = pcall(require, machine_inst)
+	if not mod_ok or type(machine_mod) ~= "table" or type(machine_mod.IsAnimating) ~= "function" then
+		return true, "failed to check Sticker Stack animation state"
+	end
+	const anim_ok, animating = pcall(SecureCall, machine_mod.IsAnimating, machine_inst)
+	if not anim_ok or (animating ~= nil and type(animating) ~= "boolean") then
+		return true, `failed to verify Sticker Stack animation: {tostring(animating)}`
+	end
+	if animating then
+		return true, "Sticker Stack is charging up"
+	end
+	return false, nil
+end
+
+const function is_sticker_stack_button_ready(): (boolean, string?)
+	if type(Remotes.Button) ~= "function" then
+		return true, nil
+	end
+	const player = get_local_player()
+	const toy = workspace.Toys:FindFirstChild("Sticker Stack")
+	if not player or not toy then
+		return false, "Sticker Stack button unavailable"
+	end
+	const btn_ok, msg, color, disabled = pcall(Remotes.Button, "Toys", true, player, toy)
+	if not btn_ok then
+		return false, `failed to read Sticker Stack button: {tostring(msg)}`
+	end
+	if disabled == true or color == "Red" or msg ~= STACK_READY_TEXT then
+		return false, `Sticker Stack button not ready: {tostring(msg)}`
+	end
+	return true, nil
+end
+
+const function is_normal_wait_reason(reason: string?): boolean
+	return reason == "Sticker Stack buff already active"
+		or reason == "Sticker Stack is on cooldown"
+		or reason == "Sticker Stack is charging up"
+		or (type(reason) == "string" and string.find(reason, "Sticker Stack button not ready: Your ", 1, true) ~= nil)
+end
+
+local last_skip_warn = 0
+
 const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, string?)
 	const tile = if Remotes.GetBuffTile then Remotes.GetBuffTile("Sticker Stack") else nil
 	if tile ~= nil then
@@ -82,7 +142,7 @@ const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, st
 			and now >= start
 			and now - start >= dur
 		then
-			-- Buff tile has expired; still fall through to IsOffCooldown below.
+			-- Buff tile has expired; still verify cooldown, animation, and donate button below.
 		else
 			return true, "Sticker Stack buff already active"
 		end
@@ -90,14 +150,26 @@ const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, st
 		return true, "Sticker Stack buff already active"
 	end
 
-	if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
-		const cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
-		if not cd_ok or type(off_cd) ~= "boolean" then
-			return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
-		end
-		if not off_cd then
-			return true, "Sticker Stack is on cooldown"
-		end
+	if not stack_mod or type(stack_mod.IsOffCooldown) ~= "function" then
+		return true, "StickerStack cooldown check unavailable"
+	end
+
+	const cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
+	if not cd_ok or type(off_cd) ~= "boolean" then
+		return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
+	end
+	if not off_cd then
+		return true, "Sticker Stack is on cooldown"
+	end
+
+	const animating, anim_reason = is_sticker_stack_animating()
+	if animating then
+		return true, anim_reason
+	end
+
+	const btn_ready, btn_reason = is_sticker_stack_button_ready()
+	if not btn_ready then
+		return true, btn_reason
 	end
 
 	return false, nil
@@ -233,8 +305,12 @@ const function Stack(): boolean
 
 	const stack_active, stack_reason = is_sticker_stack_active(data, safe_mod)
 	if stack_active then
-		if stack_reason and stack_reason ~= "Sticker Stack buff already active" then
-			console.Warn("Sticker Stacker skipped:", stack_reason)
+		if stack_reason and not is_normal_wait_reason(stack_reason) then
+			const now = os.clock()
+			if now - last_skip_warn >= 30 then
+				last_skip_warn = now
+				console.Warn("Sticker Stacker skipped:", stack_reason)
+			end
 		end
 		return false
 	end
