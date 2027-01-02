@@ -14248,7 +14248,7 @@ a.bg(),
 nil,
 }
 end a.bh=function()local ab=a.cache.bh if not ab then ab={c=aa()}a.cache.bh=ab end return ab.c end end do local function aa()
-return "Atlas Beta #8affa2f"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
+return "Atlas Beta #7871dd6"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
 local ab = a.ai()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -62970,7 +62970,7 @@ else
 if az and type(az.IsOffCooldown) == "function" then
 		local aB, aC = pcall(af, az.IsOffCooldown, ae.StickerStack, ay)
 		if not aB or type(aC) ~= "boolean" then
-			return true, "failed to verify Sticker Stack cooldown"
+			return true, `failed to verify Sticker Stack cooldown: {tostring(aC)}`
 		end
 		if not aC then
 			return true, "Sticker Stack is on cooldown"
@@ -62980,78 +62980,107 @@ if az and type(az.IsOffCooldown) == "function" then
 return false, nil
 end
 
-local function ay(
-	az,
-	aA,
+local function ay(az)
+if (type(az) ~= "table" and type(az) ~= "userdata") or type(az.GetIDString) ~= "function" then
+		return nil
+	end
+	local aA, aB = pcall(af, az.GetIDString, ae.StickerStack, az)
+	if not aA or type(aB) ~= "string" or aB == "" then
+		return nil
+	end
+	local aC = if type(az.CreationID) == "number" then tostring(az.CreationID) else ""
+	local aD = if type(az.RandomID) == "number" then tostring(az.RandomID) else ""
+	return `{aB}:{aC}:{aD}`
+end
+
+local function az(aA, aB)
+if table.find(aA, aB) then
+		return aB
+	end
+	local aC = ay(aB)
+	if not aC then
+		return nil
+	end
+	for aD, aE in aA do
+		if ay(aE) == aC then
+			return aE
+		end
+	end
+	return nil
+end
+
+local function aA(
 	aB,
 	aC,
 	aD,
 	aE,
-	aF
+	aF,
+	aG,
+	aH
 )
 if
 		not ab.Active
 		or not ac.autofarm
 		or not ac.stacker
-		or aB.Cancelled
-		or ap ~= az
-		or ab.ActiveConfig ~= aA
+		or aD.Cancelled
+		or ap ~= aB
+		or ab.ActiveConfig ~= aC
 		or ab.Humanoid.Health <= 0
 		or ab.Bees < 15
 	then
 		return false
 	end
 
-local aG = (ag.Cache() )
-local aH = ax(aG, aF)
-	if aH then
+local aI = (ag.Cache() )
+local aJ = ax(aI, aH)
+	if aJ then
 		return false
 	end
-	if aC then
+	if aE then
 		return ac.stacker_tickets == true
-			and type(aG.Eggs) == "table"
-			and (aG.Eggs.Ticket or 0) >= 25
+			and type(aI.Eggs) == "table"
+			and (aI.Eggs.Ticket or 0) >= 25
 	end
 
-return aD ~= nil
-		and ac.stacker_stickers == aD
-		and aE ~= nil
-		and aD[aE] == true
-		and not at(aE)
+return aF ~= nil
+		and ac.stacker_stickers == aF
+		and aG ~= nil
+		and aF[aG] == true
+		and not at(aG)
 end
 
-local function az(aA)
-if type(aA) ~= "table" and type(aA) ~= "userdata" then
+local function aB(aC)
+if type(aC) ~= "table" and type(aC) ~= "userdata" then
 		return false, "invalid sticker object"
 	end
 
-if type(aA.GetCosmeticType) == "function" then
-		local aB, aC = pcall(af, aA.GetCosmeticType, ae.StickerStack, aA)
-		if not aB then
-			return false, `failed to read cosmetic type: {tostring(aC)}`
+if type(aC.GetCosmeticType) == "function" then
+		local aD, aE = pcall(af, aC.GetCosmeticType, ae.StickerStack, aC)
+		if not aD then
+			return false, `failed to read cosmetic type: {tostring(aE)}`
 		end
-		if type(aC) ~= "string" or aC == "" then
+		if type(aE) ~= "string" or aE == "" then
 			return false, "invalid cosmetic type"
 		end
-		if at(aC) then
+		if at(aE) then
 			return false, "protected cosmetic"
 		end
 	end
 
-if type(aA.IsPlaced) == "function" then
-		local aB, aC = pcall(af, aA.IsPlaced, ae.StickerStack, aA)
-		if not aB or type(aC) ~= "boolean" then
+if type(aC.IsPlaced) == "function" then
+		local aD, aE = pcall(af, aC.IsPlaced, ae.StickerStack, aC)
+		if not aD or type(aE) ~= "boolean" then
 			return false, "could not verify placement state"
 		end
-		if aC then
+		if aE then
 			return false, "placed"
 		end
-		if aA.CanvasID ~= nil and aA.CanvasID ~= 0 then
+		if aC.CanvasID ~= nil and aC.CanvasID ~= 0 then
 			return false, "conflicting placement data"
 		end
 		return true, nil
-	elseif aA.CanvasID ~= nil then
-		if aA.CanvasID ~= 0 then
+	elseif aC.CanvasID ~= nil then
+		if aC.CanvasID ~= 0 then
 			return false, "placed or invalid CanvasID"
 		end
 		return true, nil
@@ -63060,7 +63089,7 @@ if type(aA.IsPlaced) == "function" then
 return false, "unknown placement state"
 end
 
-local function aA()
+local function aC()
 if
 		not ab.Active
 		or not ac.autofarm
@@ -63073,255 +63102,282 @@ if
 		return false
 	end
 
-local aB = (ag.Cache() )
-local aC = ab.Console
-local aD, aE = pcall(av)
-	local aF = if aD and aE then aE else nil
+local aD = (ag.Cache() )
+local aE = ab.Console
+local aF, aG = pcall(av)
+	local aH = if aF and aG then aG else nil
 
-local aG, aH = ax(aB, aF)
-	if aG then
-		if aH and aH ~= "Sticker Stack buff already active" then
-			aC.Warn("Sticker Stacker skipped:", aH)
+local aI, aJ = ax(aD, aH)
+	if aI then
+		if aJ and aJ ~= "Sticker Stack buff already active" then
+			aE.Warn("Sticker Stacker skipped:", aJ)
 		end
 		return false
 	end
 
 am = os.clock() + ak
-	local aI = ap
-	local aJ = ab.ActiveConfig
-	local aK = ab.Context
-	local aL = ac.stacker_stickers
+	local aK = ap
+	local aL = ab.ActiveConfig
+	local aM = ab.Context
+	local aN = ac.stacker_stickers
 
-if type(aL) == "table" and au(aL) then
-		local aM = false
-		local aN
-if aF then
-			aM, aN = pcall(af, aF.GetDonatableStickerFiles, ae.StickerStack, aB)
+if type(aN) == "table" and au(aN) then
+		local aO = false
+		local aP
+if aH then
+			aO, aP = pcall(af, aH.GetDonatableStickerFiles, ae.StickerStack, aD)
 		end
-		if not aF or not aM or type(aN) ~= "table" then
-			aC.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
+		if not aH or not aO or type(aP) ~= "table" then
+			aE.Warn"Sticker Stacker skipped: failed to read donatable sticker list"
 return false
 		end
 
-local aO = false
-		for aP, aQ in aN do
+local aQ = false
+		for aR, aS in aP do
 			if
 				not ab.Active
 				or not ac.autofarm
 				or not ac.stacker
-				or aK.Cancelled
-				or ap ~= aI
-				or ab.ActiveConfig ~= aJ
+				or aM.Cancelled
+				or ap ~= aK
+				or ab.ActiveConfig ~= aL
 			then
 				return false
 			end
-			if type(aQ) ~= "table" and type(aQ) ~= "userdata" then
-				aO = true
+			if type(aS) ~= "table" and type(aS) ~= "userdata" then
+				aQ = true
 				continue
 			end
-			if type(aQ.GetTypeName) ~= "function" then
-				aO = true
+			if type(aS.GetTypeName) ~= "function" then
+				aQ = true
 				continue
 			end
-			local aR, aS = pcall(af, aQ.GetTypeName, ae.StickerStack, aQ)
-			if not aR or type(aS) ~= "string" then
-				aO = true
+			local aT, aU = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
+			if not aT or type(aU) ~= "string" then
+				aQ = true
 				continue
 			end
-			if not at(aS) and aL[aS] then
-				local aT, aU = az(aQ)
-				if aT then
+			if not at(aU) and aN[aU] then
+				local aV, aW = aB(aS)
+				if aV then
 					if not aw() then
+						aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+					end
+					if not aA(aK, aL, aM, false, aN, aU, aH) then
+						aE.Warn("Sticker Stacker aborted after move:", aU)
 						return false
 					end
-					if not ay(aI, aJ, aK, false, aL, aS, aF) then
+					local aX, aY = pcall(af, aS.GetTypeName, ae.StickerStack, aS)
+					if not aX or aY ~= aU then
+						aE.Warn"Sticker Stacker aborted: sticker type changed after move"
+return false
+					end
+					local aZ, a_ = aB(aS)
+					if not aZ then
+						aE.Warn("Sticker Stacker aborted before activate:", aU, tostring(a_))
 						return false
 					end
-					local aV, aW = pcall(af, aQ.GetTypeName, ae.StickerStack, aQ)
-					if not aV or aW ~= aS then
-						return false
-					end
-					local aX, aY = az(aQ)
-					if not aX then
-						aC.Warn("Sticker Stacker aborted before activate:", aS, tostring(aY))
-						return false
-					end
-					local aZ, a_ = pcall(
+					local a0, a1 = pcall(
 						af,
-						aF.GetDonatableStickerFiles,
+						aH.GetDonatableStickerFiles,
 						ae.StickerStack,
 (						ag.Cache() )
 )
-					if not aZ or type(a_) ~= "table" or not table.find(a_, aQ) then
+					local a2 = if a0 and type(a1) == "table"
+						then az(a1, aS)
+						else nil
+					if not a2 then
+						aE.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", aU)
 						return false
 					end
-					aC.Status(nil, `Activating Sticker Stacker ({aS})`)
-					ag.Event.StickerStackActivate(aQ)
+					if a2 ~= aS then
+						local a3, b = pcall(af, a2.GetTypeName, ae.StickerStack, a2)
+						local c, d = aB(a2)
+						if not a3 or b ~= aU or not c then
+							aE.Warn("Sticker Stacker aborted: matched sticker invalid:", aU, tostring(d))
+							return false
+						end
+					end
+					aE.Status(nil, `Activating Sticker Stacker ({aU})`)
+					aE.Log(`Activating Sticker Stacker ({aU})`)
+					local a3, b = pcall(ag.Event.StickerStackActivate, a2)
+					if not a3 or b == false then
+						aE.Warn("Sticker Stacker activate failed:", aU, tostring(b))
+						return false
+					end
 					return true
-				elseif aU ~= "placed" and aU ~= "protected cosmetic" then
-					aO = true
+				elseif aW ~= "placed" and aW ~= "protected cosmetic" then
+					aQ = true
 				end
 			end
 		end
 
-if aO then
-			aC.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
+if aQ then
+			aE.Warn"Sticker Stacker skipped: uncertain sticker state (refusing Ticket fallback)"
 return false
 		end
 	end
 
-if ay(aI, aJ, aK, true, nil, nil, aF) then
+if aA(aK, aL, aM, true, nil, nil, aH) then
 		if not aw() then
+			aE.Warn"Sticker Stacker skipped: failed to move to Sticker Stack"
+return false
+		end
+		if not aA(aK, aL, aM, true, nil, nil, aH) then
+			aE.Warn"Sticker Stacker aborted after move: Tickets"
+return false
+		end
+		aE.Status(nil, "Activating Sticker Stacker (Tickets)")
+		aE.Log"Activating Sticker Stacker (Tickets)"
+local aO, aP = pcall(ag.Event.StickerStackActivate, "Tickets")
+		if not aO or aP == false then
+			aE.Warn("Sticker Stacker activate failed: Tickets", tostring(aP))
 			return false
 		end
-		if not ay(aI, aJ, aK, true, nil, nil, aF) then
-			return false
-		end
-		aC.Status(nil, "Activating Sticker Stacker (Tickets)")
-		ag.Event.StickerStackActivate"Tickets"
-return true
+		return true
 	end
 
 return false
 end
 
-local function aB(
-	aC,
-	aD,
+local function aD(
 	aE,
 	aF,
 	aG,
-	aH
+	aH,
+	aI,
+	aJ
 )
 if
 		not ab.Active
 		or not ac.autofarm
 		or not ac.stacker_discard
 		or ab.Humanoid.Health <= 0
-		or ab.Context ~= aE
-		or aE.Cancelled
-		or ao ~= aC
-		or ab.ActiveConfig ~= aD
-		or ac.discard_stickers ~= aF
+		or ab.Context ~= aG
+		or aG.Cancelled
+		or ao ~= aE
+		or ab.ActiveConfig ~= aF
+		or ac.discard_stickers ~= aH
 	then
 		return false
 	end
-	if aH ~= nil then
-		return not at(aH) and aG[aH] == true and aF[aH] == true
+	if aJ ~= nil then
+		return not at(aJ) and aI[aJ] == true and aH[aJ] == true
 	end
 	return true
 end
 
-local function aC()
+local function aE()
 if not ab.Active or not ac.autofarm or not ac.stacker_discard or ab.Context.Cancelled or os.clock() < an then
 		return false
 	end
 
-local aD = ac.discard_stickers
-	if type(aD) ~= "table" or not au(aD) then
-		local aE = ab.Notify
-		if aE then
-			aE("Auto Delete Stickers", "No stickers selected")
+local aF = ac.discard_stickers
+	if type(aF) ~= "table" or not au(aF) then
+		local aG = ab.Notify
+		if aG then
+			aG("Auto Delete Stickers", "No stickers selected")
 		end
 		ad.Set("stacker_discard", false)
 		return false
 	end
 
 an = os.clock() + al
-	local aE = ((ag.Cache() )).Stickers
-	if not aE then
+	local aG = ((ag.Cache() )).Stickers
+	if not aG then
 		return false
 	end
 
-local aF = ao
-	local aG = ab.ActiveConfig
-	local aH = ab.Context
-	local aI = table.clone(aD)
-	local aJ = ab.Console
-local aK = false
+local aH = ao
+	local aI = ab.ActiveConfig
+	local aJ = ab.Context
+	local aK = table.clone(aF)
+	local aL = ab.Console
+local aM = false
 
-local aL = {
-		{ Label = "sticker", Key = "Book", List = aE.Book },
-		{ Label = "inbox sticker", Key = "Inbox", List = aE.Inbox },
+local aN = {
+		{ Label = "sticker", Key = "Book", List = aG.Book },
+		{ Label = "inbox sticker", Key = "Inbox", List = aG.Inbox },
 	}
-	local aM= {}
+	local aO= {}
 
-for aN, aO in aL do
-		if type(aO.List) ~= "table" then
+for aP, aQ in aN do
+		if type(aQ.List) ~= "table" then
 			continue
 		end
-		local aP = table.clone(aO.List)
-		for aQ, aR in aP do
-			if aM[aR] then
+		local aR = table.clone(aQ.List)
+		for aS, aT in aR do
+			if aO[aT] then
 				continue
 			end
-			aM[aR] = true
+			aO[aT] = true
 
-if not aB(aF, aG, aH, aD, aI) then
-				return aK
+if not aD(aH, aI, aJ, aF, aK) then
+				return aM
 			end
 
-if type(aR) ~= "table" and type(aR) ~= "userdata" then
+if type(aT) ~= "table" and type(aT) ~= "userdata" then
 				continue
 			end
-			if type(aR.GetTypeName) ~= "function" then
-				continue
-			end
-
-local aS, aT = pcall(af, aR.GetTypeName, ae.StickerStack, aR)
-			if not aS then
-				aJ.Warn("Sticker discard aborted: failed to read sticker type:", aT)
-				return aK
-			end
-
-if type(aT) ~= "string" then
+			if type(aT.GetTypeName) ~= "function" then
 				continue
 			end
 
-if not aB(aF, aG, aH, aD, aI, aT) then
-				if not aB(aF, aG, aH, aD, aI) then
-					return aK
-				end
-				continue
-			end
-
-local aU, aV = az(aR)
+local aU, aV = pcall(af, aT.GetTypeName, ae.StickerStack, aT)
 			if not aU then
-				if aV and aV ~= "placed" and aV ~= "protected cosmetic" then
-					aJ.Warn("Sticker discard skipped:", aT, aV)
+				aL.Warn("Sticker discard aborted: failed to read sticker type:", aV)
+				return aM
+			end
+
+if type(aV) ~= "string" then
+				continue
+			end
+
+if not aD(aH, aI, aJ, aF, aK, aV) then
+				if not aD(aH, aI, aJ, aF, aK) then
+					return aM
 				end
 				continue
 			end
 
-if not aB(aF, aG, aH, aD, aI, aT) then
-				if not aB(aF, aG, aH, aD, aI) then
-					return aK
+local aW, aX = aB(aT)
+			if not aW then
+				if aX and aX ~= "placed" and aX ~= "protected cosmetic" then
+					aL.Warn("Sticker discard skipped:", aV, aX)
 				end
 				continue
 			end
 
-local aW = ((ag.Cache() )).Stickers
-			local aX = aW and aW[aO.Key]
-			if type(aX) ~= "table" or not table.find(aX, aR) then
+if not aD(aH, aI, aJ, aF, aK, aV) then
+				if not aD(aH, aI, aJ, aF, aK) then
+					return aM
+				end
 				continue
 			end
-			aJ.Log(`Discarding {aO.Label}:`, aT)
-			ag.Event.StickerDiscard(aR)
-			aK = true
+
+local aY = ((ag.Cache() )).Stickers
+			local aZ = aY and aY[aQ.Key]
+			if type(aZ) ~= "table" or not table.find(aZ, aT) then
+				continue
+			end
+			aL.Log(`Discarding {aQ.Label}:`, aV)
+			ag.Event.StickerDiscard(aT)
+			aM = true
 			task.wait(0.25)
 
-if not aB(aF, aG, aH, aD, aI) then
-				return aK
+if not aD(aH, aI, aJ, aF, aK) then
+				return aM
 			end
 		end
 	end
 
-return aK
+return aM
 end
 
 return {
-	Stack = aA,
-	Discard = aC,
+	Stack = aC,
+	Discard = aE,
 	ResetTimers = as,
 }
 end a.cO=function()local ab=a.cache.cO if not ab then ab={c=aa()}a.cache.cO=ab end return ab.c end end do local function aa()
