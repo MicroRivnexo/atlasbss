@@ -54257,7 +54257,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #44d5c60"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #0d1bf85"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -62261,6 +62261,66 @@ local platform = if toy then toy:FindFirstChild"Platform"else nil
 return Movement.Move(platform.Position, "Sticker Stack")
 end
 
+local STACK_READY_TEXT = "Add a Sticker to the Sticker Stack"
+
+local function get_local_player(): any
+	local ok, player = pcall(function()
+		return game:GetService"Players".LocalPlayer
+	end)
+	return if ok then player else nil
+end
+
+local function is_sticker_stack_animating(): (boolean, string?)
+	local ss_inst = ReplicatedStorage.StickerStack
+	if type(ss_inst) ~= "userdata" and (type(ss_inst) ~= "table" or type(ss_inst.FindFirstChild) ~= "function") then
+		return false, nil
+	end
+	local machine_inst = ss_inst:FindFirstChild"StickerStackMachine"
+if not machine_inst then
+		return false, nil
+	end
+	local mod_ok, machine_mod = pcall(require, machine_inst)
+	if not mod_ok or type(machine_mod) ~= "table" or type(machine_mod.IsAnimating) ~= "function" then
+		return true, "failed to check Sticker Stack animation state"
+	end
+	local anim_ok, animating = pcall(SecureCall, machine_mod.IsAnimating, machine_inst)
+	if not anim_ok or (animating ~= nil and type(animating) ~= "boolean") then
+		return true, `failed to verify Sticker Stack animation: {tostring(animating)}`
+	end
+	if animating then
+		return true, "Sticker Stack is charging up"
+	end
+	return false, nil
+end
+
+local function is_sticker_stack_button_ready(): (boolean, string?)
+	if type(Remotes.Button) ~= "function" then
+		return true, nil
+	end
+	local player = get_local_player()
+	local toy = workspace.Toys:FindFirstChild"Sticker Stack"
+if not player or not toy then
+		return false, "Sticker Stack button unavailable"
+	end
+	local btn_ok, msg, color, disabled = pcall(Remotes.Button, "Toys", true, player, toy)
+	if not btn_ok then
+		return false, `failed to read Sticker Stack button: {tostring(msg)}`
+	end
+	if disabled == true or color == "Red" or msg ~= STACK_READY_TEXT then
+		return false, `Sticker Stack button not ready: {tostring(msg)}`
+	end
+	return true, nil
+end
+
+local function is_normal_wait_reason(reason: string?): boolean
+	return reason == "Sticker Stack buff already active"
+		or reason == "Sticker Stack is on cooldown"
+		or reason == "Sticker Stack is charging up"
+		or (type(reason) == "string" and string.find(reason, "Sticker Stack button not ready: Your ", 1, true) ~= nil)
+end
+
+local last_skip_warn = 0
+
 local function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, string?)
 	local tile = if Remotes.GetBuffTile then Remotes.GetBuffTile"Sticker Stack"else nil
 	if tile ~= nil then
@@ -62284,14 +62344,26 @@ else
 		return true, "Sticker Stack buff already active"
 	end
 
-if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
-		local cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
-		if not cd_ok or type(off_cd) ~= "boolean" then
-			return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
-		end
-		if not off_cd then
-			return true, "Sticker Stack is on cooldown"
-		end
+if not stack_mod or type(stack_mod.IsOffCooldown) ~= "function" then
+		return true, "StickerStack cooldown check unavailable"
+	end
+
+local cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
+	if not cd_ok or type(off_cd) ~= "boolean" then
+		return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
+	end
+	if not off_cd then
+		return true, "Sticker Stack is on cooldown"
+	end
+
+local animating, anim_reason = is_sticker_stack_animating()
+	if animating then
+		return true, anim_reason
+	end
+
+local btn_ready, btn_reason = is_sticker_stack_button_ready()
+	if not btn_ready then
+		return true, btn_reason
 	end
 
 return false, nil
@@ -62426,8 +62498,12 @@ local data = Remotes.Cache() :: any
 
 local stack_active, stack_reason = is_sticker_stack_active(data, safe_mod)
 	if stack_active then
-		if stack_reason and stack_reason ~= "Sticker Stack buff already active" then
-			console.Warn("Sticker Stacker skipped:", stack_reason)
+		if stack_reason and not is_normal_wait_reason(stack_reason) then
+			local now = os.clock()
+			if now - last_skip_warn >= 30 then
+				last_skip_warn = now
+				console.Warn("Sticker Stacker skipped:", stack_reason)
+			end
 		end
 		return false
 	end
