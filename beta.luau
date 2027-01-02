@@ -14465,7 +14465,7 @@ a.bi(),
 nil,
 }
 end a.bj=function()local ab=a.cache.bj if not ab then ab={c=aa()}a.cache.bj=ab end return ab.c end end do local function aa()
-return "Atlas Beta #256a3ff"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
+return "Atlas Beta #365df34"end a.bk=function()local ab=a.cache.bk if not ab then ab={c=aa()}a.cache.bk=ab end return ab.c end end do local function aa()
 local ab = a.ak()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -50812,32 +50812,6 @@ return {
     }
 }end a.bQ=function()local ab=a.cache.bQ if not ab then ab={c=aa()}a.cache.bQ=ab end return ab.c end end do local function aa()
 return {
-	RequiresDecorationsDestroyed = {
-		{
-			From = 1301,
-			To = 2441,
-		},
-		{
-			From = 1301,
-			To = 2432,
-		},
-		{
-			From = 1301,
-			To = 2423,
-		},
-		{
-			From = 1290,
-			To = 2432,
-		},
-		{
-			From = 1290,
-			To = 2423,
-		},
-		{
-			From = 1290,
-			To = 2414,
-		},
-	},
 	Requires35Bees = {
 		{
 			From = 2048,
@@ -50868,6 +50842,32 @@ return {
 			To = 3468,
 		},
 	},
+	RequiresDecorationsDestroyed = {
+		{
+			From = 1301,
+			To = 2441,
+		},
+		{
+			From = 1301,
+			To = 2432,
+		},
+		{
+			From = 1301,
+			To = 2423,
+		},
+		{
+			From = 1290,
+			To = 2432,
+		},
+		{
+			From = 1290,
+			To = 2423,
+		},
+		{
+			From = 1290,
+			To = 2414,
+		},
+	},
 }
 end a.bR=function()local ab=a.cache.bR if not ab then ab={c=aa()}a.cache.bR=ab end return ab.c end end do local function aa()
 return {
@@ -50886,29 +50886,6 @@ return {
 		[2726] = "RedPortal",
 	},
 	[2798] = {
-		[70] = "Bamboo Field",
-		[326] = "Blue Flower Field",
-		[361] = "Blue HQ",
-		[411] = "Badge Guild",
-		[438] = "Pine Tree Forest",
-		[570] = "Pumpkin Patch",
-		[577] = "Cactus Field",
-		[685] = "Clover Field",
-		[777] = "Brown Bear",
-		[973] = "Mountain Top Field",
-		[1617] = "Honey Bee",
-		[1737] = "Pineapple Patch",
-		[1792] = "Treat Dispenser",
-		[1876] = "Rose Field",
-		[2426] = "Spider Field",
-		[2489] = "Star Hall",
-		[2524] = "Strawberry Field",
-		[2584] = "Stump Field",
-		[2743] = "20BeeGate",
-		[3176] = "Polar Bear",
-		[3367] = "Mythic Meteor Shower",
-	},
-	[2799] = {
 		[70] = "Bamboo Field",
 		[326] = "Blue Flower Field",
 		[361] = "Blue HQ",
@@ -51069,7 +51046,6 @@ return {
 		[3250] = "Jump1",
 	},
 	[2633] = {
-		[3243] = "Jump1",
 		[3250] = "Jump1",
 	},
 	[2737] = {
@@ -51117,6 +51093,9 @@ local g = false
 local function h(i, j)
 	for k, l in i do
 		local m = ax[k]
+		if not m then
+			continue
+		end
 
 for n, o in l do
 			m[n] = if j then o else nil
@@ -51527,7 +51506,7 @@ local w = g - l.Position
 		else
 			r += 1
 		end
-		if (v - q > 0.75 and r >= 3) or (t and v - t >= 0.16) then
+		if (v - q > (if j then 0.75 else 0.45) and r >= 3) or (t and v - t >= (if j then 0.16 else 0.05)) then
 
 if j then
 				i.RetryAt = v + 0.12
@@ -51542,7 +51521,7 @@ y.RetryCost = (m.WalkSpeed * math.min(1, 0.5 * y.Misses)) ^ 2
 		end
 		if not j and not ae.PickupUntil and x <= o + math.min(3, m.WalkSpeed * 0.1) then
 
-ae.PickupUntil = v + 0.28
+ae.PickupUntil = v + 0.14
 		end
 
 if x <= 0.75 then
@@ -57608,18 +57587,19 @@ local function al(am, an, ao, ap, aq, ar, as, at)
 		if av + 6 < aq then return nil, "Waiting for Glitter" end
 	end
 
-for aw in ab do
-		local ax = au[aw]
-		if aw ~= "Glitter" and ax ~= nil and (not ad(ax) or ar - ax < 5) then
+local aw = if ap == 4 and aq > 45 then 1.5 else 5
+	for ax, ay in ab do
+		local az = au[ax]
+		if ax ~= "Glitter" and az ~= nil and (not ad(az) or ar - az < math.max(aw, ay.cooldown + 0.5)) then
 			return nil, "Dice cooldown"
 		end
 	end
 
-local aw = if ap == 4 and aq > 45 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
+local ax = if ap == 4 and aq > 45 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
-	for ax, ay in aw do
-		local az = if ay == "Loaded Dice" then 3 elseif ay == "Smooth Dice" then 2 else 1
-		if (az > ap or aq <= af(am)) and ag(am, an, ao, ay, ar, at) == 0 then return ay end
+	for ay, az in ax do
+		local aA = if az == "Loaded Dice" then 3 elseif az == "Smooth Dice" then 2 else 1
+		if (aA > ap or aq <= af(am)) and ag(am, an, ao, az, ar, at) == 0 then return az end
 	end
 	if ap < 3 and av == 0 and (ap == 0 or aq <= 15) then return "Glitter" end
 	return nil, "Waiting for renewal or supplies"
@@ -57867,9 +57847,10 @@ if aO == 0 then
 			end
 			ar[as.name] = 0
 			aq[as.name] = nil
-			ay("Confirmed " .. as.name)
+			local aV = as.name
+			ay("Confirmed " .. aV)
 			as = nil
-			av = math.max(av, aN + 1)
+			av = math.max(av, aN + (if aV == "Field Dice" then 0.25 else 0.5))
 		elseif aN - as.at >= an then
 			local aV = as.name
 			local aW = (ar[aV] or 0) + 1
@@ -57929,7 +57910,7 @@ local aZ = ae.Cache()
 	end
 	as = { name = aW, at = a0, last = aZ.PlayerActiveTimes[aW] or 0, count = aZ.Eggs[al.Sources[aW].egg] }
 	ao[aW] = (ao[aW] or 0) + 1
-	av = a0 + 5
+	av = a0 + al.Sources[aW].cooldown + 0.5
 	aI.skipConvert = true
 	ad.Context.SkipConvert = true
 	if aW == "Glitter" then aw = a0 + al.Sources.Glitter.cooldown + 0.5 end
@@ -70388,119 +70369,126 @@ local aw, ax
 local ay = ap.NoFarm or ap.Avoid
 		or not ae.balloons and not ae.marks
 
-local az= {
+local az= {}
+	if not ap.LootOnly then
+
+table.insert(az, { aq.BuffToken })
+	end
+
+local aA= {
 		if ap.LootOnly then aq.ItemToken else aq.Token,
 	}
-
-if ap.LootTreats or ae.honey_tokens then
-		table.insert(az, aq.TreatToken)
+	if ap.LootTreats or ae.honey_tokens then
+		table.insert(aA, aq.TreatToken)
 	end
+	table.insert(az, aA)
 
-if not ap.LootOnly then
-		table.insert(az, aq.BuffToken)
-	end
+for aB, aC in az do
+		for aD, aE in aC do
+			for aF, aG in aE do
+				local aH = if typeof(aG) == "Vector3" then aG else aG.Pos
 
-for aA, aB in az do
-		for aC, aD in aB do
-			local aE = if typeof(aD) == "Vector3" then aD else aD.Pos
-
-if not ap.IgnoreHeight and math.abs(aE.Y - as.Y) > 6 then
-				continue
-			end
-
-local aF = aE.X - as.X
-			local aG = aE.Z - as.Z
-			local aH = aF * aF + aG * aG
-			local aI = an[aC]
-			local aJ = aH + (aI and aI.RetryCost or 0)
-
-if
-				ar and aJ >= ar
-				or not ag(aE, ap.Origin, ap.Range)
-				or ap.Avoid and ak(ap.Avoid, as, aE, ap.PreciseDisks)
-			then
-				continue
-			end
-
-if ay or af(aE) then
-				if aI then
-					if aI.End <= au then
-						an[aC] = nil
-						aI.Bucket1[aC] = nil
-						if aI.Bucket2 then aI.Bucket2[aC] = nil end
-						continue
-					end
-					local aK = math.sqrt(aH)
-					if at <= 0 or (aI.RetryAt and au < aI.RetryAt)
-						or (aK > 2.25 and aI.End - au - 0.25 < (aK - 2.25) / at) then
-						continue
-					end
+if not ap.IgnoreHeight and math.abs(aH.Y - as.Y) > 6 then
+					continue
 				end
 
-av = aB
-				aw = aC
-				ax = aE
-				ar = aJ
+local aI = aH.X - as.X
+				local aJ = aH.Z - as.Z
+				local aK = aI * aI + aJ * aJ
+				local aL = an[aF]
+				local aM = aK + (aL and aL.RetryCost or 0)
+
+if
+					ar and aM >= ar
+					or not ag(aH, ap.Origin, ap.Range)
+					or ap.Avoid and ak(ap.Avoid, as, aH, ap.PreciseDisks)
+				then
+					continue
+				end
+
+if ay or af(aH) then
+					if aL then
+						if aL.End <= au then
+							an[aF] = nil
+							aL.Bucket1[aF] = nil
+							if aL.Bucket2 then aL.Bucket2[aF] = nil end
+							continue
+						end
+						local aN = math.sqrt(aK)
+						if at <= 0 or (aL.RetryAt and au < aL.RetryAt)
+							or (aN > 2.25 and aL.End - au - 0.25 < (aN - 2.25) / at) then
+							continue
+						end
+					end
+
+av = aE
+					aw = aF
+					ax = aH
+					ar = aM
+				end
 			end
+		end
+		if ax then
+			break
 		end
 	end
 
 if not ap.LootOnly and (ap.IgnorePrio or ap.IgnorePrioBuff or ap.IgnoreTokenLink) then
 
-local aA= {}
+local aB= {}
 
 if ap.IgnorePrio then
-			table.insert(aA, aq.PriorityToken)
-			table.insert(aA, aq.Sticker)
+			table.insert(aB, aq.PriorityToken)
+			table.insert(aB, aq.Sticker)
 		end
 
 if ap.IgnorePrio or ap.IgnorePrioBuff then
-			table.insert(aA, aq.BuffToken)
+			table.insert(aB, aq.BuffToken)
 		end
 
 if ap.IgnorePrio or ap.IgnoreTokenLink then
-			table.insert(aA, aq.TokenLink)
+			table.insert(aB, aq.TokenLink)
 		end
 
-for aB, aC in aA do
-			for aD, aE in aC do
-				local aF = if typeof(aE) == "Vector3" then aE else aE.Pos
-				if not ap.IgnoreHeight and math.abs(aF.Y - as.Y) > 6 then
+for aC, aD in aB do
+			for aE, aF in aD do
+				local aG = if typeof(aF) == "Vector3" then aF else aF.Pos
+				if not ap.IgnoreHeight and math.abs(aG.Y - as.Y) > 6 then
 					continue
 				end
 
-local aG = aF.X - as.X
-				local aH = aF.Z - as.Z
-				local aI = aG * aG + aH * aH
-				local aJ = an[aD]
-				local aK = aI + (aJ and aJ.RetryCost or 0)
+local aH = aG.X - as.X
+				local aI = aG.Z - as.Z
+				local aJ = aH * aH + aI * aI
+				local aK = an[aE]
+				local aL = aJ + (aK and aK.RetryCost or 0)
 
 if
-					ar and aK >= ar
-					or not ag(aF, ap.Origin, ap.Range)
-					or ap.Avoid and ak(ap.Avoid, as, aF, ap.PreciseDisks)
+					ar and aL >= ar
+					or not ag(aG, ap.Origin, ap.Range)
+					or ap.Avoid and ak(ap.Avoid, as, aG, ap.PreciseDisks)
 				then
 					continue
 				end
 
-if aJ then
-					if aJ.End <= au then
-						an[aD] = nil
-						aJ.Bucket1[aD] = nil
-						if aJ.Bucket2 then aJ.Bucket2[aD] = nil end
+if aK then
+					if aK.End <= au then
+						an[aE] = nil
+						aK.Bucket1[aE] = nil
+						if aK.Bucket2 then aK.Bucket2[aE] = nil end
 						continue
 					end
-					local aL = math.sqrt(aI)
-					if at <= 0 or (aJ.RetryAt and au < aJ.RetryAt)
-						or (aL > 2.25 and aJ.End - au - 0.25 < (aL - 2.25) / at) then
+					local aM = math.sqrt(aJ)
+					if at <= 0 or (aK.RetryAt and au < aK.RetryAt)
+						or (aM > 2.25 and aK.End - au - 0.25 < (aM - 2.25) / at) then
 						continue
 					end
 				end
 
-av = aC
-				aw = aD
-				ax = aF
-				ar = aK
+av = aD
+				aw = aE
+				ax = aG
+				ar = aL
 			end
 		end
 	end

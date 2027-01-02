@@ -47067,32 +47067,6 @@ return {
     }
 }end __DARKLUA_BUNDLE_MODULES.aG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aG=v end return v.c end end do local function __modImpl()
 return {
-	RequiresDecorationsDestroyed = {
-		{
-			From = 1301,
-			To = 2441,
-		},
-		{
-			From = 1301,
-			To = 2432,
-		},
-		{
-			From = 1301,
-			To = 2423,
-		},
-		{
-			From = 1290,
-			To = 2432,
-		},
-		{
-			From = 1290,
-			To = 2423,
-		},
-		{
-			From = 1290,
-			To = 2414,
-		},
-	},
 	Requires35Bees = {
 		{
 			From = 2048,
@@ -47123,6 +47097,32 @@ return {
 			To = 3468,
 		},
 	},
+	RequiresDecorationsDestroyed = {
+		{
+			From = 1301,
+			To = 2441,
+		},
+		{
+			From = 1301,
+			To = 2432,
+		},
+		{
+			From = 1301,
+			To = 2423,
+		},
+		{
+			From = 1290,
+			To = 2432,
+		},
+		{
+			From = 1290,
+			To = 2423,
+		},
+		{
+			From = 1290,
+			To = 2414,
+		},
+	},
 }
 end __DARKLUA_BUNDLE_MODULES.aH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.aH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.aH=v end return v.c end end do local function __modImpl()
 return {
@@ -47141,29 +47141,6 @@ return {
 		[2726] = "RedPortal",
 	},
 	[2798] = {
-		[70] = "Bamboo Field",
-		[326] = "Blue Flower Field",
-		[361] = "Blue HQ",
-		[411] = "Badge Guild",
-		[438] = "Pine Tree Forest",
-		[570] = "Pumpkin Patch",
-		[577] = "Cactus Field",
-		[685] = "Clover Field",
-		[777] = "Brown Bear",
-		[973] = "Mountain Top Field",
-		[1617] = "Honey Bee",
-		[1737] = "Pineapple Patch",
-		[1792] = "Treat Dispenser",
-		[1876] = "Rose Field",
-		[2426] = "Spider Field",
-		[2489] = "Star Hall",
-		[2524] = "Strawberry Field",
-		[2584] = "Stump Field",
-		[2743] = "20BeeGate",
-		[3176] = "Polar Bear",
-		[3367] = "Mythic Meteor Shower",
-	},
-	[2799] = {
 		[70] = "Bamboo Field",
 		[326] = "Blue Flower Field",
 		[361] = "Blue HQ",
@@ -47324,7 +47301,6 @@ return {
 		[3250] = "Jump1",
 	},
 	[2633] = {
-		[3243] = "Jump1",
 		[3250] = "Jump1",
 	},
 	[2737] = {
@@ -47482,6 +47458,9 @@ local jump_enabled = false
 local function apply_links(links: Connections__DARKLUA_TYPE_em, enabled: boolean)
 	for from, edges in links do
 		local neighbors = Connections[from]
+		if not neighbors then
+			continue
+		end
 
 for to, label in edges do
 			neighbors[to] = if enabled then label else nil
@@ -47894,7 +47873,7 @@ local delta = pos - root.Position
 		else
 			stalled_frames += 1
 		end
-		if (now - last_progress > 0.75 and stalled_frames >= 3) or (arrived and now - arrived >= 0.16) then
+		if (now - last_progress > (if beam then 0.75 else 0.45) and stalled_frames >= 3) or (arrived and now - arrived >= (if beam then 0.16 else 0.05)) then
 
 if beam then
 				entry.RetryAt = now + 0.12
@@ -47909,7 +47888,7 @@ token.RetryCost = (humanoid.WalkSpeed * math.min(1, 0.5 * token.Misses)) ^ 2
 		end
 		if not beam and not Context.PickupUntil and distance <= radius + math.min(3, humanoid.WalkSpeed * 0.1) then
 
-Context.PickupUntil = now + 0.28
+Context.PickupUntil = now + 0.14
 		end
 
 if distance <= 0.75 then
@@ -54229,7 +54208,7 @@ __DARKLUA_BUNDLE_MODULES.bG(),
 __DARKLUA_BUNDLE_MODULES.bH() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bI=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bI if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bI=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #256a3ff"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #365df34"end __DARKLUA_BUNDLE_MODULES.bJ=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bJ if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bJ=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ak()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -62665,9 +62644,10 @@ local function choose(cfg, cache, used, stacks, left, now, glitterUntil, sourceR
 		if glitter + 6 < left then return nil, "Waiting for Glitter" end
 	end
 
-for name in sources do
+local minGap = if stacks == 4 and left > 45 then 1.5 else 5
+	for name, info in sources do
 		local last = times[name]
-		if name ~= "Glitter" and last ~= nil and (not finite(last) or now - last < 5) then
+		if name ~= "Glitter" and last ~= nil and (not finite(last) or now - last < math.max(minGap, info.cooldown + 0.5)) then
 			return nil, "Dice cooldown"
 		end
 	end
@@ -62924,9 +62904,10 @@ if stacks == 0 then
 			end
 			unconfirmed[pending.name] = 0
 			sourceRetry[pending.name] = nil
-			log("Confirmed " .. pending.name)
+			local confirmedName = pending.name
+			log("Confirmed " .. confirmedName)
 			pending = nil
-			blockedUntil = math.max(blockedUntil, now + 1)
+			blockedUntil = math.max(blockedUntil, now + (if confirmedName == "Field Dice" then 0.25 else 0.5))
 		elseif now - pending.at >= CONFIRM_TIMEOUT then
 			local failedName = pending.name
 			local count = (unconfirmed[failedName] or 0) + 1
@@ -62986,7 +62967,7 @@ local fresh = Remotes.Cache()
 	end
 	pending = { name = name, at = at, last = fresh.PlayerActiveTimes[name] or 0, count = fresh.Eggs[X4.Sources[name].egg] }
 	used[name] = (used[name] or 0) + 1
-	blockedUntil = at + 5
+	blockedUntil = at + X4.Sources[name].cooldown + 0.5
 	token.skipConvert = true
 	State.Context.SkipConvert = true
 	if name == "Glitter" then glitterUntil = at + X4.Sources.Glitter.cooldown + 0.5 end
@@ -75467,60 +75448,67 @@ local function get_token(
 local skip_overlap = context.NoFarm or context.Avoid
 		or not StateConfig.balloons and not StateConfig.marks
 
-local buckets: { TokenBucket__DARKLUA_TYPE_aF} = {
+local bucket_groups: { { TokenBucket__DARKLUA_TYPE_aF} } = {}
+	if not context.LootOnly then
+
+table.insert(bucket_groups, { field.BuffToken })
+	end
+
+local fallback_buckets: { TokenBucket__DARKLUA_TYPE_aF} = {
 		if context.LootOnly then field.ItemToken else field.Token,
 	}
-
-if context.LootTreats or StateConfig.honey_tokens then
-		table.insert(buckets, field.TreatToken)
+	if context.LootTreats or StateConfig.honey_tokens then
+		table.insert(fallback_buckets, field.TreatToken)
 	end
+	table.insert(bucket_groups, fallback_buckets)
 
-if not context.LootOnly then
-		table.insert(buckets, field.BuffToken)
-	end
-
-for _, bucket in buckets do
-		for i, entry in bucket do
-			local pos = if typeof(entry) == "Vector3" then entry else entry.Pos
+for _, group in bucket_groups do
+		for _, bucket in group do
+			for i, entry in bucket do
+				local pos = if typeof(entry) == "Vector3" then entry else entry.Pos
 
 if not context.IgnoreHeight and math.abs(pos.Y - start_pos.Y) > 6 then
-				continue
-			end
-
-local dx = pos.X - start_pos.X
-			local dz = pos.Z - start_pos.Z
-			local distance = dx * dx + dz * dz
-			local token = TokensIdMap[i]
-			local score = distance + (token and token.RetryCost or 0)
-
-if
-				nearestd and score >= nearestd
-				or not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
-			then
-				continue
-			end
-
-if skip_overlap or CheckOverlap(pos) then
-				if token then
-					if token.End <= now then
-						TokensIdMap[i] = nil
-						token.Bucket1[i] = nil
-						if token.Bucket2 then token.Bucket2[i] = nil end
-						continue
-					end
-					local dist = math.sqrt(distance)
-					if speed <= 0 or (token.RetryAt and now < token.RetryAt)
-						or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
-						continue
-					end
+					continue
 				end
 
+local dx = pos.X - start_pos.X
+				local dz = pos.Z - start_pos.Z
+				local distance = dx * dx + dz * dz
+				local token = TokensIdMap[i]
+				local score = distance + (token and token.RetryCost or 0)
+
+if
+					nearestd and score >= nearestd
+					or not CheckRange(pos, context.Origin, context.Range)
+					or context.Avoid and Hit(context.Avoid, start_pos, pos, context.PreciseDisks)
+				then
+					continue
+				end
+
+if skip_overlap or CheckOverlap(pos) then
+					if token then
+						if token.End <= now then
+							TokensIdMap[i] = nil
+							token.Bucket1[i] = nil
+							if token.Bucket2 then token.Bucket2[i] = nil end
+							continue
+						end
+						local dist = math.sqrt(distance)
+						if speed <= 0 or (token.RetryAt and now < token.RetryAt)
+							or (dist > 2.25 and token.End - now - 0.25 < (dist - 2.25) / speed) then
+							continue
+						end
+					end
+
 id_bucket = bucket
-				id = i
-				nearest = pos
-				nearestd = score
+					id = i
+					nearest = pos
+					nearestd = score
+				end
 			end
+		end
+		if nearest then
+			break
 		end
 	end
 
