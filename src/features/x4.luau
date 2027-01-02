@@ -38,7 +38,7 @@ local function window(cfg)
 	return if finite(n) and n >= 30 and n <= 180 then n else 90
 end
 
-local function available(cfg, cache, used, name, now)
+local function available(cfg, cache, used, name, now, sourceRetry)
 	if type(cache.Eggs) ~= "table" or type(cache.PlayerActiveTimes) ~= "table"
 		or type(cfg.x4_sources) ~= "table" then return math.huge end
 	local info = sources[name]
@@ -48,27 +48,28 @@ local function available(cfg, cache, used, name, now)
 		local limit = cfg[info.limit]
 		if not finite(limit) or limit % 1 ~= 0 or limit > info.max or (used[name] or 0) >= limit then return math.huge end
 	end
+	local retryWait = if sourceRetry and sourceRetry[name] then math.max(0, sourceRetry[name] - now) else 0
 	local last = cache.PlayerActiveTimes[name]
-	if last == nil then return 0 end
+	if last == nil then return retryWait end
 	if not finite(last) or last > now then return math.huge end
-	return math.max(0, last + info.cooldown + 0.5 - now)
+	return math.max(retryWait, last + info.cooldown + 0.5 - now)
 end
 
-local function glitterWait(cfg, cache, used, now, glitterUntil)
-	return math.max(available(cfg, cache, used, "Glitter", now), (glitterUntil or 0) - now)
+local function glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
+	return math.max(available(cfg, cache, used, "Glitter", now, sourceRetry), (glitterUntil or 0) - now)
 end
 
-local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil)
+local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
 	if stacks == 0 then return true end
 	if left < 45 or left > window(cfg) then return false end
-	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil) + 6 >= left
+	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry) + 6 >= left
 end
 
-local function choose(cfg, cache, used, stacks, left, now, glitterUntil)
+local function choose(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
 	if type(cache.Eggs) ~= "table" or type(cache.PlayerActiveTimes) ~= "table"
 		or type(cfg.x4_sources) ~= "table" then return nil, "Waiting for inventory" end
 	local times = cache.PlayerActiveTimes
-	local glitter = glitterWait(cfg, cache, used, now, glitterUntil)
+	local glitter = glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
 	if stacks == 4 then
 		if left > window(cfg) then return nil, "Holding" end
 		if glitter == 0 and left <= 15 then return "Glitter" end
@@ -90,7 +91,7 @@ local function choose(cfg, cache, used, stacks, left, now, glitterUntil)
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
 	for _, name in order do
 		local power = if name == "Loaded Dice" then 3 elseif name == "Smooth Dice" then 2 else 1
-		if (power > stacks or left <= window(cfg)) and available(cfg, cache, used, name, now) == 0 then return name end
+		if (power > stacks or left <= window(cfg)) and available(cfg, cache, used, name, now, sourceRetry) == 0 then return name end
 	end
 	if stacks < 3 and glitter == 0 and (stacks == 0 or left <= 15) then return "Glitter" end
 	return nil, "Waiting for renewal or supplies"
@@ -105,9 +106,9 @@ local function confirmed(pending, cache)
 		or (finite(count) and count < pending.count)
 end
 
-local function hasSource(cfg, cache, used, now)
+local function hasSource(cfg, cache, used, now, sourceRetry)
 	for name in sources do
-		if available(cfg, cache, used, name, now) < math.huge then
+		if available(cfg, cache, used, name, now, sourceRetry) < math.huge then
 			return true
 		end
 	end

@@ -55,12 +55,13 @@ Manager.Add("preciseavoid", function(context)
 		end
 	end
 
-	-- Collect mark if not scorching and combo 10 and <30s since precision started
+	-- Collect mark when Precision is already 10x with >35s remaining (matches precisemaintain).
 	const collectmark = started
 		and not scorching_collect_all
 		and StateConfig.precise_mark
-		and combo == 10
-		and workspace:GetServerTimeNow() - started < 30
+		and combo ~= nil
+		and combo >= 10
+		and workspace:GetServerTimeNow() - started < 25
 
 	const speed = State.Humanoid.WalkSpeed
 	const start_pos = State.Root.Position
@@ -91,7 +92,7 @@ Manager.Add("preciseavoid", function(context)
 			end
 
 			if not action then
-				if group_amount == 3 and instance.Mark then
+				if (group_amount == 3 and instance.Mark) or instance.Purple then
 					action = "Purple"
 				else
 					const avoid = context.Avoid or {}
@@ -113,10 +114,13 @@ Manager.Add("preciseavoid", function(context)
 				continue
 			end
 
+			const is_purple = action == "Purple"
+			const had_purple = nearest_action == "Purple"
 			if
-				nearestd and distance >= nearestd
+				(had_purple and not is_purple)
+				or (is_purple == had_purple and nearestd and distance >= nearestd)
 				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
-				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+				or not is_purple and context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
 				continue
 			end

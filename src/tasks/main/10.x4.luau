@@ -7,11 +7,19 @@ local Available = require("@s/features/field_available")
 local Toys = require("@s/features/toys")
 local X4 = require("@s/features/x4")
 local cfg = Config.State
-local used, retry = {}, {}
+local CONFIRM_TIMEOUT = 20
+local used, retry, sourceRetry, unconfirmed = {}, {}, {}, {}
 local pending, run
 local wake, blockedUntil = 0, 0
 local glitterUntil = 0
 local lastText
+
+local function log(text)
+	local console = State.Console
+	if console and console.Log then
+		pcall(console.Log, "[x4] " .. text)
+	end
+end
 
 local function label(id, text)
 	local update = Config.GetUpdateEvent(id)
@@ -25,11 +33,26 @@ local function status(text)
 	end
 end
 
-local function stop(reason)
+local function hasCompatibleSource(field)
+	local selected = cfg.x4_sources
+	if type(selected) ~= "table" then return false end
+	local machine = X4.Machines[field]
+	if machine and selected[machine] == true then return true end
+	for name in X4.Sources do
+		if selected[name] == true then return true end
+	end
+	return false
+end
+
+local function stop(reason, silent)
+	local wasRunning = run ~= nil
 	run = nil
 	State.X4BreakConvert = nil
 	Manager.Cancel("x4", false, State.Task1, "Cancelled", true)
 	status(reason)
+	if wasRunning and not silent then
+		log(reason)
+	end
 end
 
 local function safe(data)
@@ -39,19 +62,32 @@ local function safe(data)
 end
 
 local function start()
-	if run then return end
 	local field = cfg.x4_field
-	if not State.Active or not cfg.autofarm then status("Enable Autofarm first") return end
-	if not Field.FieldNames[field] then status("Select an unlocked field") return end
-	local selected = cfg.x4_sources
-	local machine = X4.Machines[field]
-	local found = type(selected) == "table" and machine and selected[machine] == true
-	for name in X4.Sources do
-		if type(selected) == "table" and selected[name] == true then found = true end
+	if not State.Active or not cfg.autofarm then
+		status("Waiting for Autofarm")
+		return
 	end
-	if not found then status("Select a compatible source") return end
+	if not Field.FieldNames[field] then
+		if run then stop("Select an unlocked field") else status("Select an unlocked field") end
+		return
+	end
+	if not hasCompatibleSource(field) then
+		if run then stop("Select a compatible source") else status("Select a compatible source") end
+		return
+	end
 	local now = workspace:GetServerTimeNow()
-	if pending and now >= pending.at + 15 then pending = nil end
+	if pending and now >= pending.at + CONFIRM_TIMEOUT then pending = nil end
+	if run then
+		if run.field ~= field then
+			run.field = field
+			run.emptySince = nil
+			run.hadBoost = nil
+			table.clear(retry)
+			wake = now + 0.5
+			log("Target field -> " .. field)
+		end
+		return
+	end
 	run = { field = field, profile = Config.GetProfileVersion() }
 	local token = run
 	State.X4BreakConvert = function()
@@ -61,12 +97,13 @@ local function start()
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
 		if pending ~= nil then return true end
-		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at) then return false end
-		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil) == 0)
+		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at, sourceRetry) then return false end
+		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil, sourceRetry) == 0)
 	end
 	wake = now + 1
 	Manager.Cancel("x4", true, State.Task1, "Cancelled", true)
 	status("Starting " .. field)
+	log("Started for " .. field)
 end
 
 local function valid(token, character, root)
@@ -95,13 +132,14 @@ local function trial(token, character, root, name, data, now)
 		if stacks == 0 and token.hadBoost and (not token.emptySince or at - token.emptySince < 3) then
 			return false
 		end
-		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil)
+		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry)
 			and Available(token.field) and cfg.x4_sources[name] == true
 			and workspace.Toys:FindFirstChild(name) == toy and toy:FindFirstChild("Platform") == platform
 			and valid(token, character, root)
 	end
 	if not enabled() then return false end
 	status("Trying " .. name)
+	log("Trying " .. name)
 	local acted = Toys.DoToy(name, { Instance = toy, Position = platform.Position }, nil, enabled)
 	if acted then
 		blockedUntil = workspace:GetServerTimeNow() + 5
@@ -145,19 +183,30 @@ Manager.Add("x4", function()
 		token.hadBoost = true
 	end
 	local holdConvert = pending ~= nil
-		or (stacks > 0 and X4.HasSource(cfg, data, used, now) and (
+		or (stacks > 0 and X4.HasSource(cfg, data, used, now, sourceRetry) and (
 			left <= 55
-			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil) == 0)
+			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil, sourceRetry) == 0)
 		))
 	token.skipConvert = holdConvert
 	if holdConvert then State.Context.SkipConvert = true end
 	if pending then
 		if X4.Confirmed(pending, data) then
+			unconfirmed[pending.name] = 0
+			sourceRetry[pending.name] = nil
+			log("Confirmed " .. pending.name)
 			pending = nil
 			blockedUntil = math.max(blockedUntil, now + 1)
-		elseif now - pending.at >= 15 then
-			stop("No confirmation. Check inventory and restart.")
-			return true
+		elseif now - pending.at >= CONFIRM_TIMEOUT then
+			local failedName = pending.name
+			local count = (unconfirmed[failedName] or 0) + 1
+			unconfirmed[failedName] = count
+			local waitSec = if count >= 3 then 120 else math.min(60, 15 * 2 ^ (count - 1))
+			sourceRetry[failedName] = now + waitSec
+			blockedUntil = math.max(blockedUntil, now + 15)
+			pending = nil
+			log(string.format("No confirmation for %s (attempt %d) — cooling down %ds", failedName, count, waitSec))
+			status(prefix .. "Unconfirmed " .. failedName .. " (" .. waitSec .. "s)")
+			return "farm"
 		else
 			status(prefix .. "Checking " .. pending.name)
 			return "farm"
@@ -166,12 +215,12 @@ Manager.Add("x4", function()
 	if now < blockedUntil then status(prefix .. "Waiting for result") return "farm" end
 	local machine = X4.Machines[field]
 	if machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
-		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil) then
+		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry) then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
 	if not onField(field, root) then status(prefix .. "Returning to field") return "farm" end
-	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil)
+	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then status(prefix .. reason) return "farm" end
 
 	-- Revalidate after any yielding reads, then reserve before the void event.
@@ -180,7 +229,7 @@ Manager.Add("x4", function()
 	local tile = Remotes.GetBuffTile(field .. " Boost")
 	local at = workspace:GetServerTimeNow()
 	local level, remaining = X4.Read(tile, at)
-	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil) ~= name
+	if not level or level ~= stacks or X4.Choose(cfg, fresh, used, level, remaining, at, glitterUntil, sourceRetry) ~= name
 		or not valid(token, character, root) or not onField(field, root) or pending or at < blockedUntil then
 		return "farm"
 	end
@@ -193,20 +242,76 @@ Manager.Add("x4", function()
 	local ok, result = pcall(Remotes.Event.PlayerActivesCommand, { Name = name })
 	label("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", used["Loaded Dice"] or 0,
 		used["Smooth Dice"] or 0, used["Field Dice"] or 0, used.Glitter or 0))
-	if run == token then
-		if not ok or result == false then stop("Item request failed. Check inventory.")
-		else status(prefix .. "Checking " .. name) end
+	if not ok or result == false then
+		pending = nil
+		sourceRetry[name] = at + 15
+		blockedUntil = math.max(blockedUntil, at + 15)
+		log("Request failed for " .. name .. " — retrying in 15s")
+		if run == token then
+			status(prefix .. "Failed " .. name .. " (15s)")
+		end
+	else
+		log("Used " .. name)
+		if run == token then
+			status(prefix .. "Checking " .. name)
+		end
 	end
 	return "farm"
 end)
 
-Config.OnChange("x4_start", start)
-Config.OnChange("x4_stop", function() stop("x4 off") end)
-local function changed()
-	if run then stop("Settings changed. Start x4 again.") end
+local function sync()
+	if cfg.x4_enabled then
+		start()
+	else
+		stop("x4 off")
+	end
 end
-for _, id in { "x4_sources", "x4_field", "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window", "autofarm" } do
-	Config.OnChange(id, changed)
+
+Config.OnChange("x4_enabled", sync)
+Config.OnChange("x4_start", function()
+	if not cfg.x4_enabled then
+		Config.Set("x4_enabled", true)
+	else
+		start()
+	end
+end)
+Config.OnChange("x4_stop", function()
+	if cfg.x4_enabled then
+		Config.Set("x4_enabled", false)
+	else
+		stop("x4 off")
+	end
+end)
+Config.OnChange("autofarm", function(enabled)
+	if not enabled then
+		if run then stop("Waiting for Autofarm", true) end
+	elseif cfg.x4_enabled then
+		start()
+	end
+end)
+Config.OnChange("x4_field", function()
+	if cfg.x4_enabled then
+		start()
+	end
+end)
+Config.OnChange("x4_sources", function()
+	if cfg.x4_enabled then
+		start()
+	end
+end)
+for _, id in { "x4_no_limit", "x4_loaded", "x4_smooth", "x4_normal", "x4_glitter", "x4_window" } do
+	Config.OnChange(id, function()
+		if run then
+			wake = math.min(wake, workspace:GetServerTimeNow() + 0.4)
+		end
+	end)
 end
-Config.OnProfileChange(changed)
+Config.OnProfileChange(function()
+	if run then stop("Switching profile...", true) end
+	table.clear(retry)
+	table.clear(sourceRetry)
+	table.clear(unconfirmed)
+end)
+
+sync()
 return true

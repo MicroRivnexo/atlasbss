@@ -58,6 +58,9 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 	}),
 	UI.NavBar("Field Boosts", {
 		UI.Folder("x4 Maintainer", {
+			UI.Switch("Auto x4 Maintainer", "x4_enabled", false, {
+				Tooltip = "Starts x4 automatically with Autofarm and keeps it running through rejoins, setting edits, and temporary lag/errors.",
+			}),
 			UI.Dropdown("Target Field", "x4_field", nil, "None", {
 				Field = true, Start = "None", Values = Field.List,
 			}),
@@ -73,7 +76,7 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 			UI.Slider("Smooth Dice Limit", "x4_smooth", 0, 250, 15, { ShowIf = { Id = "x4_no_limit", Value = false } }),
 			UI.Slider("Field Dice Limit", "x4_normal", 0, 500, 30, { ShowIf = { Id = "x4_no_limit", Value = false } }),
 			UI.Slider("Glitter Limit", "x4_glitter", 0, 25, 2, { ShowIf = { Id = "x4_no_limit", Value = false } }),
-			UI.Label("Requires Autofarm. Pauses normal quests."),
+			UI.Label("Requires Autofarm. Applies changes live. Pauses normal quests."),
 			UI.Button("Start x4", "x4_start"),
 			UI.Button("Stop x4", "x4_stop"),
 			UI.Label("x4 off", "x4_status"),

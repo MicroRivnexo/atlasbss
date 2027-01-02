@@ -125,6 +125,7 @@ const PRIVATE_FIELDS: { [string]: boolean? } = {
 
 	materials = true,
 	boosters_enabled = true,
+	x4_enabled = true,
 	x4_sources = true,
 	x4_field = true,
 	x4_window = true,

@@ -78,8 +78,8 @@ local function test(name,f)
 	if not ok then failed+=1 print("FAIL",name,err) end
 end
 test("private defaults off",function(w)
-	assert(not w.manager.EnabledTasks.x4 and w.defaults.field=="None" and not next(w.defaults.sources))
-	for _,k in {"field","sources","window","loaded","smooth","normal","glitter"} do
+	assert(not w.manager.EnabledTasks.x4 and w.cfg.x4_enabled==false and w.defaults.field=="None" and not next(w.defaults.sources))
+	for _,k in {"enabled","field","sources","window","loaded","smooth","normal","glitter"} do
 		assert(w.config.IsPrivate("x4_"..k) and not w.config.IsPublicSafe("x4_"..k))
 	end
 end)
@@ -96,7 +96,8 @@ test("prefer ordinary for renewal",function(w)w.cfg.x4_sources={["Field Dice"]=t
 test("urgent loaded",function(w)w.cfg.x4_sources={["Field Dice"]=true,["Loaded Dice"]=true} w.boost(4,18) w.begin()assert(w.calls[1]=="Loaded Dice")end)
 test("no refresh too early",function(w)w.cfg.x4_sources={["Field Dice"]=true} w.boost(2,500) w.begin()assert(#w.calls==0)end)
 test("stale expired tile",function(w)w.boost(4,-1) w.begin()assert(w.calls[1]=="Loaded Dice")end)
-test("no duplicate on nil response",function(w)w.begin()for _=1,35 do w.tick() end assert(#w.calls==1 and not w.manager.EnabledTasks.x4)end)
+test("no duplicate on nil response",function(w)w.begin()for _=1,35 do w.tick() end assert(#w.calls==1 and w.manager.EnabledTasks.x4)end)
+test("timeout backs off without stopping",function(w)w.begin()for _=1,42 do w.tick() end assert(#w.calls==1 and w.manager.EnabledTasks.x4) w.tick(16) assert(#w.calls==2)end)
 test("confirmed miss backs off",function(w)
 	w.begin()w.data.Eggs.LoadedDice-=1 w.tick() assert(#w.calls==1) w.tick(5)assert(#w.calls==2)
 end)
@@ -148,11 +149,13 @@ test("white machine",function(w)
 	w.begin() assert(w.presses==1 and w.toy=="Field Booster" and #w.calls==0)
 end)
 test("start cannot reset pending",function(w) w.begin() w.stop() w.begin()w.tick(2)assert(#w.calls==1)end)
-test("event error",function(w)w.send=function()error("failed")end w.begin()assert(#w.calls==1 and not w.manager.EnabledTasks.x4)end)
-test("negative acknowledgement",function(w)w.send=function()return false end w.begin()assert(#w.calls==1 and not w.manager.EnabledTasks.x4)end)
+test("event error",function(w)w.send=function()error("failed")end w.begin()assert(#w.calls==1 and w.manager.EnabledTasks.x4) w.tick(1) assert(#w.calls==1)end)
+test("negative acknowledgement",function(w)w.send=function()return false end w.begin()assert(#w.calls==1 and w.manager.EnabledTasks.x4) w.tick(1) assert(#w.calls==1)end)
 test("reenter",function(w)w.send=function()w.tick(1)end w.begin()assert(#w.calls==1)end)
 test("no budget for disabled glitter",function(w)w.cfg.x4_sources.Glitter=false w.boost(3,500)w.begin()assert(#w.calls==0)end)
-test("change target stops",function(w)w.start()w.config.Set("x4_field","Rose Field") w.tick(6)assert(not w.manager.EnabledTasks.x4 and #w.calls==0)end)
+test("change target switches live",function(w)w.start()w.config.Set("x4_field","Rose Field") w.tick(6)assert(w.manager.EnabledTasks.x4 and w.state.FarmingFieldName=="Rose Field")end)
+test("change window keeps running",function(w)w.start()w.config.Set("x4_window",120) w.tick(1)assert(w.manager.EnabledTasks.x4)end)
+test("autofarm pause and resume",function(w)w.start()assert(w.manager.EnabledTasks.x4) w.config.Set("autofarm",false) assert(not w.manager.EnabledTasks.x4) w.config.Set("autofarm",true) assert(w.manager.EnabledTasks.x4)end)
 for name,modify in {
 	offField=function(w)w.real="Rose Field"end, tooHigh=function(w)w.state.Root.Position=V.new(0,40,0)end,
 	edge=function(w)w.state.Root.Position=V.new(42,0,0)end, unavailable=function(w)w.ready=false end,

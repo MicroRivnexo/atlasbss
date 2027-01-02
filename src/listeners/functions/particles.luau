@@ -291,8 +291,16 @@ const function on_event(name: string, t: unknown): ...unknown
 			if is_hidden("Precise Targets") then
 				return
 			end
-		elseif action == "TurnPurple" and is_hidden("Precise Targets") then
-			return
+		elseif action == "TurnPurple" then
+			const target = Precise[data.ID]
+			if target then
+				target.Purple = true
+				target.End = math.max(target.End, clock() + 2.5)
+			end
+
+			if is_hidden("Precise Targets") then
+				return
+			end
 		end
 	elseif name == "LocalFlames" then
 		const data = t :: Types.FlameEventData

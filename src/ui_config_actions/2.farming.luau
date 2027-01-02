@@ -46,6 +46,12 @@ do -- Features
 			OnChange(name, FaceToggle)
 		end
 
+		OnChange("face_refresh", function(value: Types.ConfigValue?)
+			if not value then
+				State.StopDig = nil
+			end
+		end)
+
 		OnChange("face_blooms", function(value: Types.ConfigValue?)
 			BloomsToggle()
 			FaceToggle(value)

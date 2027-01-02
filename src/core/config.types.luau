@@ -344,6 +344,7 @@ export type StateConfig = {
 	gummy_beacon: boolean,
 	gummy_beacon_activate: boolean,
 	gummy_beacon_fields_bl: { [string]: boolean? },
+	x4_enabled: boolean,
 	x4_field: string,
 	x4_sources: { [string]: boolean? },
 	x4_window: number,

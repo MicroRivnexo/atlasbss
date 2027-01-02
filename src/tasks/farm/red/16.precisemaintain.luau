@@ -8,7 +8,8 @@ Manager.Add("precisemaintain", function(context)
 	end
 
 	const started, combo = GetBuffInfo("Precision")
-	if started and combo and combo >= 10 and workspace:GetServerTimeNow() - started <= 40 then
+	-- Keep Precision at 10x constantly: refresh whenever <10x or <=35s left (60s buff).
+	if started and combo and combo >= 10 and workspace:GetServerTimeNow() - started < 25 then
 		return true
 	end
 

@@ -41,8 +41,14 @@ return UI.Tab("Farming", "rbxassetid://10723407389", {
 				ShowIf = { Id = "face_direction" },
 			}),
 
-			UI.Switch("Face Fires", "face_fires", false),
-			UI.Switch("Refresh Flames", "face_refresh", false, { Indent = true }),
+			UI.Switch("Face Fires", "face_fires", false, {
+				Tooltip = "Faces normal flames so Dark Scythe turns them into Dark Flames.",
+			}),
+			UI.Switch("Refresh Flames", "face_refresh", false, {
+				Indent = true,
+				ShowIf = { Id = "face_fires" },
+				Tooltip = "After converting normal flames to Dark Flames, pauses digging while Dark Flames are healthy and swings to refresh expiring ones.",
+			}),
 			UI.Dropdown("Face Method", "face_method", { "Shift Lock", "BodyGyro" }, "Shift Lock"),
 		}, { Right = true, Enabled_D = true }),
 

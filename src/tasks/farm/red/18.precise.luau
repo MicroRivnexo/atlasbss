@@ -66,7 +66,8 @@ Manager.Add("precise", function(context)
 
 			Collected[id] = true
 
-			if convert or StateConfig.convert_precise_stand and not GetBuffInfo("Scorching Star Aura") then
+			-- Hold position inside the purple/mark target until it finishes so the Precise Mark spawns reliably.
+			if StateConfig.precise_mark or convert or (StateConfig.convert_precise_stand and not GetBuffInfo("Scorching Star Aura")) then
 				context.Priority = Manager.Priorities.preciseavoid
 				const end_time = os.clock() + 4
 
