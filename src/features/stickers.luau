@@ -93,7 +93,7 @@ const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, st
 	if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
 		const cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
 		if not cd_ok or type(off_cd) ~= "boolean" then
-			return true, "failed to verify Sticker Stack cooldown"
+			return true, `failed to verify Sticker Stack cooldown: {tostring(off_cd)}`
 		end
 		if not off_cd then
 			return true, "Sticker Stack is on cooldown"
@@ -101,6 +101,35 @@ const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, st
 	end
 
 	return false, nil
+end
+
+const function sticker_identity(sticker: any): string?
+	if (type(sticker) ~= "table" and type(sticker) ~= "userdata") or type(sticker.GetIDString) ~= "function" then
+		return nil
+	end
+	const ok, id = pcall(SecureCall, sticker.GetIDString, ReplicatedStorage.StickerStack, sticker)
+	if not ok or type(id) ~= "string" or id == "" then
+		return nil
+	end
+	const creation = if type(sticker.CreationID) == "number" then tostring(sticker.CreationID) else ""
+	const random = if type(sticker.RandomID) == "number" then tostring(sticker.RandomID) else ""
+	return `{id}:{creation}:{random}`
+end
+
+const function find_matching_sticker(files: { any }, target: any): any?
+	if table.find(files, target) then
+		return target
+	end
+	const target_id = sticker_identity(target)
+	if not target_id then
+		return nil
+	end
+	for _, candidate in files do
+		if sticker_identity(candidate) == target_id then
+			return candidate
+		end
+	end
+	return nil
 end
 
 const function can_continue_stack(
@@ -256,13 +285,16 @@ const function Stack(): boolean
 				const discardable, skip_reason = is_sticker_discardable(file)
 				if discardable then
 					if not move_to_stacker() then
+						console.Warn("Sticker Stacker skipped: failed to move to Sticker Stack")
 						return false
 					end
 					if not can_continue_stack(rev, profile, ctx, false, sticker_map_ref, type_name, safe_mod) then
+						console.Warn("Sticker Stacker aborted after move:", type_name)
 						return false
 					end
 					const re_name_ok, fresh_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
 					if not re_name_ok or fresh_name ~= type_name then
+						console.Warn("Sticker Stacker aborted: sticker type changed after move")
 						return false
 					end
 					const re_ok, re_reason = is_sticker_discardable(file)
@@ -276,11 +308,28 @@ const function Stack(): boolean
 						ReplicatedStorage.StickerStack,
 						Remotes.Cache() :: any
 					)
-					if not re_files_ok or type(fresh_files) ~= "table" or not table.find(fresh_files, file) then
+					const fresh_file = if re_files_ok and type(fresh_files) == "table"
+						then find_matching_sticker(fresh_files, file)
+						else nil
+					if not fresh_file then
+						console.Warn("Sticker Stacker aborted: sticker no longer found in donatable list:", type_name)
 						return false
 					end
+					if fresh_file ~= file then
+						const match_name_ok, match_name = pcall(SecureCall, fresh_file.GetTypeName, ReplicatedStorage.StickerStack, fresh_file)
+						const match_ok, match_reason = is_sticker_discardable(fresh_file)
+						if not match_name_ok or match_name ~= type_name or not match_ok then
+							console.Warn("Sticker Stacker aborted: matched sticker invalid:", type_name, tostring(match_reason))
+							return false
+						end
+					end
 					console.Status(nil, `Activating Sticker Stacker ({type_name})`)
-					Remotes.Event.StickerStackActivate(file)
+					console.Log(`Activating Sticker Stacker ({type_name})`)
+					const act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, fresh_file)
+					if not act_ok or act_res == false then
+						console.Warn("Sticker Stacker activate failed:", type_name, tostring(act_res))
+						return false
+					end
 					return true
 				elseif skip_reason ~= "placed" and skip_reason ~= "protected cosmetic" then
 					had_uncertain = true
@@ -296,13 +345,20 @@ const function Stack(): boolean
 
 	if can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
 		if not move_to_stacker() then
+			console.Warn("Sticker Stacker skipped: failed to move to Sticker Stack")
 			return false
 		end
 		if not can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
+			console.Warn("Sticker Stacker aborted after move: Tickets")
 			return false
 		end
 		console.Status(nil, "Activating Sticker Stacker (Tickets)")
-		Remotes.Event.StickerStackActivate("Tickets")
+		console.Log("Activating Sticker Stacker (Tickets)")
+		const act_ok, act_res = pcall(Remotes.Event.StickerStackActivate, "Tickets")
+		if not act_ok or act_res == false then
+			console.Warn("Sticker Stacker activate failed: Tickets", tostring(act_res))
+			return false
+		end
 		return true
 	end
 
