@@ -4451,17 +4451,23 @@ return ae.MouseBehavior == Enum.MouseBehavior.LockCenter
 end
 
 local function b()
-local c = ag.PlayerGui.ShiftLockButton.MouseLockLabel
+local c = ag:FindFirstChild"PlayerGui"
+if not c then
+		return nil
+	end
 
-if c.Visible then
-		return c
+local d = c:FindFirstChild"ShiftLockButton"
+local e = d and d:FindFirstChild"MouseLockLabel"
+
+if e and e:IsA"GuiButton"and e.Visible then
+		return e
 	else
-		local d = ag.PlayerGui:FindFirstChild"ControlGui"
-local e = d and d:FindFirstChild"BottomLeftControl"
-local f = e and e:FindFirstChild"MouseLockLabel"
+		local f = c:FindFirstChild"ControlGui"
+local g = f and f:FindFirstChild"BottomLeftControl"
+local h = g and g:FindFirstChild"MouseLockLabel"
 
-if f and f:IsA"ImageButton"then
-			return f
+if h and h:IsA"ImageButton"then
+			return h
 		end
 	end
 
@@ -4544,244 +4550,311 @@ local j= {
 	East = Vector3.new(1, 0, 0),
 }
 
-local function k()
-	local l = ac.Gyro
-	if l then
-		ac.Humanoid.AutoRotate = true
-		l:Destroy()
-		ac.Gyro = nil
+local k = "AtlasFaceGyro"
+local l = Vector3.new(0, 400000, 0)
+local m = Vector3.zero
+
+local function n(o, p)
+	if not o or not o.Parent then
+		return
+	end
+	for q, r in o:GetChildren() do
+		if r:IsA"BodyGyro"and r.Name == k and r ~= p then
+			r:Destroy()
+		end
 	end
 end
 
-local function l()
-	local m = false
-	local n = 0
+local function o()
+	local p = ac.Humanoid
+	if p and p.Parent then
+		pcall(function()
+			p.AutoRotate = true
+		end)
+	end
+end
+
+local function p()
+	local q = ac.Gyro
+	if q then
+		ac.Gyro = nil
+		pcall(function()
+			q:Destroy()
+		end)
+	end
+	n(ac.Root, nil)
+	o()
+end
+
+local function q()
+	local r = false
+	local s = 0
 
 while ag.Heartbeat:Wait() do
-		if ac.Status == "farm" then
-			ac.StopDig = nil
-
-local o = ah.MouseBehavior == Enum.MouseBehavior.LockCenter
-			if m and not o then
-				n = os.clock() + 2
+		local t, u = pcall(function()
+			local t = ac.Root
+			local u = ac.Humanoid
+			if
+				ac.Status ~= "farm"
+				or not t
+				or not t.Parent
+				or not u
+				or not u.Parent
+				or u.Health <= 0
+			then
+				r = false
+				ac.StopDig = nil
+				p()
+				if ah.MouseBehavior == Enum.MouseBehavior.LockCenter then
+					b(false)
+				end
+				return
 			end
-			m = o
 
-local p = ac.FieldName
-			local q = ac.FieldPosition
+ac.StopDig = nil
 
-if not p or not q then
-				continue
+local v = ah.MouseBehavior == Enum.MouseBehavior.LockCenter
+			if r and not v then
+				s = os.clock() + 2
+			end
+			r = v
+
+local w = ac.FieldName
+			local x = ac.FieldPosition
+
+if not w or not x then
+				p()
+				return
 			end
 
-local r = ac.Root
-			local s = r.Position
-			local t, u
+local y = t.Position
+			local z, A
 
-local v = ad.face_bubbles
-			local w = ad.face_gbubbles
+local B = ad.face_bubbles
+			local C = ad.face_gbubbles
 
-if v or w then
-				for x, y in f do
-					if not v and not y.Gold then
+if B or C then
+				for D, E in f do
+					if not B and not E.Gold then
 						continue
 					end
 
-local z = y.Position
+local F = E.Position
 
-if d(z, y, f, x) ~= p then
+if d(F, E, f, D) ~= w then
 						continue
 					end
 
-local A = z.X - s.X
-					local B = z.Z - s.Z
-					local C = A * A + B * B
+local G = F.X - y.X
+					local H = F.Z - y.Z
+					local I = G * G + H * H
 
-if C > 36 and (not u or C > u) then
-						t = z
-						u = C
+if I > 36 and (not A or I > A) then
+						z = F
+						A = I
 					end
 				end
 			end
 
-local x = ad.face_balloons
-			local y = ad.face_gballoons
+local D = ad.face_balloons
+			local E = ad.face_gballoons
 
-if (x or y) and c"Tidal Surge"then
-				for z, A in g do
-					if not x and A.Body.BrickColor.Name ~= "Gold" then
+if (D or E) and c"Tidal Surge"then
+				for F, G in g do
+					if not D and G.Body.BrickColor.Name ~= "Gold" then
 						continue
 					end
 
-local B = A.Body.Position
+local H = G.Body.Position
 
-if d(B, A, g, z) ~= p then
+if d(H, G, g, F) ~= w then
 						continue
 					end
 
-local C = B.X - s.X
-					local D = B.Z - s.Z
-					local E = C * C + D * D
+local I = H.X - y.X
+					local J = H.Z - y.Z
+					local K = I * I + J * J
 
-if E > 25 and (not u or E > u) then
-						t = B
-						u = E
+if K > 25 and (not A or K > A) then
+						z = H
+						A = K
 					end
 				end
 			end
 
 if ad.face_blooms then
-				for z, A in h do
-					local B = A.Position
+				for F, G in h do
+					local H = G.Position
 
-if d(B, A, h, z) ~= p then
+if d(H, G, h, F) ~= w then
 						continue
 					end
 
-local C = B.X - s.X
-					local D = B.Z - s.Z
-					local E = C * C + D * D
+local I = H.X - y.X
+					local J = H.Z - y.Z
+					local K = I * I + J * J
 
-if E > 36 and (not u or E > u) then
-						t = B
-						u = E
+if K > 36 and (not A or K > A) then
+						z = H
+						A = K
 					end
 				end
 			end
 
 if ad.face_fires then
-				local z = os.clock()
-				local A = ad.face_refresh
-				local B, C
-				local D, E
-				local F, G
-				local H = false
+				local F = os.clock()
+				local G = ad.face_refresh
+				local H, I
+				local J, K
+				local L, M
+				local N = false
 
-for I, J in i do
-					if not J.Active or d(I, J, i, I) ~= p then
+for O, P in i do
+					if not P.Active or d(O, P, i, O) ~= w then
 						continue
 					end
 
-local K = J.End - z
-					if K <= 0 then
+local Q = P.End - F
+					if Q <= 0 then
 						continue
 					end
 
-local L = I.X - s.X
-					local M = I.Z - s.Z
-					local N = L * L + M * M
+local R = O.X - y.X
+					local S = O.Z - y.Z
+					local T = R * R + S * S
 
-if not J.Dark then
-						if N > 1 then
-							if N <= 1225 then
-								if not C or N < C then
-									B = I
-									C = N
+if not P.Dark then
+						if T > 1 then
+							if T <= 1225 then
+								if not I or T < I then
+									H = O
+									I = T
 								end
-							elseif not E or N < E then
-								D = I
-								E = N
+							elseif not K or T < K then
+								J = O
+								K = T
 							end
 						end
-					elseif A and N < 900 then
-						if K <= 3 then
-							if N > 1 and (not G or N < G) then
-								F = I
-								G = N
+					elseif G and T < 900 then
+						if Q <= 3 then
+							if T > 1 and (not M or T < M) then
+								L = O
+								M = T
 							end
 						else
-							H = true
+							N = true
 						end
 					end
 				end
 
-local I = B or D
-				if I then
+local O = H or J
+				if O then
 
-t = I
-					u = C or E
+z = O
+					A = I or K
 					ac.StopDig = nil
-				elseif A then
-					if F then
-						t = F
-						u = G
+				elseif G then
+					if L then
+						z = L
+						A = M
 						ac.StopDig = nil
 					else
-						ac.StopDig = H or nil
+						ac.StopDig = N or nil
 					end
 				end
 			end
 
-if not t and ad.face_center then
-				local z = q.X - s.X
-				local A = q.Z - s.Z
-				local B = z * z + A * A
+if not z and ad.face_center then
+				local F = x.X - y.X
+				local G = x.Z - y.Z
+				local H = F * F + G * G
 
-if B > 36 then
-					t = q
+if H > 36 then
+					z = x
 				end
 			end
 
 if ad.face_method ~= "BodyGyro" then
-				k()
+				p()
 			end
 
 if ad.face_method == "BodyGyro" then
-				local z = ac.Gyro
-				if not z or not z.Parent then
-					b(false)
-					z = Instance.new"BodyGyro"					ac.Gyro = z
-
-z.D = 0
-					z.P = 5000
-					z.Parent = r
+				local F = ac.Gyro
+				if not F or F.Parent ~= t then
+					p()
+					if ah.MouseBehavior == Enum.MouseBehavior.LockCenter then
+						b(false)
+					end
+					if
+						ac.Status ~= "farm"
+						or ad.face_method ~= "BodyGyro"
+						or ac.Root ~= t
+						or not t.Parent
+						or not u.Parent
+						or u.Health <= 0
+					then
+						return
+					end
+					F = Instance.new"BodyGyro"					F.Name = k
+					F.P = 3000
+					F.D = 500
+					F.MaxTorque = m
+					F.CFrame = t.CFrame
+					F.Parent = t
+					ac.Gyro = F
 				end
+				n(t, F)
 
-if t or ad.face_direction then
-					local A = if t
-						then Vector3.new(t.X, s.Y, t.Z)
-						else s + (j[ad.face_direction_dir] or j.North)
-					local B = A - s
-					if B.X * B.X + B.Z * B.Z > 0.0625 then
-						ac.Humanoid.AutoRotate = false
-						z.MaxTorque = Vector3.new(0, math.huge, 0)
-						z.CFrame = CFrame.lookAt(s, A)
+if z or ad.face_direction then
+					local G = if z
+						then Vector3.new(z.X, y.Y, z.Z)
+						else y + (j[ad.face_direction_dir] or j.North)
+					local H = G - y
+					if H.X * H.X + H.Z * H.Z > 0.0625 then
+						u.AutoRotate = false
+						F.MaxTorque = l
+						F.CFrame = CFrame.lookAt(y, G)
 					else
-						ac.Humanoid.AutoRotate = true
-						z.MaxTorque = Vector3.new(0, 0, 0)
+						u.AutoRotate = true
+						F.MaxTorque = m
 					end
 				else
-					ac.Humanoid.AutoRotate = true
-					z.MaxTorque = Vector3.new(0, 0, 0)
+					u.AutoRotate = true
+					F.MaxTorque = m
 				end
-			elseif (t or ad.face_direction) and os.clock() >= n then
-				local z = if t
-					then Vector3.new(t.X - s.X, 0, t.Z - s.Z)
+			elseif (z or ad.face_direction) and os.clock() >= s then
+				local F = if z
+					then Vector3.new(z.X - y.X, 0, z.Z - y.Z)
 					else j[ad.face_direction_dir] or j.North
-if z.X * z.X + z.Z * z.Z > 0.0625 then
-					local A = z.Unit
-					local B = r.Position
-					local C = B - A * 12 + Vector3.new(0, 8, 0)
+if F.X * F.X + F.Z * F.Z > 0.0625 then
+					local G = F.Unit
+					local H = t.Position
+					local I = H - G * 12 + Vector3.new(0, 8, 0)
 
 b(true)
-					local D = workspace.CurrentCamera
-					D.CFrame = CFrame.lookAt(C, B)
+					local J = workspace.CurrentCamera
+					if J then
+						J.CFrame = CFrame.lookAt(I, H)
+					end
 				end
 			end
-		else
-			m = false
-			ac.StopDig = nil
-			k()
-			b(false)
+		end)
+
+if not t then
+			p()
+			local v = ac.Console
+			if v and v.Warn then
+				pcall(v.Warn, "[Face] Error: " .. tostring(u))
+			end
 		end
 	end
 end
 
-return function(m)
-	if m and not ae.Get"face"then
-		ae.Add("face", l)
+return function(r)
+	if r and not ae.Get"face"then
+		ae.Add("face", q)
 	elseif
-		not m
+		not r
 		and not ad.face_balloons
 		and not ad.face_gballoons
 		and not ad.face_bubbles
@@ -4793,7 +4866,7 @@ return function(m)
 	then
 		ae.Cancel"face"
 ac.StopDig = false
-		k()
+		p()
 		b(false)
 	end
 end
@@ -5932,6 +6005,24 @@ for o, p in { "face_bubbles", "face_gbubbles", "face_center", "face_direction", 
 ad("face_refresh", function(o)
 			if not o then
 				af.StopDig = nil
+			end
+		end)
+
+ad("face_method", function(o)
+			if o ~= "BodyGyro" then
+				local p = af.Gyro
+				if p then
+					af.Gyro = nil
+					pcall(function()
+						p:Destroy()
+					end)
+				end
+				local q = af.Humanoid
+				if q and q.Parent then
+					pcall(function()
+						q.AutoRotate = true
+					end)
+				end
 			end
 		end)
 
@@ -14044,7 +14135,7 @@ a.bg(),
 nil,
 }
 end a.bh=function()local ab=a.cache.bh if not ab then ab={c=aa()}a.cache.bh=ab end return ab.c end end do local function aa()
-return "Atlas Beta #cc6a84d"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
+return "Atlas Beta #1260e81"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
 local ab = a.ai()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -16482,19 +16573,27 @@ ai.DisconnectAll()
 
 local s = ac.Gyro
 		local t = ac.Root
+		local u = ac.Humanoid
 
 if s then
-			s:Destroy()
+			pcall(function()
+				s:Destroy()
+			end)
 			ac.Gyro = nil
+		end
+		if u and u.Parent then
+			pcall(function()
+				u.AutoRotate = true
+			end)
 		end
 
 ag(function()
 			return t.AssemblyLinearVelocity.Magnitude > 0.1
 		end, 2)
 
-for u in ak do
-			if isfunctionhooked(u) then
-				pcall(restorefunction, u)
+for v in ak do
+			if isfunctionhooked(v) then
+				pcall(restorefunction, v)
 			end
 		end
 		table.clear(ak)

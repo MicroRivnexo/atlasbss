@@ -9059,12 +9059,18 @@ local function is_enabled(): boolean
 end
 
 local function lock_button(): GuiButton?
-	local mobile = Player.PlayerGui.ShiftLockButton.MouseLockLabel
+	local gui = Player:FindFirstChild"PlayerGui"
+if not gui then
+		return nil
+	end
 
-if mobile.Visible then
+local mobile_gui = gui:FindFirstChild"ShiftLockButton"
+local mobile = mobile_gui and mobile_gui:FindFirstChild"MouseLockLabel"
+
+if mobile and mobile:IsA"GuiButton"and mobile.Visible then
 		return mobile
 	else
-		local container = Player.PlayerGui:FindFirstChild"ControlGui"
+		local container = gui:FindFirstChild"ControlGui"
 local frame = container and container:FindFirstChild"BottomLeftControl"
 local button = frame and frame:FindFirstChild"MouseLockLabel"
 
@@ -9152,13 +9158,40 @@ local DIRECTIONS: { [string]: Vector3? } = {
 	East = Vector3.new(1, 0, 0),
 }
 
+local GYRO_NAME = "AtlasFaceGyro"
+local GYRO_MAX_TORQUE = Vector3.new(0, 400000, 0)
+local GYRO_ZERO_TORQUE = Vector3.zero
+
+local function clear_stray_gyros(root: BasePart?, keep: BodyGyro?)
+	if not root or not root.Parent then
+		return
+	end
+	for _, child in root:GetChildren() do
+		if child:IsA"BodyGyro"and child.Name == GYRO_NAME and child ~= keep then
+			child:Destroy()
+		end
+	end
+end
+
+local function restore_autorotate()
+	local humanoid = State.Humanoid
+	if humanoid and humanoid.Parent then
+		pcall(function()
+			humanoid.AutoRotate = true
+		end)
+	end
+end
+
 local function remove_gyro()
 	local gyro = State.Gyro
 	if gyro then
-		State.Humanoid.AutoRotate = true
-		gyro:Destroy()
 		State.Gyro = nil
+		pcall(function()
+			gyro:Destroy()
+		end)
 	end
+	clear_stray_gyros(State.Root, nil)
+	restore_autorotate()
 end
 
 local function face()
@@ -9166,8 +9199,27 @@ local function face()
 	local shiftlock_cooldown = 0
 
 while RunService.Heartbeat:Wait() do
-		if State.Status == "farm" then
-			State.StopDig = nil
+		local ok, err = pcall(function()
+			local root = State.Root
+			local humanoid = State.Humanoid
+			if
+				State.Status ~= "farm"
+				or not root
+				or not root.Parent
+				or not humanoid
+				or not humanoid.Parent
+				or humanoid.Health <= 0
+			then
+				was_locked = false
+				State.StopDig = nil
+				remove_gyro()
+				if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+					ShiftLock(false)
+				end
+				return
+			end
+
+State.StopDig = nil
 
 local locked = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
 			if was_locked and not locked then
@@ -9179,11 +9231,11 @@ local field = State.FieldName
 			local field_pos = State.FieldPosition
 
 if not field or not field_pos then
-				continue
+				remove_gyro()
+				return
 			end
 
-local root = State.Root
-			local start_pos = root.Position
+local start_pos = root.Position
 			local nearest, nearestd
 
 local bubbles = StateConfig.face_bubbles
@@ -9336,14 +9388,30 @@ if StateConfig.face_method ~= "BodyGyro" then
 
 if StateConfig.face_method == "BodyGyro" then
 				local gyro = State.Gyro
-				if not gyro or not gyro.Parent then
-					ShiftLock(false)
-					gyro = Instance.new"BodyGyro"					State.Gyro = gyro
-
-gyro.D = 0
-					gyro.P = 5000
+				if not gyro or gyro.Parent ~= root then
+					remove_gyro()
+					if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+						ShiftLock(false)
+					end
+					if
+						State.Status ~= "farm"
+						or StateConfig.face_method ~= "BodyGyro"
+						or State.Root ~= root
+						or not root.Parent
+						or not humanoid.Parent
+						or humanoid.Health <= 0
+					then
+						return
+					end
+					gyro = Instance.new"BodyGyro"					gyro.Name = GYRO_NAME
+					gyro.P = 3000
+					gyro.D = 500
+					gyro.MaxTorque = GYRO_ZERO_TORQUE
+					gyro.CFrame = root.CFrame
 					gyro.Parent = root
+					State.Gyro = gyro
 				end
+				clear_stray_gyros(root, gyro)
 				assert(gyro)
 
 if nearest or StateConfig.face_direction then
@@ -9352,16 +9420,16 @@ if nearest or StateConfig.face_direction then
 						else start_pos + (DIRECTIONS[StateConfig.face_direction_dir] or assert(DIRECTIONS.North))
 					local offset = target - start_pos
 					if offset.X * offset.X + offset.Z * offset.Z > 0.0625 then
-						State.Humanoid.AutoRotate = false
-						gyro.MaxTorque = Vector3.new(0, math.huge, 0)
+						humanoid.AutoRotate = false
+						gyro.MaxTorque = GYRO_MAX_TORQUE
 						gyro.CFrame = CFrame.lookAt(start_pos, target)
 					else
-						State.Humanoid.AutoRotate = true
-						gyro.MaxTorque = Vector3.new(0, 0, 0)
+						humanoid.AutoRotate = true
+						gyro.MaxTorque = GYRO_ZERO_TORQUE
 					end
 				else
-					State.Humanoid.AutoRotate = true
-					gyro.MaxTorque = Vector3.new(0, 0, 0)
+					humanoid.AutoRotate = true
+					gyro.MaxTorque = GYRO_ZERO_TORQUE
 				end
 			elseif (nearest or StateConfig.face_direction) and os.clock() >= shiftlock_cooldown then
 				local raw_dir = if nearest
@@ -9374,14 +9442,19 @@ if nearest or StateConfig.face_direction then
 
 ShiftLock(true)
 					local camera = workspace.CurrentCamera
-					camera.CFrame = CFrame.lookAt(camera_pos, target)
+					if camera then
+						camera.CFrame = CFrame.lookAt(camera_pos, target)
+					end
 				end
 			end
-		else
-			was_locked = false
-			State.StopDig = nil
+		end)
+
+if not ok then
 			remove_gyro()
-			ShiftLock(false)
+			local console = State.Console
+			if console and console.Warn then
+				pcall(console.Warn, "[Face] Error: " .. tostring(err))
+			end
 		end
 	end
 end
@@ -10541,6 +10614,24 @@ for _, name in { "face_bubbles", "face_gbubbles", "face_center", "face_direction
 OnChange("face_refresh", function(value: ConfigValue__DARKLUA_TYPE_c?)
 			if not value then
 				State.StopDig = nil
+			end
+		end)
+
+OnChange("face_method", function(value: ConfigValue__DARKLUA_TYPE_c?)
+			if value ~= "BodyGyro" then
+				local gyro = State.Gyro
+				if gyro then
+					State.Gyro = nil
+					pcall(function()
+						gyro:Destroy()
+					end)
+				end
+				local humanoid = State.Humanoid
+				if humanoid and humanoid.Parent then
+					pcall(function()
+						humanoid.AutoRotate = true
+					end)
+				end
 			end
 		end)
 
@@ -53605,7 +53696,7 @@ __DARKLUA_BUNDLE_MODULES.bE(),
 __DARKLUA_BUNDLE_MODULES.bF() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bG=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #cc6a84d"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #1260e81"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ai()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -56064,10 +56155,18 @@ end
 
 local gyro = State.Gyro
 		local root = State.Root
+		local humanoid = State.Humanoid
 
 if gyro then
-			gyro:Destroy()
+			pcall(function()
+				gyro:Destroy()
+			end)
 			State.Gyro = nil
+		end
+		if humanoid and humanoid.Parent then
+			pcall(function()
+				humanoid.AutoRotate = true
+			end)
 		end
 
 WaitWhile(function()
