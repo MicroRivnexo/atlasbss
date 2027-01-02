@@ -10503,15 +10503,36 @@ Marks[id] = {
 			Model = if StateConfig.hide_marks then nil else model,
 		}
 
-local sign = model:WaitForChild("Sign", 1)
-		local decal = if sign then sign:WaitForChild("FrontDecal", 1) else nil
-
-if decal and decal:IsA"Decal"and State.Active and type(decal.Texture) == "string" and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID then
-			PreciseMarks[id] = true
+local function check_decal(timeout: number)
+			local sign = model:FindFirstChild"Sign"or model:WaitForChild("Sign", timeout)
+			local decal = if sign then (sign:FindFirstChild"FrontDecal"or sign:WaitForChild("FrontDecal", timeout)) else nil
+			if
+				decal
+				and decal:IsA"Decal"
+and State.Active
+				and Marks[id]
+				and type(decal.Texture) == "string"
+				and string.match(decal.Texture, "%d+") == PRECISE_MARK_ID
+			then
+				PreciseMarks[id] = true
+			end
 		end
 
 if StateConfig.hide_marks then
+			check_decal(1)
 			model:Destroy()
+		else
+			check_decal(0.1)
+			if not PreciseMarks[id] then
+				task.spawn(check_decal, 3)
+			end
+			model.Destroying:Once(function()
+				local current = Marks[id]
+				if current and current.Model == model then
+					Marks[id] = nil
+					PreciseMarks[id] = nil
+				end
+			end)
 		end
 	else
 		if name == "AnimDestroy" then
@@ -53696,7 +53717,7 @@ __DARKLUA_BUNDLE_MODULES.bE(),
 __DARKLUA_BUNDLE_MODULES.bF() or nil,
 }
 end __DARKLUA_BUNDLE_MODULES.bG=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bG if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bG=v end return v.c end end do local function __modImpl()
-return "Atlas Beta #1260e81"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
+return "Atlas Beta #da0ff41"end __DARKLUA_BUNDLE_MODULES.bH=function()local v=__DARKLUA_BUNDLE_MODULES.cache.bH if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.bH=v end return v.c end end do local function __modImpl()
 local Utils = __DARKLUA_BUNDLE_MODULES.ai()
 
 local BUTTON = Color3.fromRGB(44, 47, 61)
@@ -57071,6 +57092,8 @@ local Coconuts = Items.Coconut
 
 local Precise = Items.Precise
 local PreciseGroup = Items.PreciseGroup
+local active_precise_waves: { [number]: { Key: number, Started: number, Count: number, Closed: boolean } } = {}
+local precise_wave_seq = 0
 
 local Fields = Items.Field
 local server_time = workspace.ServerTime
@@ -57290,12 +57313,24 @@ if action == "Make" then
 
 if field then
 					local id = data.ID
-					PreciseGroup[id] = data.FEID
+					local now = clock()
+					local feid = data.FEID
+					local wave = active_precise_waves[feid]
+					if not wave or now - wave.Started > 6 or wave.Count >= 3 or wave.Closed then
+						precise_wave_seq += 1
+						wave = { Key = precise_wave_seq, Started = now, Count = 0, Closed = false }
+						active_precise_waves[feid] = wave
+					end
+					wave.Count += 1
+					if data.Mark then
+						wave.Closed = true
+					end
+					PreciseGroup[id] = wave.Key
 
 Precise[id] = {
 						Field = field,
 						Position = pos,
-						End = clock() + 2.5,
+						End = now + (if data.Mark then 3.0 else 2.5),
 						Mark = data.Mark,
 					}
 
@@ -61509,8 +61544,12 @@ local function glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry)
 	return math.max(available(cfg, cache, used, "Glitter", now, sourceRetry), (glitterUntil or 0) - now)
 end
 
-local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry)
-	if stacks == 0 then return true end
+local function canTravel(cfg, cache, used, stacks, left, now, glitterUntil, sourceRetry, loadedStreak)
+	if stacks == 0 then return (loadedStreak or 0) == 0 or available(cfg, cache, used, "Loaded Dice", now, sourceRetry) == math.huge end
+
+if (loadedStreak or 0) > 0 and stacks < 3 and available(cfg, cache, used, "Loaded Dice", now, sourceRetry) < math.huge then
+		return false
+	end
 	if left < 45 or left > window(cfg) then return false end
 	return stacks < 3 or glitterWait(cfg, cache, used, now, glitterUntil, sourceRetry) + 6 >= left
 end
@@ -61535,7 +61574,8 @@ for name in sources do
 			return nil, "Dice cooldown"
 		end
 	end
-	local order = if stacks == 4 and left > 25 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
+
+local order = if stacks == 4 and left > 45 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
 	for _, name in order do
 		local power = if name == "Loaded Dice" then 3 elseif name == "Smooth Dice" then 2 else 1
@@ -61572,6 +61612,7 @@ return {
 	CanTravel = canTravel,
 	GlitterWait = glitterWait,
 	HasSource = hasSource,
+	Available = available,
 }
 end __DARKLUA_BUNDLE_MODULES.cr=function()local v=__DARKLUA_BUNDLE_MODULES.cache.cr if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.cr=v end return v.c end end do local function __modImpl()
 local Manager = __DARKLUA_BUNDLE_MODULES.g()
@@ -61658,13 +61699,14 @@ return
 			run.field = field
 			run.emptySince = nil
 			run.hadBoost = nil
+			run.loadedStreak = 0
 			table.clear(retry)
 			wake = now + 0.5
 			log("Target field -> " .. field)
 		end
 		return
 	end
-	run = { field = field, profile = Config.GetProfileVersion() }
+	run = { field = field, profile = Config.GetProfileVersion(), loadedStreak = 0 }
 	local token = run
 	State.X4BreakConvert = function()
 		if not run or run ~= token or not State.Active or not cfg.autofarm then return false end
@@ -61673,6 +61715,9 @@ return
 		local at = workspace:GetServerTimeNow()
 		local st, rem = X4.Read(Remotes.GetBuffTile(token.field .. " Boost"), at)
 		if pending ~= nil then return true end
+		if (token.loadedStreak or 0) > 0 and (not st or st < 3) and X4.Available(cfg, data, used, "Loaded Dice", at, sourceRetry) < math.huge then
+			return true
+		end
 		if not st or st <= 0 or not X4.HasSource(cfg, data, used, at, sourceRetry) then return false end
 		return rem <= 55 or (st == 3 and X4.GlitterWait(cfg, data, used, at, glitterUntil, sourceRetry) == 0)
 	end
@@ -61708,7 +61753,7 @@ retry[name] = now + 60
 		if stacks == 0 and token.hadBoost and (not token.emptySince or at - token.emptySince < 3) then
 			return false
 		end
-		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry)
+		return safe(fresh) and stacks ~= nil and X4.CanTravel(cfg, fresh, used, stacks, left, at, glitterUntil, sourceRetry, token.loadedStreak)
 			and Available(token.field) and cfg.x4_sources[name] == true
 			and workspace.Toys:FindFirstChild(name) == toy and toy:FindFirstChild"Platform"== platform
 			and valid(token, character, root)
@@ -61745,7 +61790,14 @@ Manager.Add("x4", function()
 		status"Waiting for boost timer"
 return "farm"
 	end
-	local prefix = string.format("x%d · %ds · ", stacks, math.ceil(left))
+	local currentlyOnField = onField(field, root)
+	if not currentlyOnField or stacks >= 3 then
+		token.loadedStreak = 0
+	end
+	local biasText = if (token.loadedStreak or 0) > 0 and stacks < 3
+		then string.format("bias %d%% · ", math.min(100, (token.loadedStreak + 1) * 25))
+		else ""
+	local prefix = string.format("x%d · %ds · %s", stacks, math.ceil(left), biasText)
 
 if stacks == 0 then
 		token.emptySince = token.emptySince or now
@@ -61758,7 +61810,9 @@ if stacks == 0 then
 		token.emptySince = nil
 		token.hadBoost = true
 	end
+	local keepBias = (token.loadedStreak or 0) > 0 and stacks < 3 and X4.Available(cfg, data, used, "Loaded Dice", now, sourceRetry) < math.huge
 	local holdConvert = pending ~= nil
+		or keepBias
 		or (stacks > 0 and X4.HasSource(cfg, data, used, now, sourceRetry) and (
 			left <= 55
 			or (stacks == 3 and X4.GlitterWait(cfg, data, used, now, glitterUntil, sourceRetry) == 0)
@@ -61767,6 +61821,9 @@ if stacks == 0 then
 	if holdConvert then State.Context.SkipConvert = true end
 	if pending then
 		if X4.Confirmed(pending, data) then
+			if pending.name == "Loaded Dice" and currentlyOnField and stacks < 3 then
+				token.loadedStreak = math.min(3, (token.loadedStreak or 0) + 1)
+			end
 			unconfirmed[pending.name] = 0
 			sourceRetry[pending.name] = nil
 			log("Confirmed " .. pending.name)
@@ -61791,11 +61848,11 @@ if stacks == 0 then
 	if now < blockedUntil then status(prefix .. "Waiting for result") return "farm" end
 	local machine = X4.Machines[field]
 	if machine and cfg.x4_sources[machine] == true and (retry[machine] or 0) <= now
-		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry) then
+		and X4.CanTravel(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry, token.loadedStreak) then
 		if trial(token, character, root, machine, data, now) then return false end
 	end
 	if not valid(token, character, root) then return true end
-	if not onField(field, root) then status(prefix .. "Returning to field") return "farm" end
+	if not currentlyOnField then status(prefix .. "Returning to field") return "farm" end
 	local name, reason = X4.Choose(cfg, data, used, stacks, left, now, glitterUntil, sourceRetry)
 	if not name then status(prefix .. reason) return "farm" end
 
@@ -72549,7 +72606,15 @@ local scorching_collect_all = if StateConfig.scorching then GetBuffInfo"Scorchin
 
 if scorching_collect_all then
 		local count = 0
-		for _ in Items.PreciseMark do
+		for id in Items.PreciseMark do
+			local mark = Items.Mark[id]
+			if not mark or (mark.Model and mark.Model.Parent == nil) then
+				Items.PreciseMark[id] = nil
+				if mark and mark.Model and mark.Model.Parent == nil then
+					Items.Mark[id] = nil
+				end
+				continue
+			end
 			count += 1
 		end
 
@@ -72567,6 +72632,15 @@ local collectmark = started
 
 local speed = State.Humanoid.WalkSpeed
 	local start_pos = State.Root.Position
+	local mark_positions: { Vector3 } = {}
+
+if collectmark then
+		for _, target in Bucket do
+			if target and target.Field == field and (target.Mark or target.Purple) and target.End > os.clock() then
+				table.insert(mark_positions, target.Position)
+			end
+		end
+	end
 
 local id, nearest_action
 	local nearest, nearestd
@@ -72579,28 +72653,40 @@ for i, instance in Bucket do
 local action = "Collect"
 		if collectmark then
 			action = nil
-			local group_amount = 0
 			local group = Group[i]
+			local touched_normal = false
 
-for instance2, group2 in Group do
-				if group == group2 then
-					group_amount += 1
-					local target = Bucket[instance2]
-
-if target and not target.Mark and target.Touched then
-						action = "Collect"
+if group ~= nil then
+				for instance2, group2 in Group do
+					if group == group2 then
+						local target = Bucket[instance2]
+						if target and not target.Mark and target.Touched then
+							touched_normal = true
+							break
+						end
 					end
 				end
 			end
 
-if not action then
-				if (group_amount == 3 and instance.Mark) or instance.Purple then
-					action = "Purple"
-				else
+if touched_normal then
+				action = "Collect"
+			elseif instance.Mark or instance.Purple then
+				action = "Purple"
+			else
+
+local radius = 6
+				for _, mark_pos in mark_positions do
+					local mdx = instance.Position.X - mark_pos.X
+					local mdz = instance.Position.Z - mark_pos.Z
+					local clearance = math.sqrt(mdx * mdx + mdz * mdz) - 2.5
+					if clearance < radius then
+						radius = math.max(0, clearance)
+					end
+				end
+				if radius >= 2 then
 					local avoid = context.Avoid or {}
 					context.Avoid = avoid
-
-avoid[instance.Position] = 8
+					avoid[instance.Position] = math.max(avoid[instance.Position] or 0, radius)
 				end
 			end
 		end
@@ -73112,6 +73198,24 @@ if not field_pos or not field_size then
 
 local mesh = GetMesh(field_pos, field_size, context.Avoid)
 		local waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+
+if not waypoints and context.Avoid then
+
+local safe_avoid = {}
+			for apos, rad in context.Avoid do
+				if typeof(apos) == "Vector3" then
+					local adx = apos.X - nearest.X
+					local adz = apos.Z - nearest.Z
+					if adx * adx + adz * adz > 36 then
+						safe_avoid[apos] = rad
+					end
+				else
+					safe_avoid[apos] = rad
+				end
+			end
+			mesh = GetMesh(field_pos, field_size, safe_avoid)
+			waypoints = GetPath(State.Root.Position, nearest, nil, nil, mesh.Waypoints, mesh.Connections)
+		end
 
 if context.Cancelled or context.Cancelled2 then
 			return false

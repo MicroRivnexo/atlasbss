@@ -5894,15 +5894,36 @@ ah[l] = {
 			Model = if ad.hide_marks then nil else k,
 		}
 
-local n = k:WaitForChild("Sign", 1)
-		local o = if n then n:WaitForChild("FrontDecal", 1) else nil
-
-if o and o:IsA"Decal"and ac.Active and type(o.Texture) == "string" and string.match(o.Texture, "%d+") == c then
-			b[l] = true
+local function n(o)
+			local p = k:FindFirstChild"Sign"or k:WaitForChild("Sign", o)
+			local q = if p then (p:FindFirstChild"FrontDecal"or p:WaitForChild("FrontDecal", o)) else nil
+			if
+				q
+				and q:IsA"Decal"
+and ac.Active
+				and ah[l]
+				and type(q.Texture) == "string"
+				and string.match(q.Texture, "%d+") == c
+			then
+				b[l] = true
+			end
 		end
 
 if ad.hide_marks then
+			n(1)
 			k:Destroy()
+		else
+			n(0.1)
+			if not b[l] then
+				task.spawn(n, 3)
+			end
+			k.Destroying:Once(function()
+				local o = ah[l]
+				if o and o.Model == k then
+					ah[l] = nil
+					b[l] = nil
+				end
+			end)
 		end
 	else
 		if i == "AnimDestroy" then
@@ -14135,7 +14156,7 @@ a.bg(),
 nil,
 }
 end a.bh=function()local ab=a.cache.bh if not ab then ab={c=aa()}a.cache.bh=ab end return ab.c end end do local function aa()
-return "Atlas Beta #1260e81"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
+return "Atlas Beta #da0ff41"end a.bi=function()local ab=a.cache.bi if not ab then ab={c=aa()}a.cache.bi=ab end return ab.c end end do local function aa()
 local ab = a.ai()
 
 local ac = Color3.fromRGB(44, 47, 61)
@@ -52117,16 +52138,18 @@ local g = ap.Coconut
 
 local h = ap.Precise
 local i = ap.PreciseGroup
+local j= {}
+local k = 0
 
-local j = ap.Field
-local k = workspace.ServerTime
-local l = os.clock
+local l = ap.Field
+local m = workspace.ServerTime
+local n = os.clock
 
-local m = a.d()
+local o = a.d()
 .Events
-local n = getconnections(m.LocalFX.OnClientEvent)[1].Function
-local o
-local p = {
+local p = getconnections(o.LocalFX.OnClientEvent)[1].Function
+local q
+local r = {
 	AquaWave = true,
 	BeamShot = true,
 	BubbleBloatCollect = true,
@@ -52166,75 +52189,75 @@ local p = {
 	WaterRipple = true,
 }
 
-local function q(r)	return ae.hide_particles and not ae.hide_particles_bl[r]
+local function s(t)	return ae.hide_particles and not ae.hide_particles_bl[t]
 end
 
-local function r(s, t)
-if s == "FallingStar" or s == "BeesmasLightsFallingStar" then
-		local u = t
+local function t(u, v)
+if u == "FallingStar" or u == "BeesmasLightsFallingStar" then
+		local w = v
 
-if u.Target == af and ae.showers then
-			local v = l()
-			au[u.Pos] = {
-				Start = v,
-				End = v + 2,
+if w.Target == af and ae.showers then
+			local x = n()
+			au[w.Pos] = {
+				Start = x,
+				End = x + 2,
 			}
 
 ar.showers = true
 			at"showers"
 end
 
-if q"Showers"then
+if s"Showers"then
 			return
 		end
-	elseif s == "PluckedPetal" then
-		local u = t
+	elseif u == "PluckedPetal" then
+		local w = v
 
-if (ae.petals or ae.quest_petals) and ak[u.ZoneName] then
-			local v = j[u.ZoneName]
-v.Petal[u.GoalPos] = {
-				End = l() + u.Duration,
-				Color = u.Color,
+if (ae.petals or ae.quest_petals) and ak[w.ZoneName] then
+			local x = l[w.ZoneName]
+x.Petal[w.GoalPos] = {
+				End = n() + w.Duration,
+				Color = w.Color,
 			}
 
 ar.petals = true
-			if u.ZoneName == ag.FieldName then
+			if w.ZoneName == ag.FieldName then
 				at"petals"
 end
 		end
 
-if q"Petals"then
+if s"Petals"then
 			return
 		end
-	elseif s == "Lob" then
-		local u = t
+	elseif u == "Lob" then
+		local w = v
 
-local v = aw.Update(av, u)
+local x = aw.Update(av, w)
 		ar.lobs = if next(av) then true else nil
-		if v then at"lobs"end
+		if x then at"lobs"end
 
-if q"Lobs"then
+if s"Lobs"then
 			return
 		end
-	elseif s == "Bubble" then
-		local u = t
-local v = u.Action or "Spawn"
+	elseif u == "Bubble" then
+		local w = v
+local x = w.Action or "Spawn"
 
-if v == "Pop" then
-			ax[u.ID] = nil
-		elseif v == "TurnGold" then
-			local w = ax[u.ID]
-			if w then
-				w.Gold = true
+if x == "Pop" then
+			ax[w.ID] = nil
+		elseif x == "TurnGold" then
+			local y = ax[w.ID]
+			if y then
+				y.Gold = true
 			end
 		elseif
-			v == "Spawn"
+			x == "Spawn"
 			and (ae.bubbles or ae.pop_star or ae.face_bubbles or ae.face_gbubbles)
 		then
-			ax[u.ID] = {
-				Position = u.Pos,
-				Gold = u.Gold,
-				End = l() + (u.Dur or 4),
+			ax[w.ID] = {
+				Position = w.Pos,
+				Gold = w.Gold,
+				End = n() + (w.Dur or 4),
 			}
 
 if
@@ -52242,7 +52265,7 @@ if
 			then
 				ar.bubbles = true
 				if
-					al(u.Pos) == ag.FieldName
+					al(w.Pos) == ag.FieldName
 					and (ae.bubbles or (ae.pop_star and (am"Pop Star Aura"or am"Tidal Surge")))
 				then
 					at"bubbles"
@@ -52250,43 +52273,43 @@ end
 			end
 		end
 
-if q"Bubbles"then
+if s"Bubbles"then
 			return
 		end
-	elseif s == "CogSawProjectile" then
-		local u = t
+	elseif u == "CogSawProjectile" then
+		local w = v
 
-local v = {
-			Start = u.Pos1,
-			EndPos = u.Pos2,
-			End = l() + (u.EndTime - k.Value),
+local x = {
+			Start = w.Pos1,
+			EndPos = w.Pos2,
+			End = n() + (w.EndTime - m.Value),
 		}
 
-c[v] = true
-		local w = ag.Task1
+c[x] = true
+		local y = ag.Task1
 
-if ag.Status == "farm" and w and w.Name == "rbc" then
+if ag.Status == "farm" and y and y.Name == "rbc" then
 			ai.Cancelled2 = true
 		end
-	elseif s == "FallingCoconut" then
-		local u = t
-local v = u.Radius
+	elseif u == "FallingCoconut" then
+		local w = v
+local x = w.Radius
 
-if u.Target == af or u.Combo then
-			if v == 20 then
-				e[u.Pos] = {
-					Start = l(),
-					End = l() + u.FallDuration,
+if w.Target == af or w.Combo then
+			if x == 20 then
+				e[w.Pos] = {
+					Start = n(),
+					End = n() + w.FallDuration,
 				}
 
 if ag.Status == "farm" then
 					ai.Cancelled2 = true
 				end
-			elseif v == 13 and u.Friendly then
-				if u.Points and ae.combo then
-					f[u.Pos] = {
-						End = l() + u.Dur,
-						Points = u.Points,
+			elseif x == 13 and w.Friendly then
+				if w.Points and ae.combo then
+					f[w.Pos] = {
+						End = n() + w.Dur,
+						Points = w.Points,
 					}
 
 ar.combo = true
@@ -52297,9 +52320,9 @@ else
 						at"combo"
 end
 				elseif ae.coconuts or ae.convert_coconut_stand then
-					g[u.Pos] = {
-						Start = l(),
-						End = l() + u.Dur,
+					g[w.Pos] = {
+						Start = n(),
+						End = n() + w.Dur,
 					}
 
 ar.coconuts = true
@@ -52308,22 +52331,22 @@ end
 			end
 		end
 
-if v ~= 20 and q(u.Combo and "Combo Coconuts" or "Coconuts") then
+if x ~= 20 and s(w.Combo and "Combo Coconuts" or "Coconuts") then
 			return
 		end
-	elseif s == "PrecisionPopUp" then
-		local u = t
+	elseif u == "PrecisionPopUp" then
+		local w = v
 
-if u.Player ~= af or q"Precise Targets"then
+if w.Player ~= af or s"Precise Targets"then
 			return
 		end
-	elseif s == "LocalTargetPracticeBeam" then
-		local u = t
-local v = u.Action
+	elseif u == "LocalTargetPracticeBeam" then
+		local w = v
+local x = w.Action
 
-if v == "Make" then
+if x == "Make" then
 			if
-				u.Player == af
+				w.Player == af
 				and (
 					ae.precise
 					or ae.precise_mark
@@ -52331,112 +52354,124 @@ if v == "Make" then
 					or ae.xflame
 				)
 			then
-				local w = u.Pos
-				local x = al(w)
+				local y = w.Pos
+				local z = al(y)
 
-if x then
-					local y = u.ID
-					i[y] = u.FEID
+if z then
+					local A = w.ID
+					local B = n()
+					local C = w.FEID
+					local D = j[C]
+					if not D or B - D.Started > 6 or D.Count >= 3 or D.Closed then
+						k += 1
+						D = { Key = k, Started = B, Count = 0, Closed = false }
+						j[C] = D
+					end
+					D.Count += 1
+					if w.Mark then
+						D.Closed = true
+					end
+					i[A] = D.Key
 
-h[y] = {
-						Field = x,
-						Position = w,
-						End = l() + 2.5,
-						Mark = u.Mark,
+h[A] = {
+						Field = z,
+						Position = y,
+						End = B + (if w.Mark then 3.0 else 2.5),
+						Mark = w.Mark,
 					}
 
 ar.precise = true
 					ar.preciseavoid = true
 					ar.precisemaintain = true
-					if x == ag.FieldName then
+					if z == ag.FieldName then
 						at"preciseavoid"
 end
 				end
 			end
 
-if u.Player ~= af or q"Precise Targets"then
+if w.Player ~= af or s"Precise Targets"then
 				return
 			end
-		elseif v == "Touch" then
-			local w = h[u.ID]
-			if w then
-				w.Touched = true
+		elseif x == "Touch" then
+			local y = h[w.ID]
+			if y then
+				y.Touched = true
 			end
 
-if q"Precise Targets"then
+if s"Precise Targets"then
 				return
 			end
-		elseif v == "TurnPurple" then
-			local w = h[u.ID]
-			if w then
-				w.Purple = true
-				w.End = math.max(w.End, l() + 2.5)
+		elseif x == "TurnPurple" then
+			local y = h[w.ID]
+			if y then
+				y.Purple = true
+				y.End = math.max(y.End, n() + 2.5)
 			end
 
-if q"Precise Targets"then
+if s"Precise Targets"then
 				return
 			end
 		end
-	elseif s == "LocalFlames" then
-		local u = t
+	elseif u == "LocalFlames" then
+		local w = v
 
-if u.PID == af.UserId and (ae.flames or ae.scorching or ae.face_fires) then
-			local v = u.P
-			local w = d[v]
-			local x = l() + math.min(u.T, 12)
+if w.PID == af.UserId and (ae.flames or ae.scorching or ae.face_fires) then
+			local x = w.P
+			local y = d[x]
+			local z = n() + math.min(w.T, 12)
 
-if not w then
-				d[v] = {
+if not y then
+				d[x] = {
 					Active = true,
-					Position = v,
+					Position = x,
 
-Dark = u.D,
-					End = x,
+Dark = w.D,
+					End = z,
 				}
 
 if ae.flames or ae.scorching then
 					ar.flames = true
-					if al(v) == ag.FieldName then
+					if al(x) == ag.FieldName then
 						if ae.scorching then
 							at"xflame"
 end
-						local y = if ae.flames then am"Flame Heat"else nil
-						local z = if ae.scorching then select(2, am"Scorching Star Aura") else nil
+						local A = if ae.flames then am"Flame Heat"else nil
+						local B = if ae.scorching then select(2, am"Scorching Star Aura") else nil
 						if
-							(y and workspace:GetServerTimeNow() - y > 4)
-							or (z and (ae.scorching_score == 0 or z < ae.scorching_score))
+							(A and workspace:GetServerTimeNow() - A > 4)
+							or (B and (ae.scorching_score == 0 or B < ae.scorching_score))
 						then
 							at"flames"
 end
 					end
 				end
 			else
-				w.Active = true
-				w.Dark = u.D
-				w.End = x
+				y.Active = true
+				y.Dark = w.D
+				y.End = z
 			end
 		end
 
-if q"Flames"then
+if s"Flames"then
 			return
 		end
-	elseif s == "PuffshroomSporeThrow" and ae.puffs_enabled then
-		local u = t
-local v, w = u.Start, u.End
+	elseif u == "PuffshroomSporeThrow" and ae.puffs_enabled then
+		local w = v
+local x, y = w.Start, w.End
 
-for x, y in ap.Puffshroom do
-			if y.Pos.X ~= v.X or y.Pos.Z ~= v.Z then
+for z, A in ap.Puffshroom do
+			if A.Pos.X ~= x.X or A.Pos.Z ~= x.Z then
 				continue
 			end
 
-local z = al(w)
-			if z and aq.IsAllowed(y) and aq.IsFieldAllowed(z) then
+local B = al(y)
+			if B and aq.IsAllowed(A) and aq.IsFieldAllowed(B) then
 
-local A = math.pow((w - v).Magnitude, 0.7) / 6 + 0.2
+local C = math.pow((y - x).Magnitude, 0.7) / 6 + 0.2
 
-ap.PuffshroomSpore[w] = {
-					End = l() + A,
-					Field = z,
+ap.PuffshroomSpore[y] = {
+					End = n() + C,
+					Field = B,
 				}
 
 ar.puffshrooms = true
@@ -52445,44 +52480,44 @@ end
 
 break
 		end
-	elseif s == "MythicMeteor" then
+	elseif u == "MythicMeteor" then
 
-elseif s == "Triangulate" then
+elseif u == "Triangulate" then
 
-if q"Triangulate"then
+if s"Triangulate"then
 			return
 		end
-	elseif s == "StarSaw" then
-		if type(t) == "table" then
-			local u = t
-local v = ag.Root
-			local w = if typeof(u.Pos) == "Vector3"
-				then u.Pos
-				elseif typeof(u.Position) == "Vector3" then u.Position
+	elseif u == "StarSaw" then
+		if type(v) == "table" then
+			local w = v
+local x = ag.Root
+			local y = if typeof(w.Pos) == "Vector3"
+				then w.Pos
+				elseif typeof(w.Position) == "Vector3" then w.Position
 				else nil
-			local x = if u.Player ~= nil
-				then u.Player == a.a()
+			local z = if w.Player ~= nil
+				then w.Player == a.a()
 .LocalPlayer
-				elseif w ~= nil and v ~= nil then (w - v.Position).Magnitude <= 25
+				elseif y ~= nil and x ~= nil then (y - x.Position).Magnitude <= 25
 				else (ag.StarSawStingerCount or 0) >= 2
-			if x then
+			if z then
 				ag.StarSawActiveUntil = os.clock() + 30
 				ag.StarSawStingerCount = 0
 			end
 		end
-		if q"Star Saw"then
+		if s"Star Saw"then
 			return
 		end
-	elseif p[s] and ae.hide_particles then
+	elseif r[u] and ae.hide_particles then
 		return
 	end
 
-return o(s, t)
+return q(u, v)
 end
 
-if n then
-	o = hookfunction(n, newcclosure(r))
-	ao[n] = true
+if p then
+	q = hookfunction(p, newcclosure(t))
+	ao[p] = true
 end
 return true
 end a.b3=function()local ab=a.cache.b3 if not ab then ab={c=aa()}a.cache.b3=ab end return ab.c end end do local function aa()a.b()
@@ -56555,8 +56590,12 @@ local function aj(ak, al, am, an, ao, ap)
 	return math.max(ai(ak, al, am, "Glitter", an, ap), (ao or 0) - an)
 end
 
-local function ak(al, am, an, ao, ap, aq, ar, as)
-	if ao == 0 then return true end
+local function ak(al, am, an, ao, ap, aq, ar, as, at)
+	if ao == 0 then return (at or 0) == 0 or ai(al, am, an, "Loaded Dice", aq, as) == math.huge end
+
+if (at or 0) > 0 and ao < 3 and ai(al, am, an, "Loaded Dice", aq, as) < math.huge then
+		return false
+	end
 	if ap < 45 or ap > ag(al) then return false end
 	return ao < 3 or aj(al, am, an, aq, ar, as) + 6 >= ap
 end
@@ -56581,7 +56620,8 @@ for aw in ab do
 			return nil, "Dice cooldown"
 		end
 	end
-	local aw = if ap == 4 and aq > 25 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
+
+local aw = if ap == 4 and aq > 45 then { "Field Dice", "Smooth Dice", "Loaded Dice" }
 		else { "Loaded Dice", "Smooth Dice", "Field Dice" }
 	for ax, ay in aw do
 		local az = if ay == "Loaded Dice" then 3 elseif ay == "Smooth Dice" then 2 else 1
@@ -56618,6 +56658,7 @@ return {
 	CanTravel = ak,
 	GlitterWait = aj,
 	HasSource = an,
+	Available = ai,
 }
 end a.co=function()local ab=a.cache.co if not ab then ab={c=aa()}a.cache.co=ab end return ab.c end end do local function aa()
 local ab = a.g()
@@ -56704,13 +56745,14 @@ return
 			as.field = aE
 			as.emptySince = nil
 			as.hadBoost = nil
+			as.loadedStreak = 0
 			table.clear(ao)
 			at = aF + 0.5
 			ax("Target field -> " .. aE)
 		end
 		return
 	end
-	as = { field = aE, profile = ac.GetProfileVersion() }
+	as = { field = aE, profile = ac.GetProfileVersion(), loadedStreak = 0 }
 	local aG = as
 	ae.X4BreakConvert = function()
 		if not as or as ~= aG or not ae.Active or not al.autofarm then return false end
@@ -56719,6 +56761,9 @@ return
 		local aI = workspace:GetServerTimeNow()
 		local aJ, aK = ak.Read(af.GetBuffTile(aG.field .. " Boost"), aI)
 		if ar ~= nil then return true end
+		if (aG.loadedStreak or 0) > 0 and (not aJ or aJ < 3) and ak.Available(al, aH, an, "Loaded Dice", aI, ap) < math.huge then
+			return true
+		end
 		if not aJ or aJ <= 0 or not ak.HasSource(al, aH, an, aI, ap) then return false end
 		return aK <= 55 or (aJ == 3 and ak.GlitterWait(al, aH, an, aI, av, ap) == 0)
 	end
@@ -56754,7 +56799,7 @@ ao[aK] = aM + 60
 		if aS == 0 and aH.hadBoost and (not aH.emptySince or aR - aH.emptySince < 3) then
 			return false
 		end
-		return aC(aQ) and aS ~= nil and ak.CanTravel(al, aQ, an, aS, aT, aR, av, ap)
+		return aC(aQ) and aS ~= nil and ak.CanTravel(al, aQ, an, aS, aT, aR, av, ap, aH.loadedStreak)
 			and ai(aH.field) and al.x4_sources[aK] == true
 			and workspace.Toys:FindFirstChild(aK) == aN and aN:FindFirstChild"Platform"== aO
 			and aE(aH, aI, aJ)
@@ -56791,7 +56836,14 @@ ab.Add("x4", function()
 		az"Waiting for boost timer"
 return "farm"
 	end
-	local aP = string.format("x%d · %ds · ", aN, math.ceil(aO))
+	local aP = aF(aK, aJ)
+	if not aP or aN >= 3 then
+		aH.loadedStreak = 0
+	end
+	local aQ = if (aH.loadedStreak or 0) > 0 and aN < 3
+		then string.format("bias %d%% · ", math.min(100, (aH.loadedStreak + 1) * 25))
+		else ""
+	local aR = string.format("x%d · %ds · %s", aN, math.ceil(aO), aQ)
 
 if aN == 0 then
 		aH.emptySince = aH.emptySince or aM
@@ -56804,77 +56856,82 @@ if aN == 0 then
 		aH.emptySince = nil
 		aH.hadBoost = true
 	end
-	local aQ = ar ~= nil
+	local aS = (aH.loadedStreak or 0) > 0 and aN < 3 and ak.Available(al, aL, an, "Loaded Dice", aM, ap) < math.huge
+	local aT = ar ~= nil
+		or aS
 		or (aN > 0 and ak.HasSource(al, aL, an, aM, ap) and (
 			aO <= 55
 			or (aN == 3 and ak.GlitterWait(al, aL, an, aM, av, ap) == 0)
 		))
-	aH.skipConvert = aQ
-	if aQ then ae.Context.SkipConvert = true end
+	aH.skipConvert = aT
+	if aT then ae.Context.SkipConvert = true end
 	if ar then
 		if ak.Confirmed(ar, aL) then
+			if ar.name == "Loaded Dice" and aP and aN < 3 then
+				aH.loadedStreak = math.min(3, (aH.loadedStreak or 0) + 1)
+			end
 			aq[ar.name] = 0
 			ap[ar.name] = nil
 			ax("Confirmed " .. ar.name)
 			ar = nil
 			au = math.max(au, aM + 1)
 		elseif aM - ar.at >= am then
-			local aR = ar.name
-			local aS = (aq[aR] or 0) + 1
-			aq[aR] = aS
-			local aT = if aS >= 3 then 120 else math.min(60, 15 * 2 ^ (aS - 1))
-			ap[aR] = aM + aT
+			local aU = ar.name
+			local aV = (aq[aU] or 0) + 1
+			aq[aU] = aV
+			local aW = if aV >= 3 then 120 else math.min(60, 15 * 2 ^ (aV - 1))
+			ap[aU] = aM + aW
 			au = math.max(au, aM + 15)
 			ar = nil
-			ax(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aR, aS, aT))
-			az(aP .. "Unconfirmed " .. aR .. " (" .. aT .. "s)")
+			ax(string.format("No confirmation for %s (attempt %d) — cooling down %ds", aU, aV, aW))
+			az(aR .. "Unconfirmed " .. aU .. " (" .. aW .. "s)")
 			return "farm"
 		else
-			az(aP .. "Checking " .. ar.name)
+			az(aR .. "Checking " .. ar.name)
 			return "farm"
 		end
 	end
-	if aM < au then az(aP .. "Waiting for result") return "farm" end
-	local aR = ak.Machines[aK]
-	if aR and al.x4_sources[aR] == true and (ao[aR] or 0) <= aM
-		and ak.CanTravel(al, aL, an, aN, aO, aM, av, ap) then
-		if aG(aH, aI, aJ, aR, aL, aM) then return false end
+	if aM < au then az(aR .. "Waiting for result") return "farm" end
+	local aU = ak.Machines[aK]
+	if aU and al.x4_sources[aU] == true and (ao[aU] or 0) <= aM
+		and ak.CanTravel(al, aL, an, aN, aO, aM, av, ap, aH.loadedStreak) then
+		if aG(aH, aI, aJ, aU, aL, aM) then return false end
 	end
 	if not aE(aH, aI, aJ) then return true end
-	if not aF(aK, aJ) then az(aP .. "Returning to field") return "farm" end
-	local aS, aT = ak.Choose(al, aL, an, aN, aO, aM, av, ap)
-	if not aS then az(aP .. aT) return "farm" end
+	if not aP then az(aR .. "Returning to field") return "farm" end
+	local aV, aW = ak.Choose(al, aL, an, aN, aO, aM, av, ap)
+	if not aV then az(aR .. aW) return "farm" end
 
-local aU = af.Cache()
-	if not aC(aU) or not ai(aK) or af.IsPlayerFrozen() then return "farm" end
-	local aV = af.GetBuffTile(aK .. " Boost")
-	local aW = workspace:GetServerTimeNow()
-	local aX, aY = ak.Read(aV, aW)
-	if not aX or aX ~= aN or ak.Choose(al, aU, an, aX, aY, aW, av, ap) ~= aS
-		or not aE(aH, aI, aJ) or not aF(aK, aJ) or ar or aW < au then
+local aX = af.Cache()
+	if not aC(aX) or not ai(aK) or af.IsPlayerFrozen() then return "farm" end
+	local aY = af.GetBuffTile(aK .. " Boost")
+	local aZ = workspace:GetServerTimeNow()
+	local a_, a0 = ak.Read(aY, aZ)
+	if not a_ or a_ ~= aN or ak.Choose(al, aX, an, a_, a0, aZ, av, ap) ~= aV
+		or not aE(aH, aI, aJ) or not aF(aK, aJ) or ar or aZ < au then
 		return "farm"
 	end
-	ar = { name = aS, at = aW, last = aU.PlayerActiveTimes[aS] or 0, count = aU.Eggs[ak.Sources[aS].egg] }
-	an[aS] = (an[aS] or 0) + 1
-	au = aW + 5
+	ar = { name = aV, at = aZ, last = aX.PlayerActiveTimes[aV] or 0, count = aX.Eggs[ak.Sources[aV].egg] }
+	an[aV] = (an[aV] or 0) + 1
+	au = aZ + 5
 	aH.skipConvert = true
 	ae.Context.SkipConvert = true
-	if aS == "Glitter" then av = aW + ak.Sources.Glitter.cooldown + 0.5 end
-	local aZ, a_ = pcall(af.Event.PlayerActivesCommand, { Name = aS })
+	if aV == "Glitter" then av = aZ + ak.Sources.Glitter.cooldown + 0.5 end
+	local a1, a2 = pcall(af.Event.PlayerActivesCommand, { Name = aV })
 	ay("x4_used", string.format("Used L/S/F/G: %d/%d/%d/%d", an["Loaded Dice"] or 0,
 		an["Smooth Dice"] or 0, an["Field Dice"] or 0, an.Glitter or 0))
-	if not aZ or a_ == false then
+	if not a1 or a2 == false then
 		ar = nil
-		ap[aS] = aW + 15
-		au = math.max(au, aW + 15)
-		ax("Request failed for " .. aS .. " — retrying in 15s")
+		ap[aV] = aZ + 15
+		au = math.max(au, aZ + 15)
+		ax("Request failed for " .. aV .. " — retrying in 15s")
 		if as == aH then
-			az(aP .. "Failed " .. aS .. " (15s)")
+			az(aR .. "Failed " .. aV .. " (15s)")
 		end
 	else
-		ax("Used " .. aS)
+		ax("Used " .. aV)
 		if as == aH then
-			az(aP .. "Checking " .. aS)
+			az(aR .. "Checking " .. aV)
 		end
 	end
 	return "farm"
@@ -67574,6 +67631,14 @@ local aw = if ae.scorching then af"Scorching Star Aura"else nil
 if aw then
 		local ax = 0
 		for ay in ag.PreciseMark do
+			local az = ag.Mark[ay]
+			if not az or (az.Model and az.Model.Parent == nil) then
+				ag.PreciseMark[ay] = nil
+				if az and az.Model and az.Model.Parent == nil then
+					ag.Mark[ay] = nil
+				end
+				continue
+			end
 			ax += 1
 		end
 
@@ -67591,78 +67656,99 @@ local ax = au
 
 local ay = ac.Humanoid.WalkSpeed
 	local az = ac.Root.Position
+	local aA= {}
 
-local aA, aB
-	local aC, aD
+if ax then
+		for aB, aC in ak do
+			if aC and aC.Field == as and (aC.Mark or aC.Purple) and aC.End > os.clock() then
+				table.insert(aA, aC.Position)
+			end
+		end
+	end
 
-for aE, aF in ak do
-		if aF.Touched or aF.Field ~= as or ai[aE] then
+local aB, aC
+	local aD, aE
+
+for aF, aG in ak do
+		if aG.Touched or aG.Field ~= as or ai[aF] then
 			continue
 		end
 
-local aG = "Collect"
+local aH = "Collect"
 		if ax then
-			aG = nil
-			local aH = 0
-			local aI = aj[aE]
+			aH = nil
+			local aI = aj[aF]
+			local aJ = false
 
-for aJ, aK in aj do
-				if aI == aK then
-					aH += 1
-					local aL = ak[aJ]
-
-if aL and not aL.Mark and aL.Touched then
-						aG = "Collect"
+if aI ~= nil then
+				for aK, aL in aj do
+					if aI == aL then
+						local aM = ak[aK]
+						if aM and not aM.Mark and aM.Touched then
+							aJ = true
+							break
+						end
 					end
 				end
 			end
 
-if not aG then
-				if (aH == 3 and aF.Mark) or aF.Purple then
-					aG = "Purple"
-				else
-					local aJ = ar.Avoid or {}
-					ar.Avoid = aJ
+if aJ then
+				aH = "Collect"
+			elseif aG.Mark or aG.Purple then
+				aH = "Purple"
+			else
 
-aJ[aF.Position] = 8
+local aK = 6
+				for aL, aM in aA do
+					local aN = aG.Position.X - aM.X
+					local aO = aG.Position.Z - aM.Z
+					local aP = math.sqrt(aN * aN + aO * aO) - 2.5
+					if aP < aK then
+						aK = math.max(0, aP)
+					end
+				end
+				if aK >= 2 then
+					local aL = ar.Avoid or {}
+					ar.Avoid = aL
+					aL[aG.Position] = math.max(aL[aG.Position] or 0, aK)
 				end
 			end
 		end
 
-if aG then
-			local aH = aF.Position
-			local aI = aH.X - az.X
-			local aJ = aH.Z - az.Z
-			local aK = aI * aI + aJ * aJ
+if aH then
+			local aI = aG.Position
+			local aJ = aI.X - az.X
+			local aK = aI.Z - az.Z
+			local aL = aJ * aJ + aK * aK
 
-local aL = math.sqrt(aK)
-			if ay <= 0 or aF.End <= os.clock() or (aL > 6 and aF.End - os.clock() - 0.35 < (aL - 6) / ay) then
+local aM = math.sqrt(aL)
+			if ay <= 0 or aG.End <= os.clock() or (aM > 6 and aG.End - os.clock() - 0.35 < (aM - 6) / ay) then
 				continue
 			end
 
-local aM = aG == "Purple"
-			local aN = aB == "Purple"
+local aN = aH == "Purple"
+			local aO = aC == "Purple"
 			if
-				(aN and not aM)
-				or (aM == aN and aD and aK >= aD)
-				or ar.XFlame and not al(aH, ar.Origin, ar.Range)
-				or not aM and ar.Avoid and am(ar.Avoid, az, aH)
+				(aO and not aN)
+				or (aN == aO and aE and aL >= aE)
+				or ar.XFlame and not al(aI, ar.Origin, ar.Range)
+				or not aN and ar.Avoid and am(ar.Avoid, az, aI)
 			then
 				continue
 			end
 
-aA = aE
+aB = aF
+			aD = aI
+			aE = aL
 			aC = aH
-			aD = aK
-			aB = aG
 		end
 	end
 
-if aA and aB and aC then
+if aB and aC and aD then
 		ar.Precise = {
-			ID = aA,
-			Action = aB,
-			Pos = aC,
+			ID = aB,
+			Action = aC,
+			Pos = aD,
 		}
 	end
 
@@ -68136,6 +68222,24 @@ if not az or not aA then
 
 local aB = al(az, aA, au.Avoid)
 		local aC = am(ac.Root.Position, ay, nil, nil, aB.Waypoints, aB.Connections)
+
+if not aC and au.Avoid then
+
+local aD = {}
+			for aE, aF in au.Avoid do
+				if typeof(aE) == "Vector3" then
+					local aG = aE.X - ay.X
+					local aH = aE.Z - ay.Z
+					if aG * aG + aH * aH > 36 then
+						aD[aE] = aF
+					end
+				else
+					aD[aE] = aF
+				end
+			end
+			aB = al(az, aA, aD)
+			aC = am(ac.Root.Position, ay, nil, nil, aB.Waypoints, aB.Connections)
+		end
 
 if au.Cancelled or au.Cancelled2 then
 			return false
