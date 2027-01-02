@@ -121,6 +121,9 @@ export type State = {
 	StopDig: boolean?,
 	Gyro: BodyGyro?,
 
+	StarSawActiveUntil: number?,
+	StarSawStingerCount: number?,
+
 	Console: Types.Console?,
 	Notify: Types.Notify?,
 }

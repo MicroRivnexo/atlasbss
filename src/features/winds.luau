@@ -9,7 +9,12 @@ const MIN_TIME_LEFT = 60
 
 const function get_winds(field: string, now: number): (number, number)
 	const tile = GetBuffTile(`{field} Winds`)
-	if not tile then
+	if
+		not tile
+		or type(tile.TimerDur) ~= "number"
+		or tile.TimerDur <= 0
+		or type(tile.TimerStart) ~= "number"
+	then
 		return 0, 0
 	end
 

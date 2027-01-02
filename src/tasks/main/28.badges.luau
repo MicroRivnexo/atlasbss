@@ -45,6 +45,9 @@ const function maybe_claim_badges()
 
 	const console = assert(State.Console)
 	for set_name in sets do
+		if not State.Active or not StateConfig.autofarm or not StateConfig.badges_claim or State.Context.Cancelled then
+			return
+		end
 		const info = SecureCall(BadgesModule.GetSetData, ReplicatedStorage.Badges, set_name, data)
 		if info and info.NextTier and info.PercentProgress == 1 then
 			console.Log("Claiming badge:", info.TierName or set_name)

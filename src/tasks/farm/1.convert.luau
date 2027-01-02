@@ -25,6 +25,23 @@ local lastfull: number?
 local convert_retry_at = 0
 local convert_retry_profile: string?
 local convert_retry_hive: any = nil
+local ticket_converter_retry_at = 0
+const festive_skip: { [Instance]: number } = {}
+const FESTIVE_GIFT_ID = "1874564120"
+const TICKET_CONVERTERS = { "Instant Converter", "Instant Converter B", "Instant Converter C" }
+
+const function get_honey_value(cache: any?): number?
+	const stats = Player.CoreStats :: any
+	const honey_stat = if stats then stats.Honey else nil
+	if (type(honey_stat) == "table" or typeof(honey_stat) == "Instance") and type(honey_stat.Value) == "number" then
+		return honey_stat.Value
+	end
+	const c = if cache ~= nil then cache else Cache()
+	if type(c) == "table" and type(c.Honey) == "number" then
+		return c.Honey
+	end
+	return nil
+end
 
 const function clear_convert_retry()
 	convert_retry_at = 0
@@ -121,7 +138,7 @@ const function should_convert_balloon_with_bag(): boolean
 	end
 
 	const tile = Remotes.GetBuffTile("Bubble Bloat")
-	const bg = if tile then tile.Obj:FindFirstChild("BG") else nil
+	const bg = if tile and tile.Obj then tile.Obj:FindFirstChild("BG") else nil
 	const bar = if bg then bg:FindFirstChild("Bar") else nil
 	return bar ~= nil and bar:IsA("Frame") and bar.Size.Y.Scale > 0.8
 end
@@ -197,6 +214,217 @@ const function can_use_wreath(): boolean
 	const current = State.Task1
 	const prio = Manager.Priorities.wreath
 	return current ~= nil and prio ~= nil and current.Priority > prio and not Context.Passive and WreathReady()
+end
+
+const function try_ticket_converter(cache: any): boolean
+	if
+		os.clock() < ticket_converter_retry_at
+		or type(cache) ~= "table"
+		or type(cache.Eggs) ~= "table"
+		or Player.CoreStats.Pollen.Value <= 0
+	then
+		return false
+	end
+
+	const toys = workspace:FindFirstChild("Toys")
+	if not toys then
+		return false
+	end
+
+	const tickets = cache.Eggs.Ticket or 0
+	const toy_times = if type(cache.ToyTimes) == "table" then cache.ToyTimes else nil
+	const now = workspace:GetServerTimeNow()
+
+	local best_name: string?
+	local best_toy: Instance?
+	local best_pos: Vector3?
+	local best_cost = math.huge
+
+	for _, name in TICKET_CONVERTERS do
+		const toy = toys:FindFirstChild(name)
+		const platform = if toy then toy:FindFirstChild("Platform") else nil
+		const cost_val = if toy then toy:FindFirstChild("CostAmount") else nil
+		const cd_val = if toy then toy:FindFirstChild("Cooldown") else nil
+		if
+			not toy
+			or not platform
+			or not platform:IsA("BasePart")
+			or not cost_val
+			or not cost_val:IsA("ValueBase")
+		then
+			continue
+		end
+
+		const cost = tonumber((cost_val :: any).Value)
+		if not cost or cost < 0 or cost > tickets then
+			continue
+		end
+
+		const cd = if cd_val and cd_val:IsA("NumberValue") then cd_val.Value else 0
+		const last = if toy_times then toy_times[name] else nil
+		if cd > 0 and type(last) == "number" and math.floor(now) - last < cd then
+			continue
+		end
+
+		const text, color = Remotes.Button("Toys", true, Player, toy)
+		if not text or color == "Red" then
+			continue
+		end
+
+		if cost < best_cost then
+			best_name = name
+			best_toy = toy
+			best_pos = platform.Position
+			best_cost = cost
+		end
+	end
+
+	if not best_name or not best_toy or not best_pos then
+		return false
+	end
+
+	if State.Console then
+		State.Console.Status(true, "Using", best_name)
+	end
+
+	if not Move(best_pos, best_name) then
+		ticket_converter_retry_at = os.clock() + 15
+		return false
+	end
+
+	const fresh = Cache()
+	const fresh_eggs = if type(fresh) == "table" then fresh.Eggs else nil
+	if
+		Context.Cancelled
+		or Context.Cancelled2
+		or State.Active == false
+		or not StateConfig.autofarm
+		or not StateConfig.convert_instant
+		or not StateConfig.convert_allowed_instants["Ticket Converters"]
+		or State.Humanoid.Health <= 0
+		or Player.CoreStats.Pollen.Value <= 0
+		or type(fresh_eggs) ~= "table"
+		or (fresh_eggs.Ticket or 0) < best_cost
+	then
+		return false
+	end
+
+	const _, color = Remotes.Button("Toys", true, Player, best_toy)
+	if color == "Red" then
+		ticket_converter_retry_at = os.clock() + 30
+		return false
+	end
+
+	const before_pollen = Player.CoreStats.Pollen.Value
+	Remotes.Button("Toys", false, Player, best_toy)
+	const done = WaitWhile(function()
+		if Context.Cancelled or Context.Cancelled2 then
+			return false
+		end
+		const _, c = Remotes.Button("Toys", true, Player, best_toy)
+		return c ~= "Red" and Player.CoreStats.Pollen.Value >= before_pollen
+	end, 2.5)
+
+	ticket_converter_retry_at = os.clock() + (if done then 10 else 30)
+	return done
+end
+
+const function try_instant_convert(
+	cache: any?,
+	times: Types.CacheNumberMap?,
+	now: number
+): "wreath" | "used" | nil
+	const allowed = StateConfig.convert_allowed_instants
+	if not StateConfig.convert_instant or type(allowed) ~= "table" or Remotes.GetBuffInfo("Festive Blessing") then
+		return nil
+	end
+
+	if allowed["Honey Wreath"] and can_use_wreath() then
+		return "wreath"
+	end
+
+	if allowed["Micro Converter"] then
+		const eggs = if type(cache) == "table" then cache.Eggs else nil
+		const last_micro = if type(times) == "table" then times["Micro-Converter"] else nil
+		if
+			type(eggs) == "table"
+			and (eggs["Micro-Converter"] or 0) > 0
+			and (not last_micro or now - last_micro >= 5)
+		then
+			if
+				Context.Cancelled
+				or Context.Cancelled2
+				or State.Active == false
+				or not StateConfig.autofarm
+				or State.Humanoid.Health <= 0
+			then
+				return nil
+			end
+			if State.Console then
+				State.Console.Log("Using Micro-Converter")
+			end
+			Remotes.Event.PlayerActivesCommand({ Name = "Micro-Converter" })
+			if type(times) == "table" then
+				times["Micro-Converter"] = now
+			end
+			return "used"
+		end
+	end
+
+	if allowed["Ticket Converters"] and try_ticket_converter(cache) then
+		return "used"
+	end
+
+	return nil
+end
+
+const function try_collect_festive_gift(): boolean
+	const collectibles = workspace:FindFirstChild("Collectibles")
+	if not collectibles then
+		return false
+	end
+
+	const spawn_pos = Player.SpawnPos.Value.Position
+	const now = os.clock()
+	local best: BasePart?
+	local best_dist = math.huge
+
+	for _, item in collectibles:GetChildren() do
+		if not item:IsA("BasePart") or item.Transparency >= 0.7 then
+			continue
+		end
+		const skip_until = festive_skip[item]
+		if skip_until and now < skip_until then
+			continue
+		end
+		const delta = item.Position - spawn_pos
+		if math.abs(delta.Y) > 8 then
+			continue
+		end
+		const horiz_sq = delta.X * delta.X + delta.Z * delta.Z
+		if horiz_sq > 40 * 40 or horiz_sq >= best_dist then
+			continue
+		end
+
+		local is_festive = false
+		for _, child in item:GetChildren() do
+			if child:IsA("Decal") and type(child.Texture) == "string" and string.match(child.Texture, "%d+") == FESTIVE_GIFT_ID then
+				is_festive = true
+				break
+			end
+		end
+		if is_festive then
+			best = item
+			best_dist = horiz_sq
+		end
+	end
+
+	if not best then
+		return false
+	end
+
+	festive_skip[best] = now + 5
+	return Move(best.Position, "Festive Gift")
 end
 
 const function should_convert(instant: boolean?, converting: boolean?): ("honey" | "balloon" | "wreath" | "restart")?
@@ -277,20 +505,27 @@ const function should_convert(instant: boolean?, converting: boolean?): ("honey"
 			or (root.Position - Shops.MasterRoomShop).Magnitude < 20
 		)
 	then
+		if instant then
+			const instant_result = try_instant_convert(cache, times, now)
+			if instant_result == "wreath" then
+				return "wreath"
+			elseif instant_result == "used" then
+				return nil
+			end
+		end
+
 		if balloon and should_convert_balloon_with_bag() then
 			return prepare_balloon(instant, character, times)
 		end
 
 		if StateConfig.convert_honey and not Remotes.GetBuffInfo("Festive Blessing") then
-			if instant and can_use_wreath() then
-				return "wreath"
-			end
-
 			if StateConfig.convert_reset then
 				reset()
 				if State.Humanoid.Health <= 0 or Context.Cancelled then
 					return "restart"
 				end
+			elseif instant and StateConfig.convert_instant and StateConfig.convert_allowed_instants.Whirligig then
+				whirligig(times or Cache().PlayerActiveTimes)
 			end
 
 			return "honey"
@@ -300,10 +535,8 @@ const function should_convert(instant: boolean?, converting: boolean?): ("honey"
 	return nil
 end
 
-local hive: typeof(workspace.Honeycombs.Hive1)?
-
 Manager.Add("convert", function(context, rbc: boolean?)
-	hive = Player.Honeycomb.Value or hive
+	const hive = Player.Honeycomb.Value
 
 	if
 		not rbc
@@ -323,6 +556,11 @@ Manager.Add("convert", function(context, rbc: boolean?)
 
 	const init_phase = hive.Phase
 	const init_platform = hive.Platform.Value
+	const profile = State.ActiveConfig
+	const profile_version = if Config.GetProfileVersion then Config.GetProfileVersion() else nil
+	const function same_profile(): boolean
+		return State.ActiveConfig == profile and (profile_version == nil or Config.GetProfileVersion() == profile_version)
+	end
 	const item = should_convert(true, init_phase.Value ~= "Idle")
 
 	if not item and not rbc then
@@ -347,13 +585,15 @@ Manager.Add("convert", function(context, rbc: boolean?)
 
 	local arrived = false
 	local min_bag_pollen = Player.CoreStats.Pollen.Value
+	local max_honey = get_honey_value()
 	local last_progress = os.clock()
 	local previous_balloon: number? = nil
 	local net_low_balloon: number? = nil
 	local falling = false
 	local refill_bounces = 0
+	local last_hive_press = -math.huge
 
-	while should_convert(nil, true) and RunService.Heartbeat:Wait() do
+	while RunService.Heartbeat:Wait() do
 		if Context.Cancelled or Context.Cancelled2 or not StateConfig.autofarm or State.Humanoid.Health <= 0 then
 			return false
 		end
@@ -361,8 +601,7 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			return true
 		end
 
-		hive = Player.Honeycomb.Value
-		if not hive then
+		if not Player.Honeycomb.Value then
 			console.Warn("Convert paused: hive lost")
 			convert_retry_at = os.clock() + 30
 			convert_retry_profile = State.ActiveConfig
@@ -370,6 +609,10 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			return true
 		end
 
+		if not same_profile() then return false end
+		if not rbc and State.X4BreakConvert and State.X4BreakConvert() then return false end
+		if Player.Honeycomb.Value ~= hive or not hive.Platform.Value then return true end
+		if not should_convert(nil, true) then break end
 		if not Move(Player.SpawnPos.Value.Position, "Hive") then
 			return false
 		end
@@ -382,8 +625,8 @@ Manager.Add("convert", function(context, rbc: boolean?)
 		end
 
 		-- Re-read hive, phase, platform, and convert condition AFTER Move (may have changed en route)
-		hive = Player.Honeycomb.Value
-		if not hive then
+		if not same_profile() then return false end
+		if not Player.Honeycomb.Value then
 			console.Warn("Convert paused: hive lost")
 			convert_retry_at = os.clock() + 30
 			convert_retry_profile = State.ActiveConfig
@@ -391,19 +634,24 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			return true
 		end
 
+		if Player.Honeycomb.Value ~= hive then return true end
 		const cur_phase = hive.Phase
 		const cur_platform = hive.Platform.Value
+		if not cur_platform then return true end
 		if not should_convert(nil, true) then
 			break
 		end
 
 		const cur_pollen = Player.CoreStats.Pollen.Value
-		const cur_balloon = if StateConfig.convert_balloon then Cache().HiveBalloon else nil
+		const cur_cache = if StateConfig.convert_balloon then Cache() else nil
+		const cur_balloon = if cur_cache then cur_cache.HiveBalloon else nil
 		const cur_balloon_pollen = get_balloon_pollen(cur_balloon)
+		const cur_honey = get_honey_value(cur_cache)
 
 		if not arrived then
 			arrived = true
 			min_bag_pollen = cur_pollen
+			max_honey = cur_honey
 			previous_balloon = cur_balloon_pollen
 			net_low_balloon = cur_balloon_pollen
 			falling = false
@@ -415,6 +663,17 @@ Manager.Add("convert", function(context, rbc: boolean?)
 				min_bag_pollen = cur_pollen
 				refill_bounces = 0
 				made_progress = true
+			end
+			if cur_honey ~= nil then
+				if max_honey == nil then
+					max_honey = cur_honey
+				elseif cur_honey > max_honey then
+					max_honey = cur_honey
+					if cur_phase.Value ~= "Idle" then
+						refill_bounces = 0
+						made_progress = true
+					end
+				end
 			end
 			if cur_balloon_pollen ~= nil then
 				if net_low_balloon == nil then
@@ -466,12 +725,20 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			Materials(context, { Skip = true, Enzymes = true })
 		end
 
+		if not same_profile() or Context.Cancelled or Context.Cancelled2 then return false end
+		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
 		if StateConfig.convert_cool_breeze and not Remotes.GetBuffInfo("Cool Breeze") then
 			const cache = Cache()
-			const times = cache.PlayerActiveTimes
+			const times = if type(cache) == "table" then cache.PlayerActiveTimes else nil
+			const eggs = if type(cache) == "table" then cache.Eggs else nil
 			const now = workspace:GetServerTimeNow()
 
-			if (cache.Eggs.Snowflake or 0) > 0 and (not times["Snowflake"] or now - times["Snowflake"] > 3) then
+			if
+				type(eggs) == "table"
+				and type(times) == "table"
+				and (eggs.Snowflake or 0) > 0
+				and (not times["Snowflake"] or now - times["Snowflake"] > 3)
+			then
 				Remotes.Event.PlayerActivesCommand({ Name = "Snowflake" })
 				times["Snowflake"] = now
 			end
@@ -481,20 +748,27 @@ Manager.Add("convert", function(context, rbc: boolean?)
 			return false
 		end
 
-		if cur_platform and cur_phase.Value == "Idle" then
-			Remotes.Button("Hives", nil, Player, cur_platform)
+		if not same_profile() then return false end
+		if Player.Honeycomb.Value ~= hive or hive.Platform.Value ~= cur_platform then return true end
+		if cur_phase.Value == "Idle" then
+			if os.clock() - last_hive_press >= 3.5 then
+				last_hive_press = os.clock()
+				Remotes.Button("Hives", nil, Player, cur_platform)
 
-			WaitWhile(function()
-				return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
-			end, 2)
+				WaitWhile(function()
+					return not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle"
+				end, 2)
 
-			if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
-				console.Error("Failed to press convert button")
+				if not Context.Cancelled and not Context.Cancelled2 and cur_phase.Value == "Idle" then
+					console.Error("Failed to press convert button")
+				end
 			end
+		else
+			last_hive_press = -math.huge
 		end
 
 		if StateConfig.convert_festive_gift then
-			--todo use raycasts to check if can collect token
+			try_collect_festive_gift()
 		end
 
 		WaitWhile(function()

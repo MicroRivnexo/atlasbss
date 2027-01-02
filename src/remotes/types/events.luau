@@ -1,7 +1,8 @@
 const Types = require("@s/types")
 
 export type ItemData = {
-	Name: Types.Material | Types.PlanterTypeDisplayName | "Sprinkler Builder" | "Coconut" | "Whirligig" | "Magic Bean",
+	Name: Types.Material | Types.PlanterTypeDisplayName | "Sprinkler Builder" | "Coconut" | "Whirligig" | "Magic Bean"
+		| "Loaded Dice" | "Smooth Dice" | "Field Dice" | "Glitter",
 }
 
 export type EquipData = {

@@ -31,6 +31,7 @@ Manager.Add("preciseavoid", function(context)
 	-- stylua: ignore end
 
 	const convert = StateConfig.convert_precise_stand
+		and Capacity.Value > 0
 		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
 
 	if not StateConfig.precise and not convert then
@@ -107,7 +108,8 @@ Manager.Add("preciseavoid", function(context)
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
 
-			if instance.End - os.clock() - 0.5 < math.sqrt(distance) / speed then
+			const dist = math.sqrt(distance)
+			if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
 				continue
 			end
 

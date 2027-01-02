@@ -91,6 +91,9 @@ const function checks(name: string, data: Types.ClientStatCache): boolean
 end
 
 const function get_printer_egg(data: Types.ClientStatCache): string?
+	if type(data.Eggs) ~= "table" then
+		return nil
+	end
 	for egg in StateConfig.printer_eggs do
 		const key = egg:gsub(" Egg", ""):gsub(" ", "")
 		const amount = data.Eggs[key] or 0
@@ -103,7 +106,13 @@ const function get_printer_egg(data: Types.ClientStatCache): string?
 end
 
 const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCache): number
-	if not checks(name, data) or name == "Glue Dispenser" and (data.Eggs.Gumdrops or 0) <= 0 then
+	if type(data) ~= "table" then
+		return 30
+	end
+	if
+		not checks(name, data)
+		or name == "Glue Dispenser" and (type(data.Eggs) ~= "table" or (data.Eggs.Gumdrops or 0) <= 0)
+	then
 		return 30
 	end
 
@@ -113,8 +122,9 @@ const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCa
 
 	const now = workspace:GetServerTimeNow()
 	if name == "Sticker Printer" then
-		const last = data.SystemTimes.StickerPrinter
-		if last and now - last < 3600 then
+		const sys = data.SystemTimes
+		const last = if type(sys) == "table" then sys.StickerPrinter else nil
+		if type(last) == "number" and now - last < 3600 then
 			return 3600 - (now - last)
 		end
 
@@ -146,7 +156,7 @@ const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCa
 			return 300
 		end
 
-		const last = data.ToyTimes[name]
+		const last = if type(data.ToyTimes) == "table" then data.ToyTimes[name] else nil
 		if cooldown and last and math.floor(now) - last < cooldown then
 			return cooldown - (math.floor(now) - last)
 		end
@@ -265,7 +275,7 @@ const function wait_for_loot(name: string)
 	end
 end
 
-const function DoToy(name: string, toy: Toy, waypoints: Types.Path?): boolean
+const function DoToy(name: string, toy: Toy, waypoints: Types.Path?, enabled: (() -> boolean)?): boolean
 	const console = assert(State.Console)
 	console.Status(true, "Doing", name)
 
@@ -273,12 +283,14 @@ const function DoToy(name: string, toy: Toy, waypoints: Types.Path?): boolean
 		return false
 	end
 
+	if Context.Cancelled or (enabled and not enabled()) then return false end
 	const data = Remotes.Cache()
 	const instance = toy.Instance
 
 	if GetCooldown(name, instance, data) > 0 then
 		return true
 	end
+	if Context.Cancelled or (enabled and not enabled()) then return false end
 
 	if name == "Wind Shrine" then
 		return WindShrine.Donate() and collect_loot(name, toy.Position)
@@ -286,7 +298,14 @@ const function DoToy(name: string, toy: Toy, waypoints: Types.Path?): boolean
 		const egg = get_printer_egg(data)
 		const animator = Remotes.StickerPrinterAnimator
 
-		if egg and not animator.IsAnimating then
+		if
+			egg
+			and not animator.IsAnimating
+			and State.Active
+			and StateConfig.autofarm
+			and StateConfig.printer
+			and not Context.Cancelled
+		then
 			console.Status(nil, "Doing", name, `({egg})`)
 			Remotes.Event.StickerPrinterActivate(egg)
 

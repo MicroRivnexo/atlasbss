@@ -11,6 +11,7 @@ const Shops = require("@s/movement/shops")
 
 const Remotes = require("@s/remotes")
 const Toys = require("@s/features/toys")
+const Quests = require("@s/features/quests")
 const WindShrine = require("@s/features/wind_shrine")
 
 local next_wake, next_wealth_wake = 0, 0
@@ -105,10 +106,29 @@ const function get_ready(data: Types.ClientStatCache, wealth_only: boolean?): ({
 	return ready, cooldown
 end
 
-const function get_next(ready: { [string]: Types.Toy }): Route?
+const function quest_targets(wealth_only: boolean): { [string]: boolean }
+	const targets: { [string]: boolean } = {}
+	if wealth_only or not StateConfig.quest_enabled or not (StateConfig.quest_toys or StateConfig.quest_memory_match) then
+		return targets
+	end
+	Quests.Refresh()
+	for _, quest in Quests.State.Priority do
+		if quest.Type == "Toy" and StateConfig.quest_toys and quest.Toy then
+			targets[quest.Toy] = true
+		elseif quest.Type == "Match" and StateConfig.quest_memory_match then
+			for name in toy_configs do
+				if name:find("Memory Match", 1, true) then targets[name] = true end
+			end
+		end
+	end
+	return targets
+end
+
+const function get_next(ready: { [string]: Types.Toy }, targets: { [string]: boolean }): Route?
 	const start_pos = State.Root.Position
 	local best: Route?
 	local best_cost = math.huge
+	local best_rank = -1
 
 	for name, toy in ready do
 		const glue = name == "Glue Dispenser"
@@ -149,20 +169,15 @@ const function get_next(ready: { [string]: Types.Toy }): Route?
 			end
 		end
 
-		if name == "Night Memory Match" then
-			return {
-				Name = name,
-				Waypoints = path,
-			}
-		end
-
-		if cost < best_cost then
+		const rank = (if targets[name] then 2 else 0) + (if name == "Night Memory Match" then 1 else 0)
+		if rank > best_rank or (rank == best_rank and cost < best_cost) then
 			const route: Route = {
 				Name = name,
 				Waypoints = if glue then nil else path,
 			}
 
 			best_cost = cost
+			best_rank = rank
 			best = route
 		end
 	end
@@ -178,8 +193,11 @@ Manager.Add("toys", function(context, rbc)
 		return true
 	end
 
+	const profile = Config.GetProfileVersion()
+	const character = State.Character
 	const data = Remotes.Cache()
 	const ready, cooldown = get_ready(data, wealth_only)
+	const targets = if next(ready) then quest_targets(wealth_only) else {}
 
 	while next(ready) and not context.Cancelled do
 		const in_cave = (State.Root.Position - Shops.GummyBearShop).Magnitude < 500
@@ -189,7 +207,7 @@ Manager.Add("toys", function(context, rbc)
 
 		const route: Route? = if in_cave and ready["Glue Dispenser"]
 			then { Name = "Glue Dispenser" }
-			else get_next(ready)
+			else get_next(ready, targets)
 
 		if not route then
 			break
@@ -199,8 +217,14 @@ Manager.Add("toys", function(context, rbc)
 		const name = route.Name
 		ready[name] = nil
 
-		if not Toys.DoToy(name, toy, route.Waypoints) then
-			if not context.Cancelled then
+		const function enabled(): boolean
+			return not context.Cancelled and StateConfig.autofarm and StateConfig.toys_enabled
+				and Config.Values[toy_configs[name]] == true and profile == Config.GetProfileVersion()
+				and character == State.Character
+		end
+		if not enabled() then return false end
+		if not Toys.DoToy(name, toy, route.Waypoints, enabled) then
+			if enabled() then
 				toy_failed(name)
 			end
 			return false
@@ -246,6 +270,7 @@ const function recheck()
 end
 
 Config.OnChange("printer_eggs", recheck)
+Config.OnProfileChange(function() refresh() end)
 Config.OnChange("windshrine_amount", recheck)
 
 Config.OnChange("windshrine_item", function(value, _, loaded)

@@ -38,7 +38,7 @@ const function already_maintained(): boolean
 	end
 
 	const start, combo = GetBuffInfo("Puffshroom Blessing")
-	return start ~= nil and combo == 100 and workspace:GetServerTimeNow() - start < BLESSING_REFRESH
+	return type(start) == "number" and combo == 100 and workspace:GetServerTimeNow() - start < BLESSING_REFRESH
 end
 
 --- "4:32" or "32s"

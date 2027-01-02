@@ -7,8 +7,9 @@ const icons: { read { read Name: string, read Icon: string } } = {
 	{ Name = "White Boost", Icon = "http://www.roblox.com/asset/?id=3877732821" },
 
 	{ Name = "Buzz Bomb", Icon = "rbxassetid://1442725244" },
-	{ Name = "Buzz Bomb+", Icon = "rbxassetid://1442725244" },
-	{ Name = "Red Bomb", Icon = "" }, --todo
+	-- Bomb variants are resolved from the live PollenBomb textures and icon tint.
+	{ Name = "Buzz Bomb+", Icon = "" },
+	{ Name = "Red Bomb", Icon = "" },
 	{ Name = "Red Bomb+", Icon = "" },
 	{ Name = "Blue Bomb", Icon = "" },
 	{ Name = "Blue Bomb+", Icon = "" },

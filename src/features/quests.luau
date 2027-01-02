@@ -31,6 +31,7 @@ export type QuestData = {
 }
 
 export type StateQuests = {
+	TokenGoals: { [string]: boolean },
 	List: { QuestData },
 	Priority: { QuestData },
 	Planters: { QuestData },
@@ -45,9 +46,10 @@ export type StateQuests = {
 }
 
 const REFRESH_INTERVAL = 0.25
-local last_refresh = 0
+local last_refresh = -math.huge
 
 const StateQuests: StateQuests = {
+	TokenGoals = {},
 	List = {},
 	Priority = {},
 	Planters = {},
@@ -88,6 +90,7 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 			return if StateConfig.quest_goo then "Goo" else nil
 		end
 	elseif task_info.Type == "Defeat Monsters" then
+		if type(task_info.MonsterType) ~= "string" then return nil end
 		if string.find(task_info.MonsterType, "Ant", 1, true) then
 			return StateConfig.quest_ants and "Ant" or nil
 		else
@@ -98,7 +101,7 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 			return "Duped"
 		elseif StateConfig.quest_rage_tokens and task_info.Tag == "Rage" then
 			return "Rage"
-		elseif StateConfig.quest_planters and task_info.Tag and string.find(task_info.Tag, "Planter", 1, true) then
+		elseif StateConfig.quest_planters and type(task_info.Tag) == "string" and string.find(task_info.Tag, "Planter", 1, true) then
 			return "Planter Tokens"
 		elseif task_info.Tag == "Snowflake" or task_info.Tag == "Snowflakes" then
 			return if StateConfig.quest_pollen then "Snowflake" else nil
@@ -152,8 +155,12 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 end
 
 const function is_current(quest: QuestData): boolean
+	-- Generic pollen progresses on any field, so it should never lock the route.
+	if quest.Type == "Farm" and not quest.Type2 then return false end
 	const current = StateQuests.Current
 	return current ~= nil and quest.Title == current.Title and quest.Description == current.Description
+		and quest.NPC == current.NPC and quest.Type == current.Type
+		and quest.Field == current.Field and quest.Color == current.Color
 end
 
 const function get_score(quest: QuestData): number
@@ -230,49 +237,63 @@ const function Refresh(force: boolean?)
 	table.clear(priority)
 	table.clear(planters)
 	table.clear(puffshrooms)
+	table.clear(StateQuests.TokenGoals)
 
+	if not data or not data.Quests or type(data.Quests.Active) ~= "table" then return end
 	for _, v in data.Quests.Active do
+		if type(v) ~= "table" or type(v.Name) ~= "string" then continue end
 		const quest_data = Remotes.QuestData[v.Name]
 
 		if
 			quest_data
-			and quest_data.NPC
+			and type(quest_data.NPC) == "string"
 			and not quest_data.Hidden
 			and (StateConfig.quest_xmas and quest_data.Theme == "Xmas" or quest_data.Theme ~= "Xmas")
 			and npc_enabled(quest_data.NPC, quest_data.Repeatable)
 		then
 			local tasks = quest_data.Tasks
-			const progress = Remotes.QuestProgress(tasks, data, v.StartValues, quest_data.Name)
-
 			if type(tasks) == "function" then
-				tasks = SecureCall(tasks, ReplicatedStorage.Quests, data)
+				const ok, resolved = pcall(SecureCall, tasks, ReplicatedStorage.Quests, data)
+				if not ok then continue end
+				tasks = resolved
 			end
 
 			if type(tasks) == "table" then
+				const ok, progress = pcall(Remotes.QuestProgress, tasks, data, v.StartValues)
+				if not ok or type(progress) ~= "table" then continue end
 				for i, task_prog in progress do
-					if task_prog[1] >= 1 then
+					if type(task_prog) ~= "table" or type(task_prog[1]) ~= "number"
+						or not (task_prog[1] >= 0 and task_prog[1] < 1) then
 						continue
 					end
 
 					const task_info = tasks[i]
+					if type(task_info) ~= "table" then continue end
+					if StateConfig.quest_pollen and task_info.Type == "Collect Tokens"
+						and (task_info.Tag == "Honey" or task_info.Tag == "Treat") and not task_info.Zone then
+						StateQuests.TokenGoals[task_info.Tag] = true
+						continue
+					end
 					const quest_type = get_quest_type(task_info)
 
 					if not quest_type then
 						continue
 					end
 
-				local description = task_info.Description or task_info.Desc
+					local description = task_info.Description or task_info.Desc
 					if type(description) == "function" then
-						description = SecureCall(description, ReplicatedStorage.Gui.QuestMenu.QuestMenuData, data)
+						const success, text = pcall(SecureCall, description, ReplicatedStorage.Gui.QuestMenu.QuestMenuData, data)
+						description = if success then text else nil
 					end
-				if type(description) ~= "string" then
-					description = task_info.Type
-				end
+					if type(description) ~= "string" then
+						description = task_info.Type
+					end
 
 					local display_name = quest_data.DisplayName
 					if display_name then
 						if type(display_name) == "function" then
-							display_name = SecureCall(display_name, ReplicatedStorage.Gui.QuestMenu.QuestMenuData, data)
+							const success, title = pcall(SecureCall, display_name, ReplicatedStorage.Gui.QuestMenu.QuestMenuData, data)
+							display_name = if success then title else quest_data.Name
 						end
 						if type(display_name) ~= "string" then
 							continue
@@ -302,18 +323,16 @@ const function Refresh(force: boolean?)
 						const is_zone = task_info.Zone and FieldNames[task_info.Zone] ~= nil
 						const color = task_info.Color
 
-					if task_info.Zone and not is_zone then
-						continue
-					end
-					if not is_zone and (not color or color == "Any") and (task_info.Tag or task_info.Tags or not FieldNames[StateConfig.field]) then
+						if task_info.Zone and not is_zone then
+							continue
+						end
+						if not is_zone and (not color or color == "Any") and (task_info.Tag or task_info.Tags or not FieldNames[StateConfig.field]) then
 							continue
 						end
 
-						local amount = task_info.Amount
-						if type(amount) == "function" then
-							amount = SecureCall(amount, ReplicatedStorage.Quests, data)
-						end
-						if type(amount) ~= "number" then
+						-- GetProgression resolves dynamic amounts and GetGoal tasks in this snapshot.
+						const amount = task_prog[3] or task_info.Amount
+						if type(amount) ~= "number" or not (amount > 0 and amount < math.huge) then
 							continue
 						end
 
@@ -323,12 +342,12 @@ const function Refresh(force: boolean?)
 						if is_zone then
 							quest.Type2 = "Field"
 							quest.Field = task_info.Zone
-					elseif color and color ~= "Any" then
+						elseif color and color ~= "Any" then
 							quest.Type2 = "Color"
 							quest.Color = color
-					else
-						quest.Type2 = "Field"
-						quest.Field = StateConfig.field
+						else
+							-- An unrestricted goal also progresses while farming a specific zone.
+							quest.Field = StateConfig.field
 						end
 
 						table.insert(list, quest)
@@ -441,7 +460,8 @@ const function Refresh(force: boolean?)
 end
 
 const function Reset()
-	last_refresh = 0
+	last_refresh = -math.huge
+	table.clear(StateQuests.TokenGoals)
 	StateQuests.Current = nil
 	table.clear(StateQuests.Tasks)
 end

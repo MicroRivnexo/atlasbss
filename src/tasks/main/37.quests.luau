@@ -17,11 +17,6 @@ const FindWinds = require("@s/features/winds")
 const PetalFields = require("@s/utils/constants/petal_fields")
 const TaskPrioTokens = require("@s/listeners/state").Items.TaskPrioTokens
 
-const field_fallbacks: { [string]: { string }? } = {
-	["Stump Field"] = { "Pine Tree Forest", "Bamboo Field" },
-	["Coconut Field"] = { "Spider Field" },
-}
-
 const function find_available(list: { string }?): string?
 	if list then
 		for _, field in list do
@@ -48,15 +43,13 @@ const function get_best_field(color: string): string?
 		return nil
 	end
 
-	if not FieldNames[field] then
-		field = list[#list]
+	if FieldNames[field] and table.find(list, field) and FieldAvailable(field) then
+		return field
 	end
-
-	if not field then
-		return nil
+	for i = #list, 1, -1 do
+		if FieldAvailable(list[i]) then return list[i] end
 	end
-
-	return if FieldAvailable(field) then field else find_available(field_fallbacks[field])
+	return nil
 end
 
 const function get_quest_field(quest: Types.QuestData): string?
@@ -171,7 +164,7 @@ PuffshroomsToggle()
 
 const function refresh()
 	last_logged_key = nil
-	if not StateConfig.quest_enabled and snowflake_quest_active then
+	if snowflake_quest_active then
 		snowflake_quest_active = false
 		TaskPrioTokens.Snowflake = nil
 	end
@@ -191,6 +184,25 @@ for _, name in
 		"quest_goo",
 		"quest_petals",
 		"quest_bear_priority",
+		"quest_beebear",
+		"quest_gummybear",
+		"quest_blackbear",
+		"quest_blackbear2",
+		"quest_motherbear",
+		"quest_pandabear",
+		"quest_sciencebear",
+		"quest_dapperbear",
+		"quest_onett",
+		"quest_spiritbear",
+		"quest_brownbear",
+		"quest_buckobee",
+		"quest_rileybee",
+		"quest_honeybee",
+		"quest_polarbear",
+		"quest_duped_tokens",
+		"quest_tools",
+		"quest_toys",
+		"quest_memory_match",
 	}
 do
 	Config.OnChange(name, refresh)
@@ -201,5 +213,6 @@ Config.OnChange("quest_enabled", function()
 	PuffshroomsToggle()
 end)
 
+if Config.OnProfileChange then Config.OnProfileChange(refresh) end
 refresh()
 return nil

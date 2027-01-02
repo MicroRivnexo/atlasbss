@@ -57,6 +57,29 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 		}, { Right = true }),
 	}),
 	UI.NavBar("Field Boosts", {
+		UI.Folder("x4 Maintainer", {
+			UI.Dropdown("Target Field", "x4_field", nil, "None", {
+				Field = true, Start = "None", Values = Field.List,
+			}),
+			UI.Dropdown("Allowed Sources", "x4_sources", {
+				"Field Booster", "Blue Field Booster", "Red Field Booster",
+				"Loaded Dice", "Smooth Dice", "Field Dice", "Glitter",
+			}, nil, { Multiple = true }),
+			UI.Slider("Start Renewal (seconds left)", "x4_window", 30, 180, 90),
+			UI.Switch("No Session Limits", "x4_no_limit", false, {
+				Tooltip = "Ignore per-session Dice/Glitter limits while x4 Maintainer is active. Still respects Allowed Sources and inventory.",
+			}),
+			UI.Slider("Loaded Dice Limit", "x4_loaded", 0, 100, 5, { ShowIf = { Id = "x4_no_limit", Value = false } }),
+			UI.Slider("Smooth Dice Limit", "x4_smooth", 0, 250, 15, { ShowIf = { Id = "x4_no_limit", Value = false } }),
+			UI.Slider("Field Dice Limit", "x4_normal", 0, 500, 30, { ShowIf = { Id = "x4_no_limit", Value = false } }),
+			UI.Slider("Glitter Limit", "x4_glitter", 0, 25, 2, { ShowIf = { Id = "x4_no_limit", Value = false } }),
+			UI.Label("Requires Autofarm. Pauses normal quests."),
+			UI.Button("Start x4", "x4_start"),
+			UI.Button("Stop x4", "x4_stop"),
+			UI.Label("x4 off", "x4_status"),
+			UI.Label("Used L/S/F/G: 0/0/0/0", "x4_used"),
+		}, { Enabled = true, Right = true }),
+
 		UI.Folder("Boosters", {
 			UI.Switch("Auto Boosters", "boosters_enabled", false),
 			UI.Switch(

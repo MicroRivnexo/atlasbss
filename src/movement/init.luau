@@ -224,7 +224,8 @@ const function FarmParticle<K, V>(
 	remove: boolean?,
 	collect: boolean?,
 	moving: boolean?,
-	cloud: boolean?
+	cloud: boolean?,
+	target_active: (() -> boolean)?
 ): boolean
 	const root = State.Root
 	const humanoid = State.Humanoid
@@ -233,14 +234,14 @@ const function FarmParticle<K, V>(
 	const start = os.clock()
 
 	local last, walking = root.Position, nil
-	local stuck = 0
+	local stuck, stuck_frames = 0, 0
 	local best_dist_sq = math.huge
 	local last_progress = start
 	local cloud_started: number? = nil
 
 	while true do
 		if Context.Cancelled or Context.Cancelled2 or State.Root ~= root or State.Humanoid ~= humanoid
-			or humanoid.Health <= 0 or bucket and id and not bucket[id] then
+			or humanoid.Health <= 0 or bucket and id and not bucket[id] or target_active and not target_active() then
 			return false
 		end
 
@@ -311,12 +312,14 @@ const function FarmParticle<K, V>(
 
 		if os.clock() - start > 0.2 and (root.Position - last).Magnitude < 0.1 then
 			stuck += dt
-			if stuck >= 0.65 then
+			-- Match WalkTo: a single stalled render frame is not a blocked path.
+			stuck_frames += 1
+			if stuck >= 0.65 and stuck_frames >= 6 then
 				return false
 			end
 		else
 			last = root.Position
-			stuck = 0
+			stuck, stuck_frames = 0, 0
 		end
 	end
 end

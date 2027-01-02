@@ -67,13 +67,50 @@ const function move_to_stacker(): boolean
 	return Movement.Move(platform.Position, "Sticker Stack")
 end
 
+const function is_sticker_stack_active(data: any, stack_mod: any?): (boolean, string?)
+	const tile = if Remotes.GetBuffTile then Remotes.GetBuffTile("Sticker Stack") else nil
+	if tile ~= nil then
+		const now = workspace:GetServerTimeNow()
+		const start = tile.TimerStart
+		const dur = tile.TimerDur
+		if
+			type(start) == "number"
+			and start == start
+			and type(dur) == "number"
+			and dur == dur
+			and dur > 0
+			and now >= start
+			and now - start >= dur
+		then
+			-- Buff tile has expired; still fall through to IsOffCooldown below.
+		else
+			return true, "Sticker Stack buff already active"
+		end
+	elseif Remotes.GetBuffInfo and Remotes.GetBuffInfo("Sticker Stack") ~= nil then
+		return true, "Sticker Stack buff already active"
+	end
+
+	if stack_mod and type(stack_mod.IsOffCooldown) == "function" then
+		const cd_ok, off_cd = pcall(SecureCall, stack_mod.IsOffCooldown, ReplicatedStorage.StickerStack, data)
+		if not cd_ok or type(off_cd) ~= "boolean" then
+			return true, "failed to verify Sticker Stack cooldown"
+		end
+		if not off_cd then
+			return true, "Sticker Stack is on cooldown"
+		end
+	end
+
+	return false, nil
+end
+
 const function can_continue_stack(
 	rev: number,
 	profile: string,
 	ctx: any,
 	is_tickets: boolean,
 	sticker_map_ref: { [string]: boolean? }?,
-	sticker_name: string?
+	sticker_name: string?,
+	stack_mod: any?
 ): boolean
 	if
 		not State.Active
@@ -89,6 +126,10 @@ const function can_continue_stack(
 	end
 
 	const fresh_data = Remotes.Cache() :: any
+	const stack_active = is_sticker_stack_active(fresh_data, stack_mod)
+	if stack_active then
+		return false
+	end
 	if is_tickets then
 		return StateConfig.stacker_tickets == true
 			and type(fresh_data.Eggs) == "table"
@@ -156,26 +197,32 @@ const function Stack(): boolean
 		return false
 	end
 
-	if Remotes.GetBuffInfo("Sticker Stacker") then
+	const data = Remotes.Cache() :: any
+	const console = assert(State.Console)
+	const mod_ok, stack_mod = pcall(get_sticker_stack_module)
+	const safe_mod = if mod_ok and stack_mod then stack_mod else nil
+
+	const stack_active, stack_reason = is_sticker_stack_active(data, safe_mod)
+	if stack_active then
+		if stack_reason and stack_reason ~= "Sticker Stack buff already active" then
+			console.Warn("Sticker Stacker skipped:", stack_reason)
+		end
 		return false
 	end
 
 	next_stack = os.clock() + STACK_COOLDOWN
-	const data = Remotes.Cache() :: any
-	const console = assert(State.Console)
 	const rev = stack_revision
 	const profile = State.ActiveConfig
 	const ctx = State.Context
 	const sticker_map_ref = StateConfig.stacker_stickers
 
 	if type(sticker_map_ref) == "table" and has_any_selected(sticker_map_ref) then
-		const mod_ok, stack_mod = pcall(get_sticker_stack_module)
 		local files_ok = false
 		local files: any = nil
-		if mod_ok and stack_mod then
-			files_ok, files = pcall(SecureCall, stack_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
+		if safe_mod then
+			files_ok, files = pcall(SecureCall, safe_mod.GetDonatableStickerFiles, ReplicatedStorage.StickerStack, data)
 		end
-		if not mod_ok or not stack_mod or not files_ok or type(files) ~= "table" then
+		if not safe_mod or not files_ok or type(files) ~= "table" then
 			console.Warn("Sticker Stacker skipped: failed to read donatable sticker list")
 			return false
 		end
@@ -211,7 +258,7 @@ const function Stack(): boolean
 					if not move_to_stacker() then
 						return false
 					end
-					if not can_continue_stack(rev, profile, ctx, false, sticker_map_ref, type_name) then
+					if not can_continue_stack(rev, profile, ctx, false, sticker_map_ref, type_name, safe_mod) then
 						return false
 					end
 					const re_name_ok, fresh_name = pcall(SecureCall, file.GetTypeName, ReplicatedStorage.StickerStack, file)
@@ -225,7 +272,7 @@ const function Stack(): boolean
 					end
 					const re_files_ok, fresh_files = pcall(
 						SecureCall,
-						stack_mod.GetDonatableStickerFiles,
+						safe_mod.GetDonatableStickerFiles,
 						ReplicatedStorage.StickerStack,
 						Remotes.Cache() :: any
 					)
@@ -247,11 +294,11 @@ const function Stack(): boolean
 		end
 	end
 
-	if can_continue_stack(rev, profile, ctx, true) then
+	if can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
 		if not move_to_stacker() then
 			return false
 		end
-		if not can_continue_stack(rev, profile, ctx, true) then
+		if not can_continue_stack(rev, profile, ctx, true, nil, nil, safe_mod) then
 			return false
 		end
 		console.Status(nil, "Activating Sticker Stacker (Tickets)")

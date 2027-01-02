@@ -1,5 +1,6 @@
 const Types = require("@s/types")
 const Manager = require("@s/core/manager")
+const State = require("@s/state")
 const StateConfig = require("@s/core/config").State
 const Player = require("@s/services").LocalPlayer
 
@@ -22,6 +23,7 @@ const CancelTask2 = Manager.CancelTask2
 
 const Showers = Items.Shower
 const Lobs = Items.Lob
+const LobTracker = require("@s/features/lobs")
 const Bubbles = Items.Bubble
 const CogSaws = Items.CogSaw
 const Flames = Items.Flame
@@ -132,23 +134,9 @@ const function on_event(name: string, t: unknown): ...unknown
 	elseif name == "Lob" then
 		const data = t :: Types.LobEventData
 
-		if data.Caught then
-			Lobs[data.Caught] = nil
-		elseif StateConfig.lobs and not data.Bounce and data.ID and data.Start and data.Goal and data.Icon then
-			const now = workspace:GetServerTimeNow()
-			const start_time = data.StartTime or now
-
-			Lobs[data.ID] = {
-				End = clock() + (start_time + (data.FlightTime or 2) - now),
-				Icon = data.Icon,
-				Pos = data.Goal,
-			}
-
-			EnabledTasks.lobs = true
-			if FindField(data.Goal) == State.FieldName then
-				CancelTask2("lobs")
-			end
-		end
+		const interrupt = LobTracker.Update(Lobs, data)
+		EnabledTasks.lobs = if next(Lobs) then true else nil
+		if interrupt then CancelTask2("lobs") end
 
 		if is_hidden("Lobs") then
 			return
@@ -394,6 +382,22 @@ const function on_event(name: string, t: unknown): ...unknown
 			return
 		end
 	elseif name == "StarSaw" then
+		if type(t) == "table" then
+			const data = t :: any
+			const root = State.Root
+			const pos = if typeof(data.Pos) == "Vector3"
+				then data.Pos
+				elseif typeof(data.Position) == "Vector3" then data.Position
+				else nil
+			const is_mine = if data.Player ~= nil
+				then data.Player == require("@s/services").LocalPlayer
+				elseif pos ~= nil and root ~= nil then (pos - root.Position).Magnitude <= 25
+				else (State.StarSawStingerCount or 0) >= 2
+			if is_mine then
+				State.StarSawActiveUntil = os.clock() + 30
+				State.StarSawStingerCount = 0
+			end
+		end
 		if is_hidden("Star Saw") then
 			return
 		end

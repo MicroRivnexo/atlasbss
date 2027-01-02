@@ -47,8 +47,17 @@ Manager.Add("prioritytoken", function(context)
 			end
 
 			const token = TokensIdMap[i]
-			if token and token.End - now - 0.5 < math.sqrt(distance) / speed then
-				continue
+			if token then
+				if token.End <= now then
+					TokensIdMap[i] = nil
+					token.Bucket1[i] = nil
+					if token.Bucket2 then token.Bucket2[i] = nil end
+					continue
+				end
+				const dist = math.sqrt(distance)
+				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					continue
+				end
 			end
 
 			id_bucket = bucket_sticker
@@ -83,8 +92,17 @@ Manager.Add("prioritytoken", function(context)
 			end
 
 			const token = TokensIdMap[i]
-			if token and token.End - now - 0.5 < math.sqrt(distance) / speed then
-				continue
+			if token then
+				if token.End <= now then
+					TokensIdMap[i] = nil
+					token.Bucket1[i] = nil
+					if token.Bucket2 then token.Bucket2[i] = nil end
+					continue
+				end
+				const dist = math.sqrt(distance)
+				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					continue
+				end
 			end
 
 			id_bucket = bucket_prio
@@ -116,8 +134,12 @@ Manager.Add("prioritytoken", function(context)
 			end
 
 			const tile = GetBuffTile(data.Name)
-			const time_left = if tile then (tile.TimerDur - (server_time - tile.TimerStart)) else 0
-			const time_left_p = if tile then (time_left / tile.TimerDur) else 0
+			local time_left = 0
+			local time_left_p = 0
+			if tile and type(tile.TimerDur) == "number" and tile.TimerDur > 0 and type(tile.TimerStart) == "number" then
+				time_left = tile.TimerDur - (server_time - tile.TimerStart)
+				time_left_p = time_left / tile.TimerDur
+			end
 
 			if
 				time_left > 4
@@ -130,8 +152,17 @@ Manager.Add("prioritytoken", function(context)
 			end
 
 			const token = TokensIdMap[i]
-			if token and token.End - now - 0.5 < math.sqrt(distance) / speed then
-				continue
+			if token then
+				if token.End <= now then
+					TokensIdMap[i] = nil
+					token.Bucket1[i] = nil
+					if token.Bucket2 then token.Bucket2[i] = nil end
+					continue
+				end
+				const dist = math.sqrt(distance)
+				if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+					continue
+				end
 			end
 
 			nearest_time = time_left_p

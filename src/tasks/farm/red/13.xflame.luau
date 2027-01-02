@@ -60,7 +60,8 @@ Manager.Add("xflame", function(context)
 					const dz = pos.Z - start_pos.Z
 					const distance = dx * dx + dz * dz
 
-					if instance.End - os.clock() - 0.5 < math.sqrt(distance) / speed then
+					const dist = math.sqrt(distance)
+					if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
 						continue
 					end
 

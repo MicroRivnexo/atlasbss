@@ -36,6 +36,8 @@ export type SessionState = {
 	dialog_started_at: number?,
 	dialog_last_click: number?,
 	convert_arrived: boolean,
+	convert_round: number?,
+	convert_retry_at: number?,
 	convert_low_pollen: number?,
 	convert_last_progress: number?,
 	convert_cooldown_until: number?,
@@ -219,6 +221,8 @@ function Session.Start(cfg: any, profile: string?, profile_version: number?, dat
 	state.dialog_started_at = nil
 	state.dialog_last_click = nil
 	state.convert_arrived = false
+	state.convert_round = nil
+	state.convert_retry_at = nil
 	state.convert_low_pollen = nil
 	state.convert_last_progress = nil
 	state.convert_cooldown_until = nil
@@ -243,6 +247,8 @@ function Session.Stop(reason: string?)
 	state.dialog_started_at = nil
 	state.dialog_last_click = nil
 	state.convert_arrived = false
+	state.convert_round = nil
+	state.convert_retry_at = nil
 	state.convert_low_pollen = nil
 	state.convert_last_progress = nil
 	state.convert_cooldown_until = nil

@@ -84,7 +84,12 @@ end
 
 const function GetNectarHours(nectar: string): number
 	const tile = Remotes.GetBuffTile(`{nectar} Nectar`)
-	if not tile then
+	if
+		not tile
+		or type(tile.TimerDur) ~= "number"
+		or tile.TimerDur <= 0
+		or type(tile.TimerStart) ~= "number"
+	then
 		return 0
 	end
 

@@ -66,27 +66,28 @@ const function get_quest_title(name: string): string
 	return if type(display_name) == "string" then display_name else name
 end
 
-const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (string?, string?)
+const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (string?, string?, number?)
 	const index, phase = Remotes.GetNextEventPhase(npc.Name, data)
-	const event = if index then npc.Events[index] else nil
+	const event = if index and npc.Events then npc.Events[index] else nil
 
 	if event and (phase == "Start" or phase == "Finish") then
 		if event.Type == "Single Quest" then
-			return phase, get_quest_title(event.Quest)
+			return phase, event.Quest, index
 		elseif event.Type == "Repeat Quest" then
-			return phase, nil
+			return phase, nil, index
 		end
 	end
 
 	const override, override_phase = Remotes.ResolveOverrideEvent(npc.Name)
 	if override and override.Type == "Single Quest" and (override_phase == "Start" or override_phase == "Finish") then
-		return override_phase, get_quest_title(override.Quest)
+		return override_phase, override.Quest, nil
 	end
 
-	return nil, nil
+	return nil, nil, nil
 end
 
-const function claim(name: string, npc: Types.Npc, phase: string, title: string?): boolean
+-- nil means the route became stale, not a failed interaction.
+const function claim(name: string, npc: Types.Npc, phase: string, quest: string?, index: number?): boolean?
 	const model = npc.Model
 	const platform = if model then model:FindFirstChild("Platform") else nil
 
@@ -95,10 +96,23 @@ const function claim(name: string, npc: Types.Npc, phase: string, title: string?
 	end
 
 	const console = assert(State.Console)
+	const title = if quest then get_quest_title(quest) else nil
+	const profile = Config.GetProfileVersion()
+	const character = State.Character
 	console.Status(nil, if phase == "Start" then "Starting" else "Claiming", title or "quest", "from", name)
 
-	if not Move(platform.Position, name) then
-		return false
+	const arrived = Move(platform.Position, name)
+	if Context.Cancelled or Dialog.Visible or not StateConfig.autofarm or not StateConfig.quest_claim[name]
+		or profile ~= Config.GetProfileVersion() or character ~= State.Character
+		or find_npc(name) ~= npc or npc.Model ~= model or model:FindFirstChild("Platform") ~= platform then
+		return nil
+	end
+	if not arrived then return false end
+	const data = Remotes.Cache()
+	const current_phase, current_quest, current_index = get_ready_quest(npc, data)
+	if current_phase ~= phase or current_quest ~= quest or current_index ~= index or not is_unlocked(name, data)
+		or Context.Cancelled or Dialog.Visible or profile ~= Config.GetProfileVersion() then
+		return nil
 	end
 
 	Remotes.Button("NPCs", nil, Player, model)
@@ -106,8 +120,8 @@ const function claim(name: string, npc: Types.Npc, phase: string, title: string?
 		return not Context.Cancelled and not Dialog.Visible
 	end, 4)
 
-	if Context.Cancelled then
-		return false
+	if Context.Cancelled or profile ~= Config.GetProfileVersion() then
+		return nil
 	end
 
 	if not Dialog.Visible then
@@ -120,14 +134,14 @@ const function claim(name: string, npc: Types.Npc, phase: string, title: string?
 end
 
 Manager.Add("claim_quests", function(context)
-	if os.clock() < next_check then
+	if os.clock() < next_check or context.Cancelled or Dialog.Visible or not StateConfig.autofarm then
 		return true
 	end
 
 	const data = Remotes.Cache()
 
-	for name in StateConfig.quest_claim do
-		if os.clock() < (retry_at[name] or 0) or not is_unlocked(name, data) then
+	for name, selected in StateConfig.quest_claim do
+		if not selected or os.clock() < (retry_at[name] or 0) or not is_unlocked(name, data) then
 			continue
 		end
 
@@ -136,11 +150,10 @@ Manager.Add("claim_quests", function(context)
 			continue
 		end
 
-		const phase, title = get_ready_quest(npc, data)
+		const phase, quest, index = get_ready_quest(npc, data)
 		if phase then
-			if not claim(name, npc, phase, title) and not Context.Cancelled then
-				retry_at[name] = os.clock() + RETRY_COOLDOWN
-			end
+			const result = claim(name, npc, phase, quest, index)
+			retry_at[name] = os.clock() + (if result == false then RETRY_COOLDOWN else CHECK_INTERVAL)
 
 			-- menus task will handle it
 			return false
@@ -159,5 +172,6 @@ end
 
 refresh()
 Config.OnChange("quest_claim", refresh)
+Config.OnProfileChange(refresh)
 
 return nil

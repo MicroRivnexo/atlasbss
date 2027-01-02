@@ -55,7 +55,7 @@ Manager.Add("xflamelineup", function(context)
 	local nearest, nearestd
 
 	for i, instance in Bucket do
-		if instance.Field ~= field then
+		if instance.Touched or instance.Field ~= field or Items.PreciseCollected[i] then
 			continue
 		end
 
@@ -66,7 +66,7 @@ Manager.Add("xflamelineup", function(context)
 
 		const travel = Vector3.new(pos.X - start_pos.X, 0, pos.Z - start_pos.Z).Magnitude
 
-		if instance.End - os.clock() - 0.5 < travel / speed then
+		if speed <= 0 or instance.End <= os.clock() or (travel > 6 and instance.End - os.clock() - 0.35 < (travel - 6) / speed) then
 			continue
 		end
 

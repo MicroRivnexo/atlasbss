@@ -61,8 +61,17 @@ const function get_token(
 
 			if skip_overlap or CheckOverlap(pos) then
 				const token = TokensIdMap[i]
-				if token and token.End - now - 0.5 < math.sqrt(distance) / speed then
-					continue
+				if token then
+					if token.End <= now then
+						TokensIdMap[i] = nil
+						token.Bucket1[i] = nil
+						if token.Bucket2 then token.Bucket2[i] = nil end
+						continue
+					end
+					const dist = math.sqrt(distance)
+					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+						continue
+					end
 				end
 
 				id_bucket = bucket
@@ -110,8 +119,17 @@ const function get_token(
 				end
 
 				const token = TokensIdMap[i]
-				if token and token.End - now - 0.5 < math.sqrt(distance) / speed then
-					continue
+				if token then
+					if token.End <= now then
+						TokensIdMap[i] = nil
+						token.Bucket1[i] = nil
+						if token.Bucket2 then token.Bucket2[i] = nil end
+						continue
+					end
+					const dist = math.sqrt(distance)
+					if speed <= 0 or (dist > 4 and token.End - now - 0.35 < (dist - 4) / speed) then
+						continue
+					end
 				end
 
 				id_bucket = bucket

@@ -11,6 +11,7 @@ require("@s/tasks/tabs/10.config")
 -- main
 require("@s/tasks/main/2.menus")
 require("@s/tasks/main/9.party_cake")
+require("@s/tasks/main/10.x4")
 require("@s/tasks/main/11.anomalies")
 require("@s/tasks/main/12.crab")
 require("@s/tasks/main/13.sprouts")

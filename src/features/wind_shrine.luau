@@ -31,8 +31,9 @@ const function FindItem(): (string?, string?)
 end
 
 const function time_left(data: Types.ClientStatCache): number
-	const last = data.SystemTimes.WindShrine
-	return if last then math.max(3600 - (workspace:GetServerTimeNow() - last), 0) else 0
+	const sys = if type(data) == "table" then data.SystemTimes else nil
+	const last = if type(sys) == "table" then sys.WindShrine else nil
+	return if type(last) == "number" then math.max(3600 - (workspace:GetServerTimeNow() - last), 0) else 0
 end
 
 const function GetCooldown(data: Types.ClientStatCache): number
@@ -43,7 +44,8 @@ const function GetCooldown(data: Types.ClientStatCache): number
 
 	const item = FindItem()
 	const amount = math.floor(StateConfig.windshrine_amount)
-	const can_donate = item and amount >= 1 and (data.Eggs[item] or 0) >= amount
+	const eggs = if type(data) == "table" then data.Eggs else nil
+	const can_donate = item and amount >= 1 and type(eggs) == "table" and (eggs[item] or 0) >= amount
 	return if can_donate then 0 else 30
 end
 
@@ -51,9 +53,24 @@ const function Donate(): boolean
 	const console = assert(State.Console)
 	const item, display_name = FindItem()
 	const amount = math.floor(StateConfig.windshrine_amount)
+	const fresh = Remotes.Cache()
+	const eggs = if type(fresh) == "table" then fresh.Eggs else nil
+	if
+		State.Active == false
+		or not StateConfig.autofarm
+		or not StateConfig.windshrine
+		or Context.Cancelled
+		or not item
+		or amount < 1
+		or time_left(fresh) > 0
+		or type(eggs) ~= "table"
+		or (eggs[item] or 0) < amount
+	then
+		return false
+	end
 
 	console.Status(nil, "Donating", amount, display_name, "to Wind Shrine")
-	Remotes.Event.WindShrineDonation(assert(item), amount)
+	Remotes.Event.WindShrineDonation(item, amount)
 	Remotes.Event.WindShrineTrigger()
 
 	return WaitWhile(function()

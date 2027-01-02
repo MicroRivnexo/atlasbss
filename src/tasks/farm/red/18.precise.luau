@@ -28,6 +28,7 @@ Manager.Add("precise", function(context)
 	end
 
 	local convert = StateConfig.convert_precise_stand
+		and Capacity.Value > 0
 		and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
 
 	local id = data.ID
@@ -60,6 +61,7 @@ Manager.Add("precise", function(context)
 			end
 
 			convert = StateConfig.convert_precise_stand
+				and Capacity.Value > 0
 				and Pollen.Value / Capacity.Value * 100 >= StateConfig.convert_precise_stand_at
 
 			Collected[id] = true
@@ -106,7 +108,8 @@ Manager.Add("precise", function(context)
 					const dz = instance.Position.Z - root.Position.Z
 					const distance = dx * dx + dz * dz
 
-					if instance.End - os.clock() - 0.5 < math.sqrt(distance) / speed then
+					const dist = math.sqrt(distance)
+					if speed <= 0 or instance.End <= os.clock() or (dist > 6 and instance.End - os.clock() - 0.35 < (dist - 6) / speed) then
 						continue
 					end
 

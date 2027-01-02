@@ -14,41 +14,57 @@ const Items = StateHooks.Items
 const Fields = Items.Field
 const TokensIdMap = Items.TokensIdMap
 const TaskPrioTokens = Items.TaskPrioTokens
+const TokenGoals = require("@s/features/quests").State.TokenGoals
+
+const function asset_id(icon: unknown): string?
+	if type(icon) ~= "string" then
+		return nil
+	end
+	return string.match(icon, "%d+")
+end
 
 const token_names: { [string]: string? } = {}
 for _, list in { AbilityTokens, PriorityTokens.Ability, PriorityTokens.Loot, PriorityTokens.Treats } do
 	for _, token in list do
-		token_names[`rbxassetid://{token.Icon}`] = token.Name
-		token_names[`http://www.roblox.com/asset/?id={token.Icon}`] = token.Name
+		const id = asset_id(token.Icon)
+		if id then
+			token_names[id] = token.Name
+		end
 	end
 end
 
 const icon_to_morph: { [string]: boolean? } = {}
 for _, icon in BearMorphIcons do
-	icon_to_morph[icon] = true
+	const id = asset_id(icon)
+	if id then
+		icon_to_morph[id] = true
+	end
 end
 
 const item_icons: { [string]: boolean? } = {}
 for _, decal in require("@s/services").ReplicatedStorage.EggTypes:GetChildren() do
 	if decal:IsA("Decal") then
-		item_icons[decal.Texture] = true
+		const id = asset_id(decal.Texture)
+		if id then
+			item_icons[id] = true
+		end
 	end
 end
 
 const buff_tokens: { read [string]: string? } = {
-	["rbxassetid://1629649299"] = "Focus",
-	["rbxassetid://1472256444"] = "Baby Love",
-	["rbxassetid://4097473201"] = "Dark Heat",
-	["http://www.roblox.com/asset/?id=253828517"] = "Melody",
-	["http://www.roblox.com/asset/?id=4528208186"] = "Flame Fuel",
-	["rbxassetid://8173559749"] = "Precision",
-	["rbxassetid://1442859163"] = "Red Boost",
-	["rbxassetid://1442863423"] = "Blue Boost",
+	["1629649299"] = "Focus",
+	["1472256444"] = "Baby Love",
+	["4097473201"] = "Dark Heat",
+	["253828517"] = "Melody",
+	["4528208186"] = "Flame Fuel",
+	["8173559749"] = "Precision",
+	["1442859163"] = "Red Boost",
+	["1442863423"] = "Blue Boost",
 }
 
-const HONEY = "rbxassetid://1472135114"
-const TREAT = "rbxassetid://2028574353"
-const TOKEN_LINK = "rbxassetid://1629547638"
+const HONEY_ID = "1472135114"
+const TREAT_ID = "2028574353"
+const TOKEN_LINK_ID = "1629547638"
 
 const Events = require("@s/remotes").Events
 const func = getconnections(Events.CollectibleEvent.OnClientEvent)[1].Function
@@ -68,22 +84,25 @@ const function on_event(name: string, t: unknown): ...unknown
 		const field_bucket = Fields[field]
 
 		if field_bucket then
+			const icon_id = asset_id(icon)
 			local bucket1: { [number]: any } = field_bucket.Token
 			local bucket2: { [number]: any }?
 			local value: any = pos
 
-			if icon == HONEY or icon == TREAT then
-				bucket1 = field_bucket.TreatToken
-			elseif icon == TOKEN_LINK then
+			if icon_id == HONEY_ID or icon_id == TREAT_ID then
+				const goal = if icon_id == HONEY_ID then "Honey" else "Treat"
+				bucket1 = if StateConfig.quest_enabled and StateConfig.quest_pollen and TokenGoals[goal]
+					then field_bucket.PriorityToken else field_bucket.TreatToken
+			elseif icon_id == TOKEN_LINK_ID then
 				bucket1 = field_bucket.TokenLink
 			elseif rainbow then
 				bucket1 = field_bucket.PriorityToken
 				bucket2 = field_bucket.Sticker
-			elseif icon_to_morph[icon] then
+			elseif icon_id and icon_to_morph[icon_id] then
 				bucket1 = field_bucket.PriorityToken
 			else
-				const buff_name = buff_tokens[icon]
-				local token_name = token_names[icon]
+				const buff_name = if icon_id then buff_tokens[icon_id] else nil
+				local token_name = if icon_id then token_names[icon_id] else nil
 
 				if token_name and (StateConfig.priority_tokens[token_name] or TaskPrioTokens[token_name]) then
 					bucket1 = field_bucket.PriorityToken
@@ -92,7 +111,7 @@ const function on_event(name: string, t: unknown): ...unknown
 					value = { Pos = pos, Name = buff_name }
 				end
 
-				if item_icons[icon] then
+				if icon_id and item_icons[icon_id] then
 					bucket2 = field_bucket.ItemToken
 				end
 			end
@@ -109,7 +128,7 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 		end
 
-		if not StateConfig.hide_tokens or StateConfig.hide_honey_tokens and icon ~= HONEY then
+		if not StateConfig.hide_tokens or StateConfig.hide_honey_tokens and asset_id(icon) ~= HONEY_ID then
 			return original(name, data)
 		end
 	elseif name == "Collect" then

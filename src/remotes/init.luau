@@ -171,17 +171,16 @@ end
 const function QuestProgress(
 	tasks: index<Types.Quest, "Tasks">,
 	data: Types.ClientStatCache,
-	start_values: { number },
-	name: string
+	start_values: { number }?
 ): { [number]: { number } }
+	-- GetProgression may update its start values and signal completion if given a quest name.
 	return SecureCall(
 		Quests.GetProgression,
 		ReplicatedStorage.Quests,
-		Quests.GetProgression,
+		Quests,
 		tasks,
 		data,
-		start_values,
-		name
+		if start_values then table.clone(start_values) else nil
 	)
 end
 

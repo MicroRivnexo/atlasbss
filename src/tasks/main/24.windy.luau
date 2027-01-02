@@ -50,14 +50,24 @@ const function pick_windy(): (Instance?, BasePart?, string?, number)
 end
 
 const function maybe_donate_cloud_vial()
-	if not StateConfig.vials_donate or os.clock() < next_vial_check then
+	if
+		not StateConfig.vials_donate
+		or not State.Active
+		or not StateConfig.autofarm
+		or Context.Cancelled
+		or State.Humanoid.Health <= 0
+		or os.clock() < next_vial_check
+	then
 		return
 	end
 
 	next_vial_check = os.clock() + 30
 	const data = Remotes.Cache()
+	if type(data) ~= "table" or type(data.SystemTimes) ~= "table" or type(data.Eggs) ~= "table" then
+		return
+	end
 	const last = data.SystemTimes.WindShrine
-	if last and workspace:GetServerTimeNow() - last < 3600 then
+	if type(last) == "number" and workspace:GetServerTimeNow() - last < 3600 then
 		return
 	end
 

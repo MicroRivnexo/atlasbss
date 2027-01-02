@@ -469,9 +469,9 @@ const function find_rbc_mob_target(wantType: string): (string?, Vector3?)
 	return nil, nil
 end
 
-const function pick_round_field(route: any): string
-	if route.field and Field.FieldNames[route.field] and FieldAvailable(route.field) then
-		return route.field
+const function pick_round_field(route: any): string?
+	if route.field then
+		return if Field.FieldNames[route.field] and FieldAvailable(route.field) then route.field else nil
 	end
 	if route.color then
 		const ckey = "rbc_best_" .. string.lower(route.color) .. "_field"
@@ -487,6 +487,7 @@ const function pick_round_field(route: any): string
 			for i = #fields, 1, -1 do
 				if FieldAvailable(fields[i]) then return fields[i] end
 			end
+			return nil
 		end
 	end
 	const preset = RBC.preset(StateConfig)
@@ -497,7 +498,7 @@ const function pick_round_field(route: any): string
 	if StateConfig.field and FieldAvailable(StateConfig.field) then
 		return StateConfig.field
 	end
-	return State.FieldName or StateConfig.field
+	return if State.FieldName and FieldAvailable(State.FieldName) then State.FieldName else nil
 end
 
 const function get_bee_files(options: any, honeycomb: any): any
@@ -839,27 +840,63 @@ end
 
 local convert_last_press = -math.huge
 
-const function safe_convert(round: number?): boolean
+const function reset_conversion()
+	const st = Session.Get()
+	st.convert_arrived = false
+	st.convert_low_pollen = nil
+	st.convert_last_progress = nil
+	st.convert_round = nil
+	st.convert_retry_at = nil
+	convert_last_press = -math.huge
+end
+
+const function safe_convert(round: number?, roundQuest: any?): boolean
 	const hive = Player.Honeycomb.Value
 	if not hive then
 		log_status("Waiting for claimed hive")
 		return true
 	end
 	const st = Session.Get()
-	const now = os.clock()
-	if st.convert_cooldown_until and st.convert_cooldown_round == round and now < st.convert_cooldown_until then
+	if st.convert_cooldown_until and st.convert_cooldown_round == round and os.clock() < st.convert_cooldown_until then
 		return false
 	end
+	if Player.CoreStats.Pollen.Value <= 0 then
+		reset_conversion()
+		return false
+	end
+	if Remotes.IsPlayerFrozen and Remotes.IsPlayerFrozen() then return true end
+	if st.convert_round == round and st.convert_retry_at and os.clock() < st.convert_retry_at then
+		return true
+	end
+	st.convert_retry_at = nil
+	log_status("Converting pollen at hive (no side items)")
+	if not Move(Player.SpawnPos.Value.Position, "Hive") then
+		reset_conversion()
+		if session_valid() then
+			st.convert_round = round
+			st.convert_retry_at = os.clock() + 2
+			log_status("Hive approach interrupted. Retrying in 2s")
+		end
+		return true
+	end
+	const fresh = get_active_challenge(Remotes.Cache())
+	if not session_valid() or Player.Honeycomb.Value ~= hive or not hive.Platform.Value
+		or (Remotes.IsPlayerFrozen and Remotes.IsPlayerFrozen())
+		or (round and (not fresh or fresh.Round ~= round or fresh.ActiveQuest ~= roundQuest or not RBC.running(fresh)))
+		or (not round and fresh and RBC.running(fresh)) then
+		reset_conversion()
+		return true
+	end
+	-- Measure drainage from arrival, excluding the initial walk to the hive.
+	const now = os.clock()
 	const pollen = Player.CoreStats.Pollen.Value
 	if pollen <= 0 then
-		st.convert_arrived = false
-		st.convert_low_pollen = nil
-		st.convert_last_progress = nil
-		convert_last_press = -math.huge
-		return false
+		reset_conversion()
+		return true
 	end
-	if not st.convert_arrived then
+	if not st.convert_arrived or st.convert_round ~= round then
 		st.convert_arrived = true
+		st.convert_round = round
 		st.convert_low_pollen = pollen
 		st.convert_last_progress = now
 		convert_last_press = -math.huge
@@ -868,28 +905,13 @@ const function safe_convert(round: number?): boolean
 			st.convert_low_pollen = pollen
 			st.convert_last_progress = now
 		elseif st.convert_last_progress and now - st.convert_last_progress >= CONVERT_STALL_TIMEOUT then
-			st.convert_arrived = false
-			st.convert_low_pollen = nil
-			st.convert_last_progress = nil
-			convert_last_press = -math.huge
+			reset_conversion()
 			st.convert_cooldown_until = now + 30
 			st.convert_cooldown_round = round
 			log_status("Convert stalled at hive; returning to field")
 			return false
 		end
 	end
-	if Remotes.IsPlayerFrozen and Remotes.IsPlayerFrozen() then
-		return true
-	end
-	log_status("Converting pollen at hive (no side items)")
-	if not Move(Player.SpawnPos.Value.Position, "Hive") then
-		return false
-	end
-	if not session_valid() or Player.Honeycomb.Value ~= hive or Player.CoreStats.Pollen.Value <= 0 then
-		return true
-	end
-	const fresh = get_active_challenge(Remotes.Cache())
-	if round and (not fresh or fresh.Round ~= round or not RBC.running(fresh)) then return true end
 	const phase = hive.Phase
 	const platform = hive.Platform.Value
 	if phase and phase.Value == "Idle" and platform then
@@ -1244,12 +1266,16 @@ const function run_party_cake(): boolean
 		end
 		const capacity = Player.CoreStats.Capacity.Value
 		const pollen = Player.CoreStats.Pollen.Value
-		if pollen > 0 and (st.convert_arrived or (capacity > 0 and pollen >= capacity * 0.95)) then
+		if pollen > 0 and ((st.convert_arrived and st.convert_round == nil) or (capacity > 0 and pollen >= capacity * 0.95)) then
 			if safe_convert(nil) then return false end
-		elseif pollen <= 0 then
-			st.convert_arrived = false
+		else
+			reset_conversion()
 		end
 		const target = pick_round_field({ field = nil, color = nil })
+		if not target then
+			log_status("Waiting for an available Goo field")
+			return false
+		end
 		const useGum = Session.CanSpendGumdrop() and type(data.Eggs) == "table" and type(data.Eggs.Gumdrops) == "number" and data.Eggs.Gumdrops > 0
 		run_cake_farm(
 			data,
@@ -1549,24 +1575,37 @@ const function run_party_cake(): boolean
 		const pollenVal = Player.CoreStats.Pollen.Value
 		const capVal = Player.CoreStats.Capacity.Value
 		const bagFull = capVal > 0 and pollenVal >= capVal * 0.95
-		const needConvert = if not route.convert
-			then bagFull
-			elseif st.convert_arrived then pollenVal > 0
+		const needConvert = if st.convert_arrived and st.convert_round == active.Round then pollenVal > 0
+			elseif not route.convert then bagFull
 			elseif route.remaining ~= nil then pollenVal > 0 and pollenVal >= math.min(route.remaining, if capVal > 0 then capVal * 0.9 else route.remaining)
 			elseif route.field ~= nil then bagFull
 			else pollenVal >= math.max(100, if capVal > 0 then math.min(capVal * 0.15, 5000000) else 100)
 		if needConvert then
-			if safe_convert(active.Round) then
+			if safe_convert(active.Round, roundQuest) then
 				return false
 			end
 		else
-			st.convert_arrived = false
-			st.convert_low_pollen = nil
-			st.convert_last_progress = nil
+			reset_conversion()
 		end
 
-		const target = pick_round_field(route)
-		run_cake_farm(data, target, route.goo == true, now, `Round {active.Round}: farming {target}`)
+		local target = pick_round_field(route)
+		local needsGoo = route.goo == true
+		if not target then
+			-- A blocked zone must not stall other incomplete field goals in this round.
+			for i, objective in ipairs(rTasks) do
+				if rProg[i][1] >= 1 or (not objective.Zone and not objective.Color) then continue end
+				target = pick_round_field({ field = objective.Zone, color = objective.Color })
+				if target then
+					needsGoo = objective.Type == "Collect Goo"
+					break
+				end
+			end
+		end
+		if not target then
+			log_status(`Round {active.Round}: waiting for {route.field or route.color or "an available field"}`)
+			return false
+		end
+		run_cake_farm(data, target, needsGoo, now, `Round {active.Round}: farming {target}`)
 		return false
 	end
 

@@ -78,6 +78,10 @@ const function Equip(item: string, silent: boolean?): boolean
 		end
 	end
 
+	if Context.Cancelled or Context.Cancelled2 then
+		return false
+	end
+
 	const data: Types.EquipData = {
 		Type = item,
 		Category = if mask then "Accessory" else "Collector",

@@ -21,4 +21,5 @@ end
 refresh()
 Config.OnChange("convert_honey_mask", refresh)
 Config.OnChange("convert_honey_mask_wreath", refresh)
+Config.OnChange("convert_default_mask", refresh)
 return nil

@@ -77,6 +77,26 @@ const function try_buy_pass(): boolean
 	end
 
 	task.wait(0.4)
+	const fresh = Remotes.Cache()
+	if
+		not State.Active
+		or not StateConfig.autofarm
+		or not StateConfig.ant
+		or not StateConfig.ant_buy_pass
+		or Context.Cancelled
+		or State.Humanoid.Health <= 0
+		or type(fresh) ~= "table"
+		or type(fresh.Eggs) ~= "table"
+		or (fresh.Eggs.Ticket or 0) < 10
+		or get_ant_passes(fresh) >= 10
+	then
+		return false
+	end
+	const _, color = Remotes.Button("Toys", true, Player, toy)
+	if color == "Red" then
+		buy_retry_at = os.clock() + BUY_RETRY_COOLDOWN
+		return false
+	end
 	Remotes.Button("Toys", false, Player, toy)
 
 	const buy_wait = os.clock() + 2.5

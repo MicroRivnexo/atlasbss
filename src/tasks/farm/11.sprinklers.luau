@@ -56,6 +56,7 @@ Manager.Add("sprinklers", function(context)
 
 	const sprinkler = Cache().EquippedSprinkler
 	const character = State.Character
+	const root, humanoid = State.Root, State.Humanoid
 	const single = if context.OneSprinkler then context.Origin else nil
 	if sprinkler ~= last_sprinkler_type or character ~= last_sprinkler_char or field ~= last_sprinkler_field or single ~= last_single then
 		last_sprinkler_type = sprinkler
@@ -97,6 +98,7 @@ Manager.Add("sprinklers", function(context)
 
 	const function current(): boolean
 		return not context.Cancelled and not context.Cancelled2 and State.Character == character
+			and State.Root == root and State.Humanoid == humanoid
 			and State.FieldName == field and StateConfig.autofarm ~= false and Cache().EquippedSprinkler == sprinkler
 	end
 
@@ -104,7 +106,7 @@ Manager.Add("sprinklers", function(context)
 	local skipped = false
 	for i, pos in positions do
 		if sent[i] then continue end
-		if context.Avoid and Hit(context.Avoid, State.Root.Position, pos) then
+		if context.Avoid and Hit(context.Avoid, root.Position, pos) then
 			skipped = true
 			continue
 		end
@@ -120,8 +122,7 @@ Manager.Add("sprinklers", function(context)
 			if not current() then return false end
 		end
 
-		Walk.WaitUntilLanded(State.Character, State.Humanoid)
-		if not current() then
+		if Walk.WaitUntilLanded(character, humanoid) == false or not current() then
 			return false
 		end
 
